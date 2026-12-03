@@ -78,6 +78,12 @@ limité par la latence réseau et non par le calcul (`--primary wallMs`).
 | `py-list-membership` (`set`) | 498,2 [464,9–500,6] → 16,9 [16,7–17,0] | 490 [455–490] → 10 [10–10] | 10 756 → 13 444 (**+25,0 %**) | 8,2·10⁻⁷ | **trade-off** |
 | `js-json-deep-clone` (clone récursif) | 99,7 [99,0–100,9] → 62,6 [60,7–63,2] | 90 [90–90] → 60 [60–60] | 68 612 → 75 636 (**+10,2 %**) | 5,1·10⁻⁷ | **trade-off** |
 
+Bancs relancés indépendamment (même machine, 15 essais, 3 de chauffe) : **8 verdicts sur 8
+reproduits**, sorties identiques
+([`evidence/verification/bench-rerun/comparison.md`](evidence/verification/bench-rerun/comparison.md)).
+Pour `c-strlen-loop` `-O0`, le gain se lit sur le temps mur, **262,9 → 2,3 ms** (−99 %) ; le CPU
+« 250 → 0 » signifie seulement « moins de 10 ms » après correction (résolution de GNU `time`).
+
 Équivalence : sorties identiques (empreinte SHA-256 de stdout) pour toutes les démos. Le scan
 des démos (`evidence/scan-demos.json`, 8 constats) signale la règle de chaque démo sur son
 fichier « avant » et jamais sur le fichier « après » ; un test le vérifie
@@ -109,21 +115,22 @@ leur raison (même document).
 ### Tri du scan v2 de `src/` : de la détection à la preuve
 
 `gs scan src` (`evidence/scan-src.json`) : 46 fichiers analysés, 6 non pris en charge,
-**7 constats**, 41 ms. Chaque constat a été trié en lisant le code :
+**7 constats**, 41 ms. Chaque constat a été trié en lisant le code ; les six constats non corrigés ont été revérifiés et
+mesurés indépendamment ([`evidence/verification/national-residual.md`](evidence/verification/national-residual.md)) :
 
 | Constat | Règle | Verdict | Raison |
 |---|---|---|---|
-| `src/lib/server/db.ts:55` `allMises` : `SELECT … FROM mises ORDER BY created_at` | `sql.unbounded-select` (high) | **réel → corrigé et mesuré** | Appelé par `GET /api/registre` : lit toutes les mises, qui croissent à chaque visite, pour en afficher 10. C'est le constat traité au §4 ci-dessus. |
-| `src/lib/server/journal.ts:9` `readJournal` : `SELECT … FROM journal ORDER BY id` | `sql.unbounded-select` (high) | **lecture complète justifiée** | La page vérifie toute la chaîne de hachage (`prev_hash` de chaque écriture) et l'affiche : chaque ligne est nécessaire. La paginer casserait la vérification d'intégrité. |
-| `src/lib/server/db.ts:49` `counts` : `SELECT … FROM totals` | `sql.unbounded-select` (medium) | **pas rentable** | `totals` est une table agrégée (trigger) : au plus 7 souvenirs × 2 sources = 14 lignes. |
-| `src/lib/clock.ts:27` `alive.splice(alive.indexOf(id), 1)` | `js.find-in-loop` | **pas rentable** | `alive` ≤ 7 souvenirs (`collection.json`) ; l'ordre du tableau compte, un `Set` compliquerait sans gain mesurable. |
+| `src/lib/server/db.ts:55` `allMises` : `SELECT … FROM mises ORDER BY created_at` | `sql.unbounded-select` (high) | **réel → correctif proposé (patch, `src/` non modifié) et mesuré** | Appelé par `GET /api/registre` : lit toutes les mises, qui croissent à chaque visite, pour en afficher 10. C'est le constat traité au §4 ci-dessus. |
+| `src/lib/server/journal.ts:9` `readJournal` : `SELECT … FROM journal ORDER BY id` | `sql.unbounded-select` (high) | **lecture complète justifiée** | La page vérifie toute la chaîne de hachage (`prev_hash` de chaque écriture) et l'affiche ; la paginer casserait la vérification d'intégrité. Mais le journal croît sans borne avec chaque décision (format de `mise_ref` seul vérifié, 90 écritures/min/IP) : mesuré 288 Ko et 9 ms de vérification client pour 1 000 écritures, 2,9 Mo et 91 ms pour 10 000. Lecture complète conservée car la page vérifie toute la chaîne ; suite proposée : refuser une `mise_ref` inexistante. |
+| `src/lib/server/db.ts:49` `counts` : `SELECT … FROM totals` | `sql.unbounded-select` (medium) | **pas rentable** | `totals` est une table agrégée (trigger) : au plus 7 souvenirs × 2 sources = 14 lignes, borne imposée par la clé primaire `(memory_id, source)`, la validation de `placeMise` et le CHECK sur `source`. |
+| `src/lib/clock.ts:27` `alive.splice(alive.indexOf(id), 1)` | `js.find-in-loop` | **pas rentable** | `alive` ≤ 7 souvenirs (`collection.json`) ; l'ordre du tableau compte, un `Set` compliquerait sans gain mesurable. La boucle est bornée par l'âge du billet (`floor(âge / 6 s)`) mais s'arrête après ≤ 7 retraits : mesuré constant, ≈ 1 µs par appel, de 1 min à 100 ans. |
 | `src/lib/clock.test.ts:8` | `js.find-in-loop` | **pas rentable** | Fichier de test, même tableau de 7. |
-| `src/lib/components/Memories.svelte:34` `visit.alive.includes(m.id)` | `js.find-in-loop` | **pas rentable** | 7 × 7 = 49 comparaisons par rendu, taille fixée par la collection. |
-| `src/lib/server/catalogue.ts:6` regex dans `map` | `js.regex-in-loop` | **faux positif en pratique** | Exécuté une seule fois, au chargement du module, sur 2 fichiers produits : 2 évaluations de la regex au total. |
+| `src/lib/components/Memories.svelte:34` `visit.alive.includes(m.id)` | `js.find-in-loop` | **pas rentable** | 7 × 7 = 49 comparaisons par rendu, taille fixée par la collection ; recalculé à chaque changement de `visit.alive` (au plus un tick toutes les 6 s). |
+| `src/lib/server/catalogue.ts:6` regex dans `map` | `js.regex-in-loop` | **faux positif en pratique** | Exécuté à chaque chargement du module (build/prérendu et démarrage de chaque isolat Worker qui sert `/api/boutique`) : 2 évaluations (≈ 1 µs) ; le coût du chargement vient surtout des 370 Ko de JSON (≈ 0,7 ms sous Node). |
 
 La chaîne complète du skill sur le projet national est donc visible : **scan** (`db.ts:55`,
-gravité haute) → **tri** (réel : le coût croît avec les visites) → **correctif** minimal
-(`evidence/national/01-registre-lectures-bornees.patch`) → **mesure** avec garde d'équivalence
+gravité haute) → **tri** (réel : le coût croît avec les visites) → **correctif proposé** minimal
+(patch `evidence/national/01-registre-lectures-bornees.patch`, `src/` non modifié) → **mesure** avec garde d'équivalence
 (tableau ci-dessus : réponse 390 fois plus petite à 10 000 visites) → **tests** 36/36. Sur les
 trois lectures SQL complètes signalées, une seule méritait un correctif ; les deux autres sont
 justifiées, et le rapport l'explique au lieu de les « corriger ».
