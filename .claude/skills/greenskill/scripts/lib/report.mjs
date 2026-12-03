@@ -18,7 +18,10 @@ const labels = {
     source: 'Source', date: 'Date de consultation', runs: 'Échantillons', warmup: 'Échauffements',
     unavailable: 'Indisponible', wallMs: 'Temps écoulé (ms)', cpuMs: 'Temps CPU (ms)',
     maxRssKb: 'Pic RSS (Kio)', high: 'Élevée', medium: 'Moyenne', low: 'Faible',
-    improved: 'Amélioration', 'no-gain': 'Gain non démontré', regressed: 'Régression',
+    improved: 'Amélioration', unchanged: 'Écart non démontré', 'trade-off': 'Compromis',
+    tradeOffs: 'Compromis', primary: 'Mesure principale', tolerance: 'Tolérance secondaire (%)',
+    deltaAbs: 'Hausse absolue', deltaPct: 'Hausse (%)', scaled: 'Projection pour 1 000 000 d’exécutions',
+    energyScope: 'Estimation pour un processus sur un seul vCPU, calculée à partir des médianes de temps CPU et de temps écoulé.', 'no-gain': 'Gain non démontré', regressed: 'Régression',
     'not-equivalent': 'Sorties différentes', build: 'Compilation', input: 'Commande de mesure',
     rssNote: 'Chaque cellule affiche la médiane [Q1–Q3], puis l’écart interquartile (IQR).'
   },
@@ -38,7 +41,10 @@ const labels = {
     source: 'Source', date: 'Retrieval date', runs: 'Samples', warmup: 'Warmups',
     unavailable: 'Unavailable', wallMs: 'Elapsed time (ms)', cpuMs: 'CPU time (ms)',
     maxRssKb: 'Peak RSS (KiB)', high: 'High', medium: 'Medium', low: 'Low',
-    improved: 'Improved', 'no-gain': 'No demonstrated gain', regressed: 'Regressed',
+    improved: 'Improved', unchanged: 'No demonstrated change', 'trade-off': 'Trade-off',
+    tradeOffs: 'Trade-offs', primary: 'Primary metric', tolerance: 'Secondary tolerance (%)',
+    deltaAbs: 'Absolute increase', deltaPct: 'Increase (%)', scaled: 'Scaled to 1,000,000 runs',
+    energyScope: 'Estimate for one process on a single vCPU, using median CPU and elapsed times.', 'no-gain': 'No demonstrated gain', regressed: 'Regressed',
     'not-equivalent': 'Different outputs', build: 'Build', input: 'Measurement command',
     rssNote: 'Each cell shows median [Q1–Q3] followed by the interquartile range (IQR).'
   }
@@ -61,23 +67,37 @@ function sections(scan, benches, lang, invocation) {
     || a.file.localeCompare(b.file) || a.line - b.line);
   const benchmarkTables = benches.flatMap((b, i) => [
     pairs([[t.verdict, t[b.verdict] ?? b.verdict], [t.equivalent, b.equivalent ? t.yes : t.no],
-      [t.method, b.significance?.method], [t.scope, b.mode ? t[`${b.mode}Scope`] : b.scope], [t.runs, b.runs], [t.warmup, b.warmup]], title(b, i)),
+      [t.primary, t[b.primary] ?? b.primary], [t.tolerance, b.tolerancePct], [t.method, b.significance?.method], [t.scope, b.mode ? t[`${b.mode}Scope`] : b.scope], [t.runs, b.runs], [t.warmup, b.warmup]], title(b, i)),
     table([t.metric, t.before, t.after, t.gain, t.verdict, t.category],
       ['wallMs', 'cpuMs', 'maxRssKb'].map((m) =>
         [t[m], spread(b.metrics.before[m]), spread(b.metrics.after[m]), val(b.gainPct[m]),
-          b.unavailable?.[m] ?? t[b.significance?.metrics?.[m]] ?? t.unavailable,
-          b.metrics.before[m]?.n && b.metrics.after[m]?.n ? 'measured resource' : 'unavailable']), title(b, i))
+          b.unavailable?.[m] ?? t[b.perMetric?.[m] ?? b.significance?.metrics?.[m]] ?? t.unavailable,
+          b.metrics.before[m]?.n && b.metrics.after[m]?.n ? 'measured resource' : 'unavailable']), title(b, i)),
+    ...(b.tradeOffs?.length ? [table([t.metric, t.deltaAbs, t.deltaPct],
+      b.tradeOffs.map(({ metric, deltaAbs, deltaPct, unit }) =>
+        [t[metric] ?? metric, `${val(deltaAbs)} ${unit}`, val(deltaPct)]), `${t.tradeOffs} — ${title(b, i)}`)] : [])
   ]);
   const energyTables = benches.map((b, i) => table([t.step, t.quantity, t.category, t.status, t.value],
-    ['before', 'after'].flatMap((side) => ['rapl', 'kWh', 'co2eG'].map((key) => {
-      const row = b.energy?.[side]?.[key];
-      const unit = { rapl: 'J', kWh: 'kWh', co2eG: 'g CO₂e' }[key];
-      return [t[side], unit, row?.category ?? 'unavailable', row?.status ?? t.unavailable,
-        row?.value == null ? '—' : `${val(row.value)} ${unit}`];
-    })), title(b, i)));
-  const factorTables = benches.filter((b) => b.energy?.before?.factors).map((b, i) =>
-    table([t.factor, t.value, t.source, t.date], Object.entries(b.energy.before.factors).map(([name, f]) =>
-      [name, f.value == null ? '—' : `${val(f.value)} ${f.unit}`, f.source, f.retrievedAt]), title(b, i)));
+    ['before', 'after'].flatMap((side) => {
+      const energy = b.energy?.[side];
+      const row = (item, unit, step = t[side]) => [step, item?.unit ?? unit, item?.category ?? 'unavailable',
+        item?.status ?? t.unavailable, item?.value == null ? '—' : val(item.value)];
+      return [row(energy?.rapl, 'J'), row(energy?.kWh, 'kWh'), row(energy?.emissionsG ?? energy?.co2eG, 'gCO2e'),
+        ...(energy?.per1MRuns ? [row(energy.per1MRuns.kWh, 'kWh', `${t[side]} · ${t.scaled}`),
+          row(energy.per1MRuns.emissionsG, 'gCO2e', `${t[side]} · ${t.scaled}`)] : [])];
+    }), title(b, i)));
+  const factorTables = benches.flatMap((b, i) => {
+    const energy = b.energy?.before;
+    if (!energy?.factors) return [];
+    return [table([t.factor, t.value, t.source, t.date],
+      Object.entries(energy.factors).map(([name, f]) => {
+        const value = typeof f.value === 'object' && f.value !== null
+          ? `${val(f.value.min)}–${val(f.value.max)}` : val(f.value);
+        return [name === 'gridIntensity' && energy.region ? `${name} (${energy.region})` : name,
+          f.value == null ? '—' : `${value} ${f.unit}`, [f.source, f.methodology, f.note].filter(Boolean).join(' · '),
+          f.retrievedAt];
+      }), title(b, i))];
+  });
   const reproduction = benches.map((b, i) => table([t.step, t.cwd, t.argv],
     (b.commands?.reproduce ? [[t.input, b.commands.invokedFrom ?? b.commands.cwd, b.commands.reproduce]] : [
       ...(b.commands?.build ?? []).map((argv) => [t.build, b.commands.cwd, argv]),
@@ -90,7 +110,8 @@ function sections(scan, benches, lang, invocation) {
     { heading: t.findings, tables: [table([t.resource, t.severity, t.location, t.rule, t.message, t.fix],
       findings.map((f) => [f.resource, t[f.severity] ?? f.severity, `${f.file}:${f.line}`, f.rule, f.message, f.fix]))] },
     { heading: t.benchmarks, text: [t.rssNote], tables: benchmarkTables },
-    { heading: t.energy, text: Object.values(formulas), tables: [...energyTables, ...factorTables] },
+    { heading: t.energy, text: [t.energyScope, ...new Set(benches.length ? benches.flatMap((b) =>
+      Object.values(b.energy?.before?.formulas ?? formulas)) : Object.values(formulas))], tables: [...energyTables, ...factorTables] },
     { heading: t.self, tables: [pairs([[t.bytes, scan.selfCost?.bytesRead], [t.output, scan.selfCost?.outputBytes],
       [t.tokens, scan.selfCost?.estTokensIfPrinted], [t.duration, val(scan.durationMs)]])] },
     { heading: t.reproduction, tables: reproduction },

@@ -1,4 +1,29 @@
 {
-  "wattsPerCore": { "value": null, "unit": "W/core", "source": null, "retrievedAt": null },
-  "gCO2ePerKWh": { "value": null, "unit": "gCO2e/kWh", "source": null, "retrievedAt": null }
+  "wattsPerVcpu": {
+    "value": { "min": 0.74, "max": 3.5 },
+    "unit": "W/vCPU",
+    "source": "https://raw.githubusercontent.com/cloud-carbon-footprint/cloud-carbon-footprint/trunk/packages/aws/src/domain/AwsFootprintEstimationConstants.ts",
+    "methodology": "https://www.cloudcarbonfootprint.org/docs/methodology/",
+    "retrievedAt": "2026-12-03",
+    "year": 2026,
+    "note": "Cloud Carbon Footprint AWS fallback bounds consulted in 2026."
+  },
+  "gridIntensity": {
+    "fr": {
+      "value": 51.9,
+      "unit": "gCO2e/kWh",
+      "source": "https://data.ademe.fr/data-fair/api/v1/datasets/base-carboner/lines",
+      "retrievedAt": "2026-12-03",
+      "year": 2024,
+      "note": "ADEME Base Empreinte, « Électricité - 2024 - mix moyen », lifecycle."
+    },
+    "world": {
+      "value": 445,
+      "unit": "gCO2/kWh",
+      "source": "https://www.iea.org/reports/electricity-2025/emissions",
+      "retrievedAt": "2026-12-03",
+      "year": 2024,
+      "note": "IEA Electricity 2025, global direct electricity-generation emissions."
+    }
+  }
 }

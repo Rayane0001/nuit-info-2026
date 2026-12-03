@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { benchmark, benchExitCode } from '../lib/bench.mjs';
+import { benchmark, benchExitCode, compare } from '../lib/bench.mjs';
 import { commands } from '../lib/cli-measure.mjs';
 import { estimateEnergy, raplDelta, readRapl } from '../lib/energy.mjs';
 import { writeReport } from '../lib/report.mjs';
@@ -164,27 +164,60 @@ test('reports escape findings as text and support HTML, JSON and Markdown', (t) 
   writeFileSync(scan, JSON.stringify({ schema: 'greenskill.scan/1', findings: [{
     message, severity: 'high', resources: ['cpu'], file: 'path', line: 42, rule: 'js.test'
   }] }));
-  writeReport({ scan, out });
+  const bench = join(root, 'bench.json');
+  const values = (wallMs, cpuMs, maxRssKb) => [{ wallMs, cpuMs, maxRssKb, outputHash: 'equal' }];
+  writeFileSync(bench, JSON.stringify({ schema: 'greenskill.bench/1',
+    ...compare({ before: values(100, 80, 120), after: values(50, 20, 150) }),
+    energy: { before: estimateEnergy(80, 100), after: estimateEnergy(20, 50) } }));
+  writeReport({ scan, bench: [bench], out });
   const html = readFileSync(out, 'utf8');
   assert.match(html, /lang="fr"/);
   assert.match(html, /&lt;script&gt;alert\(&quot;GreenSkill&quot;\)&lt;\/script&gt;/);
   assert.match(html, /path:42/);
+  assert.match(html, /Compromis/);
+  assert.match(html, /Projection pour 1 000 000/);
   assert.doesNotMatch(html, /<script/);
-  writeReport({ scan, out, format: 'md', lang: 'en' });
+  writeReport({ scan, bench: [bench], out, format: 'md', lang: 'en' });
   assert.match(readFileSync(out, 'utf8'), /^# GreenSkill report/);
+  assert.match(readFileSync(out, 'utf8'), /Trade-offs/);
   writeReport({ scan, out, format: 'json' });
   assert.equal(JSON.parse(readFileSync(out)).scan.findings[0].message, message);
 });
 
-test('energy reports unsourced factors, reads unavailable RAPL and calculates supplied estimates', (t) => {
-  assert.equal(estimateEnergy(1).kWh.status, 'unavailable: unsourced factor');
-  assert.equal(estimateEnergy(1).co2eG.value, null);
-  const result = estimateEnergy(3600, { wattsPerCore: 50, gCO2ePerKWh: 200 });
-  assert.equal(result.kWh.status, 'estimate (user-supplied factors)');
-  assert.equal(result.kWh.value, 0.05);
-  assert.equal(result.co2eG.value, 10);
-  assert.equal(estimateEnergy(1, { wattsPerCore: 50 }).co2eG.status, 'unavailable: unsourced factor');
-  assert.equal(estimateEnergy(null, { wattsPerCore: 50 }).kWh.value, null);
+test('trade-offs use the primary metric, tolerance and equivalence gate', () => {
+  const values = (wallMs, cpuMs, maxRssKb, outputHash = 'equal') =>
+    Array.from({ length: 5 }, () => ({ wallMs, cpuMs, maxRssKb, outputHash }));
+  const samples = { before: values(100, 80, 120), after: values(50, 20, 150) };
+  const result = compare(samples);
+  assert.equal(result.verdict, 'trade-off');
+  assert.equal(benchExitCode(result.verdict), 4);
+  assert.deepEqual(result.perMetric, { wallMs: 'improved', cpuMs: 'improved', maxRssKb: 'regressed' });
+  assert.deepEqual(result.tradeOffs, [{ metric: 'maxRssKb', deltaPct: 25, deltaAbs: 30, unit: 'KiB' }]);
+  assert.equal(compare(samples, 'cpuMs', 25).verdict, 'improved');
+  assert.equal(compare(samples, 'maxRssKb').verdict, 'regressed');
+  assert.equal(compare({ ...samples, after: values(50, 20, 150, 'different') }).verdict, 'not-equivalent');
+  const fallback = compare({ before: values(100, null, 120), after: values(50, null, 120) });
+  assert.equal(fallback.primary, 'wallMs');
+  assert.equal(fallback.perMetric.maxRssKb, 'unchanged');
+  assert.equal(fallback.verdict, 'improved');
+});
+
+test('energy models a single vCPU, distinguishes grid factors and scales estimates', (t) => {
+  const result = estimateEnergy(500, 1000);
+  assert.equal(result.region, 'fr');
+  assert.equal(result.kWh.status, 'estimate (sourced factors)');
+  assert.equal(result.kWh.value, 2.12 / 3.6e6);
+  assert.equal(result.co2eG.value, result.kWh.value * 51.9);
+  assert.equal(result.per1MRuns.kWh.value, result.kWh.value * 1e6);
+  assert.match(result.per1MRuns.emissionsG.status, /scaled/);
+  const world = estimateEnergy(3000, 1000, {}, 'world');
+  assert.equal(world.emissionsG.unit, 'gCO2');
+  assert.equal(world.emissionsG.value, 3.5 / 3.6e6 * 445);
+  const supplied = estimateEnergy(500, 3600000, { wattsPerCore: 50, gCO2ePerKWh: 200 });
+  assert.equal(supplied.kWh.status, 'estimate (user-supplied factors)');
+  assert.equal(supplied.kWh.value, 0.05);
+  assert.equal(supplied.co2eG.value, 10);
+  assert.equal(estimateEnergy(null, 1000).kWh.value, null);
   const counters = readRapl(join(workspace(t), 'missing'));
   assert.equal(counters, null);
   assert.equal(raplDelta(counters, counters).category, 'unavailable');

@@ -121,7 +121,7 @@ function configuration(options) {
   };
 }
 
-function compare(samples) {
+export function compare(samples, requestedPrimary = 'cpuMs', tolerancePct = 5) {
   const sides = ['before', 'after'];
   const metrics = Object.fromEntries(sides.map((side) => [side, Object.fromEntries(
     metricNames.map((name) => [name, stats(samples[side].map((sample) => sample[name]))])
@@ -132,19 +132,34 @@ function compare(samples) {
   }));
   const equivalent = outputHash.before !== null && outputHash.before === outputHash.after;
   const gainPct = {};
-  const significance = { method: 'IQR non-overlap', rule: 'Strict quartile separation and a lower median indicate improvement. Any significant regression takes precedence.', metrics: {} };
+  const perMetric = {};
+  const significance = { method: 'IQR non-overlap',
+    rule: 'A median shift with strictly separated interquartile ranges establishes a change.', metrics: perMetric };
   for (const name of metricNames) {
-    const { before, after } = { before: metrics.before[name], after: metrics.after[name] };
+    const before = metrics.before[name];
+    const after = metrics.after[name];
     gainPct[name] = before.median > 0 && after.n ? 100 * (before.median - after.median) / before.median : null;
-    significance.metrics[name] = !before.n || !after.n ? 'unavailable'
+    perMetric[name] = !before.n || !after.n ? 'unavailable'
       : after.median < before.median && after.p75 < before.p25 ? 'improved'
       : after.median > before.median && before.p75 < after.p25 ? 'regressed'
-      : 'no-gain';
+      : 'unchanged';
   }
-  const directions = Object.values(significance.metrics);
-  const verdict = !equivalent ? 'not-equivalent' : directions.includes('regressed') ? 'regressed'
-    : directions.includes('improved') ? 'improved' : 'no-gain';
-  return { metrics, outputHash, equivalent, gainPct, significance, verdict };
+  const primary = requestedPrimary === 'cpuMs' && perMetric.cpuMs === 'unavailable' ? 'wallMs' : requestedPrimary;
+  const tradeOffs = [];
+  if (equivalent && perMetric[primary] === 'improved') {
+    for (const metric of metricNames) {
+      if (metric === primary || perMetric[metric] !== 'regressed') continue;
+      const deltaPct = gainPct[metric] === null ? null : -gainPct[metric];
+      if (deltaPct !== null && deltaPct <= tolerancePct) continue;
+      tradeOffs.push({ metric, deltaPct,
+        deltaAbs: metrics.after[metric].median - metrics.before[metric].median,
+        unit: metric === 'maxRssKb' ? 'KiB' : 'ms' });
+    }
+  }
+  const verdict = !equivalent ? 'not-equivalent' : perMetric[primary] === 'regressed' ? 'regressed'
+    : perMetric[primary] !== 'improved' ? 'no-gain' : tradeOffs.length ? 'trade-off' : 'improved';
+  return { metrics, outputHash, equivalent, gainPct, significance, perMetric, primary, requestedPrimary,
+    tolerancePct, tradeOffs, verdict };
 }
 
 export async function benchmark(options) {
@@ -152,7 +167,13 @@ export async function benchmark(options) {
   const factors = Object.fromEntries([['watts-per-core', 'wattsPerCore'], ['gco2-per-kwh', 'gCO2ePerKWh']]
     .filter(([flag]) => options[flag] !== undefined)
     .map(([flag, key]) => [key, String(options[flag]).trim() ? Number(options[flag]) : NaN]));
-  estimateEnergy(null, factors);
+  const requestedPrimary = options.primary ?? 'cpuMs';
+  const tolerance = options.tolerance ?? 5;
+  const tolerancePct = String(tolerance).trim() ? Number(tolerance) : NaN;
+  if (!metricNames.includes(requestedPrimary)) throw Error(`Invalid primary metric: ${requestedPrimary}`);
+  if (!Number.isFinite(tolerancePct) || tolerancePct < 0) throw Error(`Invalid tolerance: ${tolerance}`);
+  const region = options.region ?? 'fr';
+  estimateEnergy(null, null, factors, region);
   const processor = cpus();
   const env = { node: process.version, os: `${process.platform} ${release()}`, arch: process.arch,
     cpuModel: processor[0]?.model ?? null, cpus: processor.length, date: new Date().toISOString() };
@@ -180,15 +201,14 @@ export async function benchmark(options) {
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
-  const result = compare(samples);
+  const result = compare(samples, requestedPrimary, tolerancePct);
   const energy = Object.fromEntries(['before', 'after'].map((side) => {
-    const cpu = result.metrics[side].cpuMs.median;
     const readings = samples[side].map((sample) => sample.rapl);
     const rapl = readings.every(({ value }) => value !== null)
       ? { ...readings[0], value: stats(readings.map(({ value }) => value)).median }
       : options.rapl ? raplDelta(null, null)
       : { category: 'unavailable', status: 'unavailable: RAPL not requested', value: null };
-    return [side, { ...estimateEnergy(cpu === null ? null : cpu / 1000, factors), rapl }];
+    return [side, { ...estimateEnergy(result.metrics[side].cpuMs.median, result.metrics[side].wallMs.median, factors, region), rapl }];
   }));
   return { schema: 'greenskill.bench/1', name: manifest.name ?? null, lang: manifest.lang ?? (moduleMode ? 'javascript' : null),
     rule: manifest.rule ?? null, env, commands, runs, warmup, timeoutMs, ...result,
@@ -199,7 +219,7 @@ export async function benchmark(options) {
     energy };
 }
 
-export const benchExitCode = (verdict) => ({ improved: 0, 'no-gain': 2, regressed: 2, 'not-equivalent': 3 })[verdict];
+export const benchExitCode = (verdict) => ({ improved: 0, 'no-gain': 2, regressed: 2, 'not-equivalent': 3, 'trade-off': 4 })[verdict];
 
 function canonicalJson(value) {
   const json = JSON.stringify(value);
