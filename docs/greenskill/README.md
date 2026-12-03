@@ -60,13 +60,20 @@ $GS report --scan scan.json --bench b.json --format html --lang fr --out rapport
 Catalogue complet (avec l'équivalent creedengo quand il existe) :
 [`catalogue.md`](../../.claude/skills/greenskill/catalogue.md).
 
+## Lire les mesures CPU
+
+Sous Linux, le CPU est lu par GNU `time`, au pas de **10 ms** : une médiane de 0 ms signifie
+« moins de 10 ms », pas « zéro ». Un gain CPU affiché « 100 % » n'existe donc pas : le rapport
+généré affiche une borne (« ≥ 96 % ») ou « < résolution ». Pour les programmes très courts, se
+fier au temps mur.
+
 ## Scénario de démo (≤ 2 min)
 
 1. `/greenskill-analyser audit tools/greenskill/demos` → 8 constats triés par Claude : un par démo,
    plus une lecture SQL complète volontaire dans `py-sqlite-n-plus-one/after.py`, jugée justifiée.
 2. `$GS bench --manifest tools/greenskill/demos/cs-string-concat/demo.json` → l'exemple du sujet
    (concaténation C# en boucle → `StringBuilder`) : CPU médian 390 → 20 ms, *p* = 6,7·10⁻⁷, verdict `improved`.
-3. Même chose sur `py-list-membership` → verdict **`trade-off`** : CPU −98 % mais RSS +25 % ;
+3. Même chose sur `py-list-membership` → verdict **`trade-off`** : temps mur −97 % mais RSS +25 % ;
    le skill montre le compromis et demande avant de garder.
 4. `c-strlen-loop/demo-O2.json` → **`no-gain`** : à `-O2` le compilateur fait déjà le travail.
    Le skill le dit au lieu d'inventer un gain.

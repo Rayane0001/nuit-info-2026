@@ -2773,6 +2773,10 @@
           ],
           "rows": [
             [
+              "Résolution CPU",
+              "résolution CPU : 10 ms — une valeur 0 signifie < 10 ms, le gain réel n’est pas « −100 % »"
+            ],
+            [
               "Verdict",
               "Amélioration"
             ],
@@ -2859,6 +2863,10 @@
           ],
           "rows": [
             [
+              "Résolution CPU",
+              "résolution CPU : 10 ms — une valeur 0 signifie < 10 ms, le gain réel n’est pas « −100 % »"
+            ],
+            [
               "Verdict",
               "Amélioration"
             ],
@@ -2921,7 +2929,7 @@
               "Temps CPU (ms)",
               "250 [250–260] (IQR 10, n=15)",
               "0 [0–0] (IQR 0, n=15)",
-              "100",
+              "≥ 96",
               "0,000000429159",
               "Amélioration",
               "measured resource"
@@ -2944,6 +2952,10 @@
             "Valeur"
           ],
           "rows": [
+            [
+              "Résolution CPU",
+              "résolution CPU : 10 ms — une valeur 0 signifie < 10 ms, le gain réel n’est pas « −100 % »"
+            ],
             [
               "Verdict",
               "Gain non démontré"
@@ -3007,7 +3019,7 @@
               "Temps CPU (ms)",
               "0 [0–0] (IQR 0, n=15)",
               "0 [0–0] (IQR 0, n=15)",
-              "—",
+              "< résolution",
               "1",
               "Écart non démontré",
               "measured resource"
@@ -3030,6 +3042,10 @@
             "Valeur"
           ],
           "rows": [
+            [
+              "Résolution CPU",
+              "résolution CPU : 10 ms — une valeur 0 signifie < 10 ms, le gain réel n’est pas « −100 % »"
+            ],
             [
               "Verdict",
               "Amélioration"
@@ -3117,6 +3133,10 @@
           ],
           "rows": [
             [
+              "Résolution CPU",
+              "résolution CPU : 10 ms — une valeur 0 signifie < 10 ms, le gain réel n’est pas « −100 % »"
+            ],
+            [
               "Verdict",
               "Amélioration"
             ],
@@ -3202,6 +3222,10 @@
             "Valeur"
           ],
           "rows": [
+            [
+              "Résolution CPU",
+              "résolution CPU : 10 ms — une valeur 0 signifie < 10 ms, le gain réel n’est pas « −100 % »"
+            ],
             [
               "Verdict",
               "Compromis"
@@ -3304,6 +3328,10 @@
           ],
           "rows": [
             [
+              "Résolution CPU",
+              "résolution CPU : 10 ms — une valeur 0 signifie < 10 ms, le gain réel n’est pas « −100 % »"
+            ],
+            [
               "Verdict",
               "Compromis"
             ],
@@ -3404,6 +3432,10 @@
             "Valeur"
           ],
           "rows": [
+            [
+              "Résolution CPU",
+              "résolution CPU : 10 ms — une valeur 0 signifie < 10 ms, le gain réel n’est pas « −100 % »"
+            ],
             [
               "Verdict",
               "Amélioration"

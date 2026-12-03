@@ -60,7 +60,7 @@ commandes exactes, sorties et codes de retour dans
 [`evidence/demos/`](greenskill/evidence/demos/). Machine : Intel i5-1135G7, Linux 7.2,
 Node 26.13, 2026-12-03. Valeurs : médiane [p25–p75] ; *p* = test de Mann–Whitney bilatéral sur la
 métrique principale. Une amélioration exige *p* < 0,05, des IQR disjoints et un effet ≥ 3 %.
-Le CPU est lu par GNU `time` au pas de 10 ms. Métrique principale : CPU, sauf `js-await-in-loop`,
+Le CPU est lu par GNU `time` au pas de 10 ms : une valeur 0 signifie « moins de 10 ms ». Métrique principale : CPU, sauf `js-await-in-loop`,
 limité par la latence réseau et non par le calcul (`--primary wallMs`).
 
 | Démo (règle) | Temps mur ms | CPU ms | RSS max Kio | *p* (principale) | Verdict |
@@ -69,7 +69,7 @@ limité par la latence réseau et non par le calcul (`--primary wallMs`).
 | `java-string-concat-loop` | 246,3 [245,1–250,5] → 21,6 [21,5–22,7] | 280 [275–280] → 30 [30–30] | 303 804 → 39 668 | 9,3·10⁻⁷ | **improved** |
 | `py-sqlite-n-plus-one` (`py.query-in-loop`) | 304,8 [289,2–308,2] → 147,4 [146,5–148,8] | 290 [275–295] → 140 [130–140] | 31 896 → 31 896 | 2,2·10⁻⁶ | **improved** |
 | `js-await-in-loop` (HTTP local, `Promise.all`, principale = temps mur) | 383,1 [380,7–386,6] → 121,4 [118,1–125,3] | 180 [180–185] → 130 [130–140] | 81 324 → 83 832 (+3,1 %, sous la tolérance de 5 %) | 3,4·10⁻⁶ | **improved** |
-| `c-strlen-loop` compilé `-O0` | 262,9 [262,1–264,0] → 2,3 [2,2–2,4] | 250 [250–260] → 0 [0–0] | 1 816 → 1 816 | 4,3·10⁻⁷ | **improved** |
+| `c-strlen-loop` compilé `-O0` | 262,9 [262,1–264,0] → 2,3 [2,2–2,4] | 250 [250–260] → 0 [0–0] (0 = moins de 10 ms : gain CPU ≥ 96 %, pas 100 %) | 1 816 → 1 816 | 4,3·10⁻⁷ | **improved** |
 | `c-strlen-loop` compilé `-O2` | 1,8 [1,7–1,9] → 1,8 [1,8–1,9] | 0 → 0 | 1 864 → 1 864 | 1,0 | **no-gain** (le compilateur sort déjà `strlen` de la boucle) |
 | `py-list-membership` (`set`) | 498,2 [464,9–500,6] → 16,9 [16,7–17,0] | 490 [455–490] → 10 [10–10] | 10 756 → 13 444 (**+25,0 %**) | 8,2·10⁻⁷ | **trade-off** |
 | `js-json-deep-clone` (clone récursif) | 99,7 [99,0–100,9] → 62,6 [60,7–63,2] | 90 [90–90] → 60 [60–60] | 68 612 → 75 636 (**+10,2 %**) | 5,1·10⁻⁷ | **trade-off** |

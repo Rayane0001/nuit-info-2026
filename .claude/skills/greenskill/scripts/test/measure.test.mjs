@@ -185,6 +185,31 @@ test('reports escape findings as text and support HTML, JSON and Markdown', (t) 
   assert.equal(JSON.parse(readFileSync(out)).scan.findings[0].message, message);
 });
 
+test('reports never render a coarse CPU counter at 0 ms as a 100 % gain', (t) => {
+  const root = workspace(t);
+  const scan = join(root, 'scan.json');
+  const out = join(root, 'report');
+  writeFileSync(scan, JSON.stringify({ schema: 'greenskill.scan/1', findings: [] }));
+  const values = (wallMs, cpuMs) => Array.from({ length: 5 }, () => ({ wallMs, cpuMs, maxRssKb: 100, outputHash: 'equal' }));
+  const result = compare({ before: values(260, 250), after: values(2, 0) });
+  assert.equal(result.gainPct.cpuMs, 100);
+  const write = (sampler) => {
+    const bench = join(root, `${sampler.replace(/\W/g, '')}.json`);
+    writeFileSync(bench, JSON.stringify({ schema: 'greenskill.bench/1', sampler, ...result }));
+    return bench;
+  };
+  const cpuRow = (text) => text.split('\n').find((line) => line.startsWith('| CPU time'));
+  writeReport({ scan, bench: [write('GNU time')], out, format: 'md', lang: 'en' });
+  const md = readFileSync(out, 'utf8');
+  assert.match(md, /CPU resolution: 10 ms — a value of 0 means &lt; 10 ms/);
+  assert.match(cpuRow(md), /\| ≥ 96 \|/);
+  assert.doesNotMatch(cpuRow(md), /\| 100 \|/);
+  writeReport({ scan, bench: [write('GNU time')], out });
+  assert.match(readFileSync(out, 'utf8'), /résolution CPU : 10 ms — une valeur 0 signifie &lt; 10 ms/);
+  writeReport({ scan, bench: [write('Node process.resourceUsage')], out, format: 'md', lang: 'en' });
+  assert.match(cpuRow(readFileSync(out, 'utf8')), /\| 100 \|/);
+});
+
 test('trade-offs use the primary metric, tolerance and equivalence gate', () => {
   const values = (wallMs, cpuMs, maxRssKb, outputHash = 'equal') =>
     Array.from({ length: 5 }, () => ({ wallMs, cpuMs, maxRssKb, outputHash }));

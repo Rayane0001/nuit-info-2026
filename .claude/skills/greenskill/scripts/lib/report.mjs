@@ -9,6 +9,7 @@ const labels = {
     moduleScope: 'Temps écoulé du lancement à la sortie. CPU et pic RSS sur la durée du processus enfant.',
     commandScope: 'Le temps écoulé inclut le démarrage et le collecteur. Le système mesure le CPU et le RSS de la commande.',
     severity: 'Gravité', location: 'Emplacement', rule: 'Règle', message: 'Constat', fix: 'Correction',
+    cpuResolution: 'Résolution CPU', cpuResolutionNote: (ms) => `résolution CPU : ${ms} ms — une valeur 0 signifie < ${ms} ms, le gain réel n’est pas « −100 % »`, belowResolution: '< résolution',
     metric: 'Mesure', before: 'Avant', after: 'Après', gain: 'Gain (%)', verdict: 'Verdict',
     equivalent: 'Sorties équivalentes', method: 'Règle de décision', files: 'Fichiers analysés',
     skipped: 'Fichiers ignorés', count: 'Constats', suppressed: 'Constats masqués', duration: 'Durée (ms)',
@@ -32,6 +33,7 @@ const labels = {
     moduleScope: 'Wall time covers parent spawn to exit. CPU time and peak RSS cover the child process lifetime.',
     commandScope: 'Wall time includes process startup and sampler overhead. The OS measures command CPU and RSS.',
     severity: 'Severity', location: 'Location', rule: 'Rule', message: 'Finding', fix: 'Fix',
+    cpuResolution: 'CPU resolution', cpuResolutionNote: (ms) => `CPU resolution: ${ms} ms — a value of 0 means < ${ms} ms, the real gain is not “−100 %”`, belowResolution: '< resolution',
     metric: 'Metric', before: 'Before', after: 'After', gain: 'Gain (%)', verdict: 'Verdict',
     equivalent: 'Equivalent outputs', method: 'Decision rule', files: 'Scanned files',
     skipped: 'Skipped files', count: 'Findings', suppressed: 'Suppressed findings', duration: 'Duration (ms)',
@@ -49,6 +51,9 @@ const labels = {
     rssNote: 'Each cell shows median [Q1–Q3] followed by the interquartile range (IQR).'
   }
 };
+// Samplers whose CPU counter is quantized; a 0 ms median only means "below one tick".
+const cpuResolutionMs = { 'GNU time': 10 };
+
 export const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
@@ -65,12 +70,20 @@ function sections(scan, benches, lang, invocation) {
     ...f, resource
   }))).sort((a, b) => a.resource.localeCompare(b.resource) || severityRank[a.severity] - severityRank[b.severity]
     || a.file.localeCompare(b.file) || a.line - b.line);
+  const gain = (b, m) => {
+    const resolution = m === 'cpuMs' && cpuResolutionMs[b.sampler];
+    const before = b.metrics.before[m]?.median;
+    const after = b.metrics.after[m]?.median;
+    if (!resolution || !(after < resolution)) return val(b.gainPct[m]);
+    if (!(before >= resolution)) return t.belowResolution;
+    return `≥ ${val(Math.floor(100 * (before - resolution) / before))}`;
+  };
   const benchmarkTables = benches.flatMap((b, i) => [
-    pairs([[t.verdict, t[b.verdict] ?? b.verdict], [t.equivalent, b.equivalent ? t.yes : t.no],
+    pairs([...(cpuResolutionMs[b.sampler] ? [[t.cpuResolution, t.cpuResolutionNote(cpuResolutionMs[b.sampler])]] : []),[t.verdict, t[b.verdict] ?? b.verdict], [t.equivalent, b.equivalent ? t.yes : t.no],
       [t.primary, t[b.primary] ?? b.primary], [t.tolerance, b.tolerancePct], [t.method, b.significance?.method], ['Source CPU / RSS', b.source], [t.scope, b.source === 'self-reported' ? t.selfReportedScope : t[`${b.mode}Scope`] ?? b.scope], [t.runs, b.runs], [t.warmup, b.warmup]], title(b, i)),
     table([t.metric, t.before, t.after, t.gain, 'p', t.verdict, t.category],
       ['wallMs', 'cpuMs', 'maxRssKb'].map((m) =>
-        [t[m], spread(b.metrics.before[m]), spread(b.metrics.after[m]), val(b.gainPct[m]), val(b.significance?.tests?.[m]?.pValue),
+        [t[m], spread(b.metrics.before[m]), spread(b.metrics.after[m]), gain(b, m), val(b.significance?.tests?.[m]?.pValue),
           b.unavailable?.[m] ?? t[b.perMetric?.[m] ?? b.significance?.metrics?.[m]] ?? t.unavailable,
           b.metrics.before[m]?.n && b.metrics.after[m]?.n ? 'measured resource' : 'unavailable']), title(b, i)),
     ...(b.tradeOffs?.length ? [table([t.metric, t.deltaAbs, t.deltaPct],
