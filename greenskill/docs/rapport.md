@@ -45,9 +45,13 @@ scripts/gs.mjs scan|rules|langs ─ lib/{lexer,walk,scan,format} + rules/<langag
 
 [creedengo](https://github.com/green-code-initiative/creedengo-rules-specifications) (ex-ecoCode,
 GPL-3.0) est la référence des règles d'éco-conception (plugins SonarQube). Nos règles indiquent
-l'équivalent creedengo quand il existe (ex. `cs.string-concat-loop` ↔ GCI75,
-`py.query-in-loop` ↔ GCI72, `sql.select-star` ↔ GCI74, `java.regex-in-loop` ↔ GCI77,
-`py.concat-loop` ↔ GCI105). **Ce que GreenSkill ajoute :** aucune infrastructure (pas de
+l'équivalent creedengo quand il existe : équivalents pour `cs.string-concat-loop` ↔ GCI75,
+`py.concat-loop` ↔ GCI105, `py.query-in-loop` ↔ GCI72, `java.query-in-loop` ↔ GCI72 (JDBC) et
+GCI1 (dépôts Spring) ; correspondances **partielles**, de portée différente, pour
+`java.regex-in-loop` ↔ GCI77 (tout `Pattern.compile()` non statique), `sql.select-star` ↔ GCI74
+et `sql.unbounded-select` ↔ GCI24 (SQL dans le code hôte, pas les fichiers `.sql`),
+`js.full-lodash-import` ↔ GCI9 (nous ne visons que Lodash). Vérification :
+[`evidence/verification/sources.md`](evidence/verification/sources.md). **Ce que GreenSkill ajoute :** aucune infrastructure (pas de
 SonarQube, zéro dépendance), le tri par Claude selon la charge réelle, la correction elle-même,
 la mesure protégée par l'équivalence, et le retour arrière automatique.
 
@@ -135,9 +139,14 @@ ces mesures (modèle d'un vCPU) avec des facteurs sourcés (`greenskill/skill/sc
 consultés le 2026-12-03) :
 
 - puissance par vCPU = 0,74 W + utilisation × (3,5 − 0,74) W, utilisation = CPU / temps mur
-  plafonnée à 1 — constantes AWS de [Cloud Carbon Footprint](https://www.cloudcarbonfootprint.org/docs/methodology/) ;
-- France : **51,9 gCO₂e/kWh** (ADEME Base Empreinte, mix moyen 2024, cycle de vie) ; monde
-  (`--region world`) : **445 gCO₂/kWh** (AIE, Electricity 2025, données 2024, émissions directes).
+  plafonnée à 1 — constantes AWS de [Cloud Carbon Footprint](https://www.cloudcarbonfootprint.org/docs/methodology/)
+  (dérivées de SPECpower ; la source ne donne pas d'année) ;
+- France : **51,9 gCO₂e/kWh** (ADEME Base Empreinte, élément 43642, mix moyen 2024,
+  cycle de vie lissé 2021–2024) ; monde (`--region world`) : **435 gCO₂/kWh** (AIE, Electricity
+  2026, données 2025, émissions directes), qui remplace 445 gCO₂/kWh (Electricity 2025, données
+  2024). Les bancs versionnés ont tous été calculés avec le facteur France : ce changement ne
+  modifie aucune preuve ni le tableau ci-dessous.
+- Sources vérifiées le 2026-12-03 : [`evidence/verification/sources.md`](evidence/verification/sources.md).
 
 Par exécution, les écarts sont de l'ordre du microgramme. Pour donner un ordre de grandeur, le
 tableau les **extrapole à 1 million d'exécutions** (estimation mise à l'échelle, pas une prévision) :
@@ -156,7 +165,9 @@ Valeurs lues dans `energy.<avant|après>.per1MRuns` de chaque JSON de `evidence/
 
 Statut : **estimation (facteurs sourcés)**. RAPL (compteurs d'énergie du processeur) :
 **non disponible** pour ces mesures (option `--rapl`, nécessite l'accès à
-`/sys/class/powercap`). Le modèle ignore mémoire, réseau, disque et fabrication du matériel.
+`/sys/class/powercap`). Modèle d'**un seul vCPU** (utilisation plafonnée à 1 : le travail
+multi-cœur est sous-estimé), **sans PUE** (surcoût du centre de données), sans mémoire, réseau ni
+disque, et **sans émissions de fabrication** (on calcule E × I du SCI, pas M).
 Pour la démo réseau, l'essentiel de l'économie (allers-retours) se fait sur d'autres machines et
 n'est pas estimé.
 

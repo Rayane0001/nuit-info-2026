@@ -16,6 +16,8 @@ into `greenskill/`, and moved with `git mv`.
   runs that check the skill is discovered through the `.claude/skills/greenskill` symlink) and
   `logs/node22-ci-verification.txt` (Node 22.23.5 / 20 / 26 runs: the old `node --test <dir>/`
   form fails on Node 22, test-file globs pass). Raw logs at `4c01ed2` keep the old command form.
+- **`verification/sources.md`:** independent check (2026-12-03) of the energy factors and
+  creedengo mappings; provenance of the corrections to `energy-factors.json` and `prior-art.json`.
 
 ## Old → new paths
 
