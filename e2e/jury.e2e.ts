@@ -7,6 +7,15 @@ test.beforeEach(async ({ page }) => {
 
 /** Places all 8 cards in the first gap, whatever their date, with the mouse or the keyboard. */
 async function inventory(page: Page, keyboard = false) {
+	const registre = page.locator('details.registre');
+	if ((await registre.getAttribute('open')) === null) {
+		const summary = registre.locator('summary');
+		if (keyboard) {
+			await summary.focus();
+			await page.keyboard.press('Enter');
+		} else await summary.click();
+		await expect(registre).toHaveAttribute('open', '');
+	}
 	for (let i = 1; i <= 8; i++) {
 		await expect(page.getByText(new RegExp(`^Objet ${i} / 8$`))).toBeVisible();
 		const gap = page.getByRole('button', { name: /^Placer entre/ }).first();

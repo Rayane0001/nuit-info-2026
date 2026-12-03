@@ -11,3 +11,4 @@ Toutes les ressources externes utilisées dans le projet (polices, icônes, imag
 | Cartel « Injection de prompt » | Données | OWASP Top 10 for LLM Applications, LLM01 | CC BY-SA 4.0 | https://genai.owasp.org/llmrisk/llm01-prompt-injection/ |
 | Mistral Small 3.1 24B Instruct (via Cloudflare Workers AI) | Modèle d'IA (répliques du croupier, résumés de la boutique ; aucun fait ajouté) | Mistral AI | Apache 2.0 | https://developers.cloudflare.com/workers-ai/models/mistral-small-3.1-24b-instruct/ |
 | Fiches produits (vélo gravel GRVL AF, chaussettes RS 100) et photos produits | Données et images | Decathlon Digital, fournies pour le défi « Description Produit Caméléon » | Usage dans le cadre du défi Nuit de l'Info 2026 | https://github.com/Weamix/nuit_info_2026_decathlon_smart_description · images servies par contents.mediadecathlon.com |
+| three.js | Bibliothèque 3D WebGL (scène de la rotonde) | Ricardo Cabello (mrdoob) et contributeurs | MIT | https://threejs.org |

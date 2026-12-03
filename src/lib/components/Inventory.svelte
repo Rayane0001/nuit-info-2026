@@ -2,8 +2,10 @@
 	import { tick } from 'svelte';
 	import { memories, memoryById } from '#lib/collection.ts';
 	import { CARD_MS, ROUND, anchors, deal, fits, insert, type Card } from '#lib/inventory.ts';
+	import type { GalleryState } from '#lib/gallery3d.ts';
 	import type { Visit } from '#lib/visit.svelte.ts';
 	import Cartel from './Cartel.svelte';
+	import Gallery3D from './Gallery3D.svelte';
 
 	let { visit }: { visit: Visit } = $props();
 
@@ -20,6 +22,14 @@
 	let pending = $state(false);
 	let outcomes = $state<Record<string, boolean>>({});
 	let lastOutcome = $state<Outcome | null>(null);
+	let chosenGap = $state<number | null>(null);
+	let inkLeft = $state(1);
+	let active = $state(false);
+	let registreOpen = $state(true);
+
+	$effect(() => {
+		registreOpen = !active;
+	});
 
 	let rootEl = $state<HTMLElement | null>(null);
 	let timelineEl = $state<HTMLOListElement | null>(null);
@@ -58,6 +68,8 @@
 			pending = false;
 			outcomes = {};
 			lastOutcome = null;
+			chosenGap = null;
+			inkLeft = 1;
 		}
 		seenResults = len;
 	});
@@ -69,16 +81,33 @@
 		if (activeKey !== key) {
 			activeKey = key;
 			remaining = CARD_MS;
+			inkLeft = 1;
 		}
 		if (visit.inventoryDone || pending || paused) return;
+		const startRem = remaining;
 		const t0 = performance.now();
-		const id = setTimeout(() => place(null), remaining);
+		const id = setTimeout(() => place(null), startRem);
+		const meter = active ? setInterval(() => (inkLeft = Math.max(0, (startRem - (performance.now() - t0)) / CARD_MS)), 100) : null;
 		return () => {
 			clearTimeout(id);
+			if (meter !== null) clearInterval(meter);
 			if (activeKey === key && !pending && !visit.inventoryDone) {
-				remaining = Math.max(0, remaining - (performance.now() - t0));
+				remaining = Math.max(0, startRem - (performance.now() - t0));
+				inkLeft = remaining / CARD_MS;
 			}
 		};
+	});
+
+	const galleryState = $derived<GalleryState>({
+		timeline: timeline.map((c) => ({ id: c.id, year: c.year, title: c.title, kind: c.kind, verdict: outcomes[c.id] })),
+		current: currentCard && (!visit.inventoryDone || pending) ? { id: currentCard.id, title: currentCard.title, kind: currentCard.kind } : null,
+		remaining: inkLeft,
+		alive: visit.alive.length,
+		pending,
+		lastId: lastOutcome?.cardId ?? null,
+		lastOk: lastOutcome?.ok ?? null,
+		chosenGap,
+		done: visit.inventoryDone
 	});
 
 	const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -93,6 +122,7 @@
 		const erasedId = before.find((id) => !visit.alive.includes(id));
 
 		outcomes = { ...outcomes, [card.id]: ok };
+		chosenGap = gap;
 		timeline = insert(timeline, card);
 		streak = ok ? streak + 1 : 0;
 		lastOutcome = { cardId: card.id, title: card.title, year: card.year, ok, erasedTitle: erasedId ? memoryById(erasedId).title : null };
@@ -137,8 +167,11 @@
 		{#if visit.inventoryDone}Inventaire terminé : {score} / {ROUND} bien placés. Souvenirs du futur : {visit.alive.length} sur {memories.length}.{/if}
 	</p>
 
-	<div class="workbench">
-		<div class="desk">
+	<div class="arena" class:with-3d={active}>
+		<Gallery3D bind:active state={galleryState} ongap={place} />
+
+		<div class="workbench">
+			<div class="desk">
 			{#if visit.results.length === 0}
 				<div class="howto" aria-label="Règle de l'inventaire">
 					<p>Placez chaque objet à sa date sur la frise avant que son encre ne s'épuise.</p>
@@ -200,53 +233,57 @@
 			{/if}
 		</div>
 
-		<ol class="timeline" class:done={visit.inventoryDone} bind:this={timelineEl} aria-label="Frise chronologique de l'inventaire">
-			{#each timeline as item, i (item.id)}
-				{@const verdict = outcomes[item.id]}
-				<li>
-					<div
-						class="placed"
-						class:tonight={item.year === 2026 && verdict === undefined}
-						class:flash-ok={lastOutcome?.ok === true && lastOutcome.cardId === item.id}
-						class:placed-ko={verdict === false}
-					>
-						<div class="placed-head">
-							<span class="year mono">{item.year}</span>
-							{#if verdict === true}
-								<span class="stamp ok mono">Bien inventorié</span>
-							{:else if verdict === false}
-								<span class="stamp ko mono">Mal inventorié — c'était en {item.year}</span>
-							{:else}
-								<span class="mono who">{item.year === 2026 ? 'Ce soir' : 'Première Nuit'}</span>
+			<details class="registre" bind:open={registreOpen}>
+				<summary class="mono">Registre écrit — jouer au clavier ou au lecteur d'écran</summary>
+				<ol class="timeline" class:done={visit.inventoryDone} bind:this={timelineEl} aria-label="Frise chronologique de l'inventaire">
+					{#each timeline as item, i (item.id)}
+						{@const verdict = outcomes[item.id]}
+						<li>
+							<div
+								class="placed"
+								class:tonight={item.year === 2026 && verdict === undefined}
+								class:flash-ok={lastOutcome?.ok === true && lastOutcome.cardId === item.id}
+								class:placed-ko={verdict === false}
+							>
+								<div class="placed-head">
+									<span class="year mono">{item.year}</span>
+									{#if verdict === true}
+										<span class="stamp ok mono">Bien inventorié</span>
+									{:else if verdict === false}
+										<span class="stamp ko mono">Mal inventorié — c'était en {item.year}</span>
+									{:else}
+										<span class="mono who">{item.year === 2026 ? 'Ce soir' : 'Première Nuit'}</span>
+									{/if}
+								</div>
+
+								{#if item.kind === 'reussite'}
+									<Cartel exhibit={item.exhibit} />
+								{:else}
+									<p class="nuit-title">{item.title}</p>
+									<p class="mono who">
+										{item.plaque.participants !== null && item.plaque.teams !== null
+											? `${fmt.format(item.plaque.participants)} participants, ${fmt.format(item.plaque.teams)} équipes`
+											: 'cette nuit'}
+									</p>
+								{/if}
+							</div>
+
+							{#if !visit.inventoryDone && i < timeline.length - 1}
+								<div class="gap">
+									<button
+										type="button"
+										class="label-btn compact-btn"
+										aria-disabled={pending}
+										aria-label="Placer entre {item.year} et {timeline[i + 1].year}"
+										onclick={() => place(i + 1)}
+									>Placer ici</button>
+								</div>
 							{/if}
-						</div>
-
-						{#if item.kind === 'reussite'}
-							<Cartel exhibit={item.exhibit} />
-						{:else}
-							<p class="nuit-title">{item.title}</p>
-							<p class="mono who">
-								{item.plaque.participants !== null && item.plaque.teams !== null
-									? `${fmt.format(item.plaque.participants)} participants, ${fmt.format(item.plaque.teams)} équipes`
-									: 'cette nuit'}
-							</p>
-						{/if}
-					</div>
-
-					{#if !visit.inventoryDone && i < timeline.length - 1}
-						<div class="gap">
-							<button
-								type="button"
-								class="label-btn compact-btn"
-								aria-disabled={pending}
-								aria-label="Placer entre {item.year} et {timeline[i + 1].year}"
-								onclick={() => place(i + 1)}
-							>Placer ici</button>
-						</div>
-					{/if}
-				</li>
-			{/each}
-		</ol>
+						</li>
+					{/each}
+				</ol>
+			</details>
+		</div>
 	</div>
 </div>
 
@@ -287,10 +324,40 @@
 	}
 	.compact-btn { padding: 0.38em 0.8em; font-size: 0.72rem; }
 	.compact-btn[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
+	.arena { display: grid; gap: 1rem; }
 	.workbench { display: grid; gap: 1.5rem; align-items: start; }
+	.registre > summary {
+		cursor: pointer;
+		padding: 0.65rem 0.85rem;
+		border: var(--rule);
+		background: var(--paper);
+	}
+	.registre[open] > summary { margin-bottom: 0.85rem; }
 	@media (min-width: 900px) {
 		.workbench { grid-template-columns: minmax(18rem, 23rem) minmax(0, 1fr); gap: 2.5rem; }
 		.desk { position: sticky; top: 4.2rem; }
+		.arena.with-3d { grid-template-columns: minmax(0, 1fr); }
+		.with-3d .workbench { display: contents; }
+		.with-3d .desk {
+			grid-area: 1 / 1;
+			position: relative;
+			top: auto;
+			z-index: 2;
+			align-self: end;
+			justify-self: start;
+			width: min(20.5rem, 38vw);
+			margin: 0.75rem 0;
+			gap: 0.45rem;
+		}
+		.with-3d .tag-card { padding: 0.65rem 0.85rem 0.75rem; gap: 0.5rem; }
+		.with-3d .tag-title { font-size: clamp(1.08rem, 1.8vw, 1.32rem); }
+		.with-3d .howto, .with-3d .feedback {
+			background: var(--paper);
+			border: var(--rule);
+			padding: 0.45rem 0.65rem;
+		}
+		.with-3d .howto { border-left: 3px solid var(--brass); font-size: 0.78rem; gap: 0.12rem; }
+		.with-3d .registre { grid-row: 2; }
 	}
 	.desk { display: grid; gap: 0.85rem; }
 	.howto {
@@ -364,7 +431,7 @@
 		animation: blot 1.3s ease-out forwards;
 		pointer-events: none;
 	}
-	.done { border: 2px solid var(--ink); padding: 1rem; display: grid; gap: 0.6rem; justify-items: start; }
+	.done { border: 2px solid var(--ink); background: var(--paper); padding: 1rem; display: grid; gap: 0.6rem; justify-items: start; }
 	.done-title { font-size: clamp(1.25rem, 2.4vw, 1.55rem); }
 	.timeline { list-style: none; margin: 0; padding: 0 0 0 0.85rem; border-left: 2px solid var(--brass); display: grid; }
 	.timeline.done { gap: 0.5rem; }
