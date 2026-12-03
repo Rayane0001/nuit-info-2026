@@ -1,0 +1,10 @@
+{
+  "name": "py-list-membership",
+  "lang": "py",
+  "rule": "py.list-membership-loop",
+  "before": { "cmd": ["python3", "before.py"] },
+  "after": { "cmd": ["python3", "after.py"] },
+  "runs": 15,
+  "warmup": 3,
+  "timeoutMs": 30000
+}
