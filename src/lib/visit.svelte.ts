@@ -1,6 +1,7 @@
 import { memoryIds } from '#lib/collection.ts';
 import { nextToErase, placedCount } from '#lib/clock.ts';
 import type { Tally } from '#lib/ledger.ts';
+import { api } from '#lib/api.ts';
 
 export type Phase = 'entree' | 'expo' | 'souvenirs' | 'fin';
 export const JETONS = 3;
@@ -100,11 +101,4 @@ export class Visit {
 			this.ledgerError = (e as Error).message;
 		}
 	}
-}
-
-async function api<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
-	const res = await fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
-	const data = (await res.json().catch(() => ({ message: `Réponse illisible (${res.status}).` }))) as T & { message?: string };
-	if (!res.ok) throw new Error(data.message ?? `Erreur ${res.status}.`);
-	return data;
 }

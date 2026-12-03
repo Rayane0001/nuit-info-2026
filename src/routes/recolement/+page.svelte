@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { api } from '#lib/api.ts';
 	import { memoryById, memoryIds } from '#lib/collection.ts';
 	import { COTE_MIN, countsOf, firstBroken, formatCote, formatShare, tally, type JournalEntry, type Mise } from '#lib/ledger.ts';
 	import {
@@ -38,15 +39,7 @@
 
 	onMount(async () => {
 		try {
-			const res = await fetch('/api/registre');
-			const data = (await res.json().catch(() => ({ message: `Réponse illisible (${res.status}).` }))) as {
-				mises?: Mise[];
-				journal?: StoredJournalEntry[];
-				message?: string;
-			};
-			if (!res.ok || !Array.isArray(data.mises) || !Array.isArray(data.journal)) {
-				throw new Error(data.message ?? `Erreur ${res.status}.`);
-			}
+			const data = await api<{ mises: Mise[]; journal: StoredJournalEntry[] }>('/api/registre');
 			mises = data.mises;
 			journal = data.journal;
 		} catch (e) {
@@ -80,16 +73,7 @@
 		submitError = null;
 		recordedDecision = null;
 		try {
-			const res = await fetch('/api/registre', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ mise_ref: replay.miseRef, decision, motif })
-			});
-			const data = (await res.json().catch(() => ({ message: `Réponse illisible (${res.status}).` }))) as StoredJournalEntry[] & {
-				message?: string;
-			};
-			if (!res.ok || !Array.isArray(data)) throw new Error(data.message ?? `Erreur ${res.status}.`);
-			journal = data;
+			journal = await api<StoredJournalEntry[]>('/api/registre', 'POST', { mise_ref: replay.miseRef, decision, motif });
 			recordedDecision = decision;
 		} catch (e) {
 			submitError = (e as Error).message;

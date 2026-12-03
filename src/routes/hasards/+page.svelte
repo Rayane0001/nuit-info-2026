@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { api } from '#lib/api.ts';
 	import { bluff } from '#lib/collection.ts';
 	import { PASTILLE_KEY, bluffRate, deal, wins, type Call, type Round } from '#lib/bluff.ts';
 
@@ -22,8 +23,7 @@
 		const id = card.id;
 		patter = null;
 		failure = null;
-		fetch(`/api/bluff?carte=${id}`)
-			.then(async (r) => (r.ok ? (r.json() as Promise<Patter>) : Promise.reject(new Error(((await r.json()) as { message: string }).message))))
+		api<Patter>(`/api/bluff?carte=${id}`)
 			.then((p) => card.id === id && (patter = p))
 			.catch((e) => (failure = e.message));
 	});
