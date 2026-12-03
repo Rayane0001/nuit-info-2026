@@ -24,6 +24,9 @@ into `greenskill/`, and moved with `git mv`.
   Copied from the verifier's output with only the user name redacted (`<user>`).
 - **`logs/skill-discovery.txt`:** one edit after the move: a partial user name in a truncated
   `ls` line (line 20) was redacted to `<user>`. Nothing else changed.
+- **`perf/` (scanner efficiency, from the gs/perf work):** `bench-*.json` had the local home
+  directory in path metadata (`cwd`, `commands`, `invokedFrom`); it was redacted to `<home>`.
+  Measurements are unchanged.
 - **`logs/skill-discovery-v2.txt`:** live check after renaming the entry point
   `.claude/skills/greenskill-analyser`: `init.slash_commands` lists `greenskill-analyser`.
 - **`verification/sources.md`:** independent check (2026-12-03) of the energy factors and
