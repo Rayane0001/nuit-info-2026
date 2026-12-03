@@ -19,3 +19,6 @@ build/
 # OS / editor
 .DS_Store
 Thumbs.db
+
+# Official subject PDFs (third-party logos, keep local only)
+docs/*.pdf

@@ -1,6 +1,6 @@
 # Nuit de l'Info 2026 — Agent & Team Instructions
 
-Goal: **win 1st place nationally**, plus **2–3 synergistic partner défis max** (add more only if ahead before 02:00). Never bolt on unrelated widgets that dilute the national experience.
+Goal: **win 1st place nationally**, plus the **5 partner défis** locked in `docs/spec.md` §3 (owner decision 17:10), all sharing one system. Never bolt on unrelated widgets that dilute the national experience.
 
 - Subject, chosen défis, art direction, architecture, anti-scope and decisions: `docs/spec.md` (locked after the 16:39 reveal).
 - Idea search method (16:39–17:05): `brainstorm.md`.
