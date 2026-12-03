@@ -15,27 +15,41 @@ function* requestInLoop(context) {
   })(context);
 }
 
-function independentAwait(context, match) {
+function awaitConfidence(context, match) {
   const current = context.loopsAt(match.index).at(-1);
   if (!current || current.kind !== 'for') return false;
   const body = context.code.slice(current.head, current.end);
   if (/\b(?:break|continue|return|throw)\b/.test(body)) return false;
   const header = /^for\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\b[^)]*\)/.exec(body);
   if (!header) return false;
-  const prefix = context.code.slice(current.head + header[0].length, match.index);
-  if (/(?:^|[\n;{}])[^\n;{}]*\b\w+\s*(?:[+*/-]?=(?!=|>)|\+\+|--)/.test(prefix)) return false;
+  const statements = body.slice(header[0].length);
+  const prefix = statements.slice(0, match.index - current.head - header[0].length);
+  const assignment = String.raw`(?:(?:\*\*|>>[>]?|<<|&&|\|\||\?\?|[+*/%&|^-])?=(?!=|>)|\+\+|--)`;
+  if (new RegExp(`(?:^|[\\n;{}])[^\\n;{}]*\\b\\w+\\s*${assignment}`).test(prefix)) return false;
 
   const start = match.index + match[0].length;
   const end = context.pairs.get(start - 1);
   if (end === undefined) return false;
   const args = context.code.slice(start, end).split(',').map(arg => arg.trim());
   if (!args.includes(header[1]) || args.some(arg => !/^\w+$/.test(arg))) return false;
-  if (args.some(arg => arg !== header[1] && new RegExp(
-    `\\b${arg}\\s*(?:[+*/-]?=(?!=|>)|\\+\\+|--)`,
-  ).test(body))) return false;
+  if (args.some(arg => new RegExp(
+    `(?<![.\\w$])${arg}\\b\\s*${assignment}|(?:\\+\\+|--)\\s*${arg}\\b`,
+  ).test(statements))) return false;
+
+  for (const [open, close] of context.pairs) {
+    if (open < current.head + header[0].length || close >= current.end) continue;
+    if (!'{['.includes(context.code[open]) || !/^\s*=(?!=|>)/.test(context.code.slice(close + 1, current.end))) continue;
+    const binding = context.code.slice(open + 1, close);
+    if (args.some(arg => new RegExp(`\\b${arg}\\b(?!\\s*:)`).test(binding))) return false;
+  }
+
   const name = match[1];
-  if (name === 'fetch' || name === 'axios.get') return true;
+  if (name === 'fetch' || name === 'axios.get') return 'medium';
   if (!/^\w+$/.test(name)) return false;
+  const writeLike = /^(?:save|update|insert|delete|put|post|write|send)/i.test(name);
+  if (writeLike && new RegExp(
+    `\\b(?:(?:const|let|var)\\s+${name}\\s*=\\s*(?:async\\s+)?(?:function\\b|\\([^)]*\\)\\s*=>|\\w+\\s*=>)|function\\s+${name}\\s*\\()`,
+  ).test(context.code)) return 'low';
   const helper = new RegExp(`\\basync\\s+function\\s+${name}\\s*\\(`, 'g');
   for (const declaration of context.code.matchAll(helper)) {
     const close = context.pairs.get(declaration.index + declaration[0].length - 1);
@@ -44,9 +58,20 @@ function independentAwait(context, match) {
     if (!block) continue;
     const open = close + block[0].length;
     const stop = context.pairs.get(open);
-    if (stop !== undefined && /\b(?:fetch|axios\.get)\s*\(/.test(context.code.slice(open + 1, stop))) return true;
+    if (stop !== undefined && /\b(?:fetch|axios\.get)\s*\(/.test(context.code.slice(open + 1, stop))) return 'medium';
   }
   return false;
+}
+
+function* awaitInLoop(context) {
+  for (const match of context.code.matchAll(/\bawait\s+([\w$]+(?:\.get)?)\s*\(/g)) {
+    const confidence = awaitConfidence(context, match);
+    if (!confidence) continue;
+    const message = confidence === 'low'
+      ? "Appel d’écriture attendu à chaque itération : vérifier l'ordre avant tout changement."
+      : undefined;
+    yield { index: match.index, end: match.index + match[0].length, confidence, message };
+  }
 }
 
 function* regexInLoop(context) {
@@ -70,7 +95,7 @@ export default pack('js', javascript, [
   ['await-in-loop', ['network'], 'medium', 'medium', 'Requête attendue à chaque itération',
     'Les requêtes indépendantes peuvent accumuler leur latence.',
     'Vérifier l’ordre et les limites, puis grouper les requêtes ou borner la concurrence.',
-    matches(/\bawait\s+([\w$]+(?:\.get)?)\s*\(/g, independentAwait)],
+    awaitInLoop],
   ['request-in-loop', ['network', 'db'], 'high', 'medium', 'Appel au réseau ou à la base dans une boucle',
     'Le nombre d’allers-retours peut croître avec la collection.',
     'Rechercher une API groupée ou mettre en cache les requêtes répétées.', requestInLoop],

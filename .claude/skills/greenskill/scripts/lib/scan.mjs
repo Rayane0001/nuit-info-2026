@@ -79,7 +79,7 @@ function* embeddedQueries(context) {
       source = source.replace(/\\(["'`])/g, ' $1').replace(/\\[nrt]/g, '  ');
     }
     const { code, tokens } = lex(source, 'sql');
-    if (!/^\s*(?:SELECT|UPDATE|DELETE)\b/i.test(code)) continue;
+    if (!/^\s*(?:SELECT|WITH|UPDATE|DELETE)\b/i.test(code)) continue;
     yield { source, code, tokens, pairs: bracketPairs(code), offset: token.start + quote.length };
   }
 }
@@ -137,7 +137,7 @@ export function scanSource(source, lang, file, minConfidence = 'low') {
       id, rule: rule.id, lang, file, line: row, endLine: line(Math.max(hit.index, hit.end - 1)),
       column: hit.index - starts[row - 1] + 1, resources: rule.resources,
       severity: rule.severity, confidence,
-      message: rule.title, snippet: text.slice(0, 160), fix: rule.fix,
+      message: hit.message ?? rule.title, snippet: text.slice(0, 160), fix: rule.fix,
       context: { inLoop: Boolean(range), loopLine: range ? line(range.head) : null, loopKind: range?.kind ?? null,
         ...(hit.embeddedSql && { embeddedSql: true }),
       },
