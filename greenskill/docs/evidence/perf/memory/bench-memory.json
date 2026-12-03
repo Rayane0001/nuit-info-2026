@@ -12,9 +12,9 @@
     "date": "2026-12-03T23:14:27.606Z"
   },
   "commands": {
-    "cwd": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-2",
+    "cwd": "<repo>",
     "before": [
-      "/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node",
+      "<home>/.nvm/versions/node/v26.13.0/bin/node",
       "/tmp/greenskill-quality.Xiv9MI/old/greenskill/skill/scripts/gs.mjs",
       "scan",
       ".",
@@ -24,7 +24,7 @@
       "sarif"
     ],
     "after": [
-      "/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node",
+      "<home>/.nvm/versions/node/v26.13.0/bin/node",
       "/tmp/greenskill-quality.Xiv9MI/stream/greenskill/skill/scripts/gs.mjs",
       "scan",
       ".",
@@ -35,13 +35,13 @@
     ],
     "build": [],
     "reproduce": [
-      "/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node",
-      "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-2/greenskill/skill/scripts/gs.mjs",
+      "<home>/.nvm/versions/node/v26.13.0/bin/node",
+      "<repo>/greenskill/skill/scripts/gs.mjs",
       "bench",
       "--cmd-before",
-      "[\"/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node\",\"/tmp/greenskill-quality.Xiv9MI/old/greenskill/skill/scripts/gs.mjs\",\"scan\",\".\",\"--root\",\"/tmp/greenskill-quality.Xiv9MI/tree\",\"--format\",\"sarif\"]",
+      "[\"<home>/.nvm/versions/node/v26.13.0/bin/node\",\"/tmp/greenskill-quality.Xiv9MI/old/greenskill/skill/scripts/gs.mjs\",\"scan\",\".\",\"--root\",\"/tmp/greenskill-quality.Xiv9MI/tree\",\"--format\",\"sarif\"]",
       "--cmd-after",
-      "[\"/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node\",\"/tmp/greenskill-quality.Xiv9MI/stream/greenskill/skill/scripts/gs.mjs\",\"scan\",\".\",\"--root\",\"/tmp/greenskill-quality.Xiv9MI/tree\",\"--format\",\"sarif\"]",
+      "[\"<home>/.nvm/versions/node/v26.13.0/bin/node\",\"/tmp/greenskill-quality.Xiv9MI/stream/greenskill/skill/scripts/gs.mjs\",\"scan\",\".\",\"--root\",\"/tmp/greenskill-quality.Xiv9MI/tree\",\"--format\",\"sarif\"]",
       "--runs",
       "7",
       "--warmup",
@@ -51,7 +51,7 @@
       "--out",
       "/tmp/greenskill-quality.Xiv9MI/bench-memory.json"
     ],
-    "invokedFrom": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-2"
+    "invokedFrom": "<repo>"
   },
   "runs": 7,
   "warmup": 1,

@@ -41,6 +41,7 @@ into `greenskill/`, and moved with `git mv`.
 - **`perf/` (scanner efficiency, from the gs/perf work):** `bench-*.json` had the local home
   directory in path metadata (`cwd`, `commands`, `invokedFrom`); redacted with the rule above
   (`<repo>` for the checkout, `<home>` otherwise).
+  Same rule for `perf/memory/bench-memory.json` (streaming-scan RSS bench, from gs/quality).
   Measurements are unchanged.
 - **`logs/skill-discovery-v2.txt`:** live check after renaming the entry point
   `.claude/skills/greenskill-analyser`: `init.slash_commands` lists `greenskill-analyser`.

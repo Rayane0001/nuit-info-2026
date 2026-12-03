@@ -29,6 +29,7 @@ const changedOnPurpose = new Set(['national/README.md']);
 const mode = process.argv[2];
 if (mode === '--apply') {
   for (const file of files(evidence)) {
+    if (relative(evidence, file) === 'README.md') continue; // defines the rule itself
     const before = readFileSync(file, 'utf8');
     const after = redact(before, file.endsWith('.html'));
     if (after !== before) { writeFileSync(file, after); console.log(`redacted ${relative(repo, file)}`); }
