@@ -2,7 +2,8 @@ import { concatInLoop, constantArgument, inLoop, loop, matches, pack } from './s
 
 function databaseCall(ctx, match) {
   if (!inLoop(ctx, match)) return false;
-  if (!match[0].startsWith('session.') || /\bsqlalchemy\b/.test(ctx.code)) return true;
+  // The local-renderer exception inspects only `def execute`, so it can only clear `session.execute`.
+  if (!/^session\.execute\b/.test(match[0]) || /\bsqlalchemy\b/.test(ctx.code)) return true;
   const prefix = ctx.code.slice(0, match.index);
   const binding = [...prefix.matchAll(/\bsession\s*=\s*(\w+)\s*\(/g)].at(-1);
   if (!binding) return true;

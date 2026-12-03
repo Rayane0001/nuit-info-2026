@@ -34,3 +34,21 @@ test('embedded SQL stays silent when a filter is assembled at runtime', () => {
   const { findings } = scanSource(source, 'typescript', 'journal.ts');
   assert.equal(findings.some(hit => hit.rule === 'sql.unbounded-select'), false);
 });
+
+test('a local execute renderer does not silence a database-backed query on the same session', () => {
+  const source = [
+    'class RenderSession:',
+    '    def execute(self, command):',
+    '        return command.render()',
+    '    def query(self, sql):',
+    '        return self.db.cursor().execute(sql).fetchall()',
+    '',
+    'def render(commands):',
+    '    session = RenderSession()',
+    '    for command in commands:',
+    '        draw(session.execute(command))',
+    '        rows = session.query("SELECT * FROM t WHERE id = " + command.id)',
+  ].join('\n');
+  const hits = scanSource(source, 'python', 'render.py').findings.filter(hit => hit.rule === 'py.query-in-loop');
+  assert.deepEqual(hits.map(hit => hit.line), [11]);
+});
