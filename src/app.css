@@ -1,0 +1,144 @@
+@import '@fontsource-variable/eb-garamond/wght.css';
+@import '@fontsource-variable/eb-garamond/wght-italic.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+
+:root {
+	--paper: #f5f0e6;
+	--ink: #141413;
+	--ink-soft: #4a4843;
+	--vermilion: #c9332b;
+	--brass: #a6894a;
+	--serif: 'EB Garamond Variable', Garamond, 'Times New Roman', serif;
+	--mono: 'IBM Plex Mono', ui-monospace, monospace;
+	--measure: 34rem;
+	--rule: 1px solid var(--ink);
+	color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--paper);
+	color: var(--ink);
+	font-family: var(--serif);
+	font-size: clamp(1.0625rem, 0.95rem + 0.4vw, 1.25rem);
+	line-height: 1.45;
+	text-rendering: optimizeLegibility;
+	-webkit-text-size-adjust: 100%;
+}
+
+body {
+	margin: 0;
+	min-height: 100svh;
+}
+
+h1,
+h2,
+h3 {
+	font-weight: 500;
+	line-height: 1.1;
+	margin: 0;
+	text-wrap: balance;
+}
+
+p {
+	margin: 0;
+	text-wrap: pretty;
+}
+
+a {
+	color: inherit;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
+}
+
+a:hover {
+	color: var(--vermilion);
+}
+
+:focus-visible {
+	outline: 3px solid var(--vermilion);
+	outline-offset: 3px;
+}
+
+.mono {
+	font-family: var(--mono);
+	font-size: 0.72rem;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+/* A printed label, not a SaaS button: ink rule, square corners, inverts on press. */
+.label-btn {
+	appearance: none;
+	background: transparent;
+	color: var(--ink);
+	border: var(--rule);
+	border-radius: 0;
+	padding: 0.55em 1em;
+	font: inherit;
+	font-family: var(--mono);
+	font-size: 0.78rem;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	cursor: pointer;
+	min-height: 44px;
+}
+
+.label-btn:hover {
+	background: var(--ink);
+	color: var(--paper);
+}
+
+.label-btn[aria-pressed='true'],
+.label-btn.accent {
+	background: var(--vermilion);
+	border-color: var(--vermilion);
+	color: var(--paper);
+}
+
+.label-btn:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* The red dot: a jeton, a mise, a pastille de musée. */
+.dot {
+	display: inline-block;
+	width: 0.7em;
+	height: 0.7em;
+	border-radius: 50%;
+	background: var(--vermilion);
+	vertical-align: 0.05em;
+}
+
+.dot.empty {
+	background: transparent;
+	box-shadow: inset 0 0 0 1.5px var(--vermilion);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}

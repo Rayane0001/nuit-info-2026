@@ -22,3 +22,12 @@ Thumbs.db
 
 # Official subject PDFs (third-party logos, keep local only)
 docs/*.pdf
+
+# SvelteKit / tooling
+/.svelte-kit
+/build
+.output
+.cloudflare
+test-results
+playwright-report
+vite.config.ts.timestamp-*
