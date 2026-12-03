@@ -1,11 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
-function failOnConsoleErrors(page: Page) {
-	const errors: string[] = [];
-	page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-	page.on('pageerror', (e) => errors.push(e.message));
-	return () => expect(errors).toEqual([]);
-}
+import { expect, test } from '@playwright/test';
+import { failOnConsoleErrors } from './console.ts';
 
 test('jury path: entrance → permanent exhibition → line → three jetons → ending with the registry', async ({ page }) => {
 	const noErrors = failOnConsoleErrors(page);
