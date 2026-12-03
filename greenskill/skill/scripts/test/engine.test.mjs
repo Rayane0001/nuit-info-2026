@@ -86,6 +86,28 @@ test('a scan of the host repo skips the installed skill itself unless asked expl
   assert.ok(scan([relative(host, skill)], { root: host }).findings.length > 0);
 });
 
+test('a host-root scan skips the whole GreenSkill project, explicit targets still scan', (t) => {
+  const host = mkdtempSync(join(tmpdir(), 'gs-host-'));
+  t.after(() => rmSync(host, { recursive: true, force: true }));
+  const project = join(host, 'greenskill');
+  cpSync(skill, join(project, 'skill'), { recursive: true });
+  writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'greenskill' }));
+  mkdirSync(join(project, 'demos'));
+  const concat = 'out = ""\nfor x in items:\n    out = out + str(x)\n';
+  writeFileSync(join(project, 'demos', 'before.py'), concat);
+  writeFileSync(join(host, 'app.py'), concat);
+  const gs = (...args) => {
+    const run = spawnSync(process.execPath, [join(project, 'skill/scripts/gs.mjs'), 'scan', ...args, '--json'],
+      { cwd: host, encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    return JSON.parse(run.stdout);
+  };
+  const all = gs('.');
+  assert.deepEqual(all.findings.map(f => f.file), ['app.py']);
+  assert.equal(all.files.excluded['greenskill-self'], 1);
+  assert.deepEqual(gs('greenskill/demos').findings.map(f => f.file), ['greenskill/demos/before.py']);
+});
+
 test('extension detection handles uppercase and unsupported files', () => {
   for (const [lang, extensions] of Object.entries(languages)) {
     for (const ext of extensions) assert.equal(languageFor(`test.${ext.toUpperCase()}`), lang);

@@ -1,10 +1,17 @@
-import { constants, lstatSync, openSync, fstatSync, readSync, closeSync, readdirSync, realpathSync } from 'node:fs';
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { constants, existsSync, lstatSync, openSync, fstatSync, readFileSync, readSync, closeSync, readdirSync, realpathSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { languageFor } from './langs.mjs';
 
-// The installed skill (its code and positive fixtures) must not pollute a scan of its host repo.
+// The installed skill (its code and positive fixtures) must not pollute a scan of its host repo;
+// inside the GreenSkill project (marker: package.json named "greenskill"), neither must its demos.
 const self = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
+const selfDirs = new Set([self]);
+const marker = join(dirname(self), 'package.json');
+if (existsSync(marker)) {
+  // A host's own unreadable package.json is not ours to judge: it only means "not the GreenSkill project".
+  try { if (JSON.parse(readFileSync(marker, 'utf8')).name === 'greenskill') selfDirs.add(dirname(self)); } catch {}
+}
 
 const ignored = new Set(['.git', 'node_modules', 'vendor', 'dist', 'build', '.svelte-kit']);
 const outside = path => path === '..' || path.startsWith('..' + sep) || isAbsolute(path);
@@ -35,7 +42,7 @@ export function walk(root, paths, { maxBytes = 512 * 1024, langs } = {}) {
       return skip('unreadable');
     }
     if (stat.isDirectory()) {
-      if (path === self && !explicit) return exclude('greenskill-self');
+      if (selfDirs.has(path) && !explicit) return exclude('greenskill-self');
       let children;
       try {
         children = readdirSync(path).sort();
