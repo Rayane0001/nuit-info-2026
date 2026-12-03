@@ -17,7 +17,8 @@ compatibility: Node.js >= 20, no npm dependencies. Optional toolchains only to b
 Static detection runs in a zero-dependency script, outside the LLM context; you (Claude) add the
 semantic judgement; a benchmark decides. **No measured gain and green tests, no kept fix.**
 
-`GS="node ${CLAUDE_SKILL_DIR}/scripts/gs.mjs"` — run from the target repository root.
+`gs` below is shorthand for `node "${CLAUDE_SKILL_DIR}/scripts/gs.mjs"` — always write the full
+command (shell variables do not persist between tool calls). Run it from the target repo root.
 Request: `$ARGUMENTS` (first word = mode; default **audit**; remaining words = paths, default `.`).
 
 ## Non-negotiables
@@ -29,8 +30,8 @@ Request: `$ARGUMENTS` (first word = mode; default **audit**; remaining words = p
 - Keep context small: do not read whole files; open only flagged line ranges (±15 lines).
 
 ## Mode `audit` (read-only, default)
-1. `$GS scan <paths> --json --out /tmp/gs-scan.json` then read a compact view
-   (`$GS scan <paths>` text output is one line per finding). Mention `files.unsupported` if > 0.
+1. `gs scan <paths>` — compact text on stdout, one line per finding plus a summary; writes no
+   file. Add `--json` (still stdout) only if you need `context`/`selfCost` details.
 2. For each finding, open the flagged lines and look up the rule in `catalogue.md`.
 3. Triage each finding into exactly one verdict, with a one-line workload reason:
    - **real** — the cost scales with data/traffic that is plausibly large (say what grows);
@@ -44,27 +45,27 @@ Request: `$ARGUMENTS` (first word = mode; default **audit**; remaining words = p
 Requires the user to say "fix" (or equivalent) **and** a target boundary (files or a directory).
 If either is missing, run `audit` and ask. Then, one finding at a time, follow
 `reference/fix-protocol.md`:
-1. `$GS tx begin <files> --label <rule>` (snapshots into `.greenskill/`, git-ignored).
+1. `gs tx begin <files> --label <rule>` (snapshots into `.greenskill/`, git-ignored).
 2. Minimal edit that preserves behaviour; nothing outside the boundary.
 3. Run the project's tests (command approved by the user).
-4. `$GS bench` before/after with the equivalence gate (`reference/measurement.md`).
+4. `gs bench` before/after with the equivalence gate (`reference/measurement.md`).
 5. Decide from the exit code:
-   - `0` improved and tests green → keep: `$GS tx commit <id>`;
+   - `0` improved and tests green → keep: `gs tx commit <id>`;
    - `4` trade-off (e.g. CPU −98 % but RSS +25 %) → show the trade-off, keep only if the user
      explicitly accepts, else rollback;
-   - `2` no-gain/regressed, `3` not-equivalent, tests red, or `1` error → `$GS tx rollback <id>`.
+   - `2` no-gain/regressed, `3` not-equivalent, tests red, or `1` error → `gs tx rollback <id>`.
 6. A fix that cannot be benchmarked (no runtime, no harness) is kept only if the user authorizes
    it, and it is labelled **"non mesuré" / "not measured"** everywhere.
 Never chain several fixes into one transaction: one rule, one tx, one verdict.
 
 ## Mode `bench`
-Measure only, no edit: `$GS bench --manifest demo.json`, or `--before a.mjs --after b.mjs`
+Measure only, no edit: `gs bench --manifest demo.json`, or `--before a.mjs --after b.mjs`
 (ESM default export), or `--cmd-before '["argv"]' --cmd-after '["argv"]'` (no shell).
 Defaults: 15 runs, 3 warmups, fresh process per sample, before/after interleaved.
 Report verdict, medians with IQR, gains, equivalence, and energy estimates as estimates.
 
 ## Mode `report`
-`$GS report --scan scan.json --bench b1.json [--bench b2.json …] --format html|json|md --lang fr|en --out FILE`.
+`gs report --scan scan.json --bench b1.json [--bench b2.json …] --format html|json|md --lang fr|en --out FILE`.
 Give the path; do not paste the whole report into the chat.
 
 ## References (load only when needed)
@@ -77,11 +78,11 @@ Give the path; do not paste the whole report into the chat.
 ## Commands at a glance
 | Command | Effect |
 |---|---|
-| `$GS scan <paths> [--json\|--format sarif] [--lang L] [--min-confidence medium]` | read-only scan |
-| `$GS rules [--md\|--json]`, `$GS langs [paths]` | catalogue, language support |
-| `$GS tx begin\|status\|diff\|rollback\|commit` | reversible edits |
-| `$GS bench …` | equivalence-gated before/after measurement |
-| `$GS report …` | HTML/JSON/Markdown evidence report |
+| `gs scan <paths> [--json\|--format sarif] [--lang L] [--min-confidence medium]` | read-only scan |
+| `gs rules [--md\|--json]`, `gs langs [paths]` | catalogue, language support |
+| `gs tx begin\|status\|diff\|rollback\|commit` | reversible edits |
+| `gs bench …` | equivalence-gated before/after measurement |
+| `gs report …` | HTML/JSON/Markdown evidence report |
 
 Inline suppression in target code: a comment containing `greenskill-ignore[: rule-id]` on the
 line or the line above.
