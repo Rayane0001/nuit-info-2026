@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { failOnConsoleErrors } from './console.ts';
 
+test.beforeEach(async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('bande-annonce', '1'));
+});
+
 test('jury path: entrance → permanent exhibition → line → three jetons → ending with the registry', async ({ page }) => {
 	const noErrors = failOnConsoleErrors(page);
 	await page.goto('/', { waitUntil: 'networkidle' });

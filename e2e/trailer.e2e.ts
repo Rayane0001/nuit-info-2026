@@ -1,0 +1,38 @@
+import { expect, test } from '@playwright/test';
+import { failOnConsoleErrors } from './console.ts';
+
+test('first visit shows the trailer, « Passer » closes it onto the prompt, reload skips it', async ({ page }) => {
+	const noErrors = failOnConsoleErrors(page);
+	await page.goto('/', { waitUntil: 'networkidle' });
+
+	const dialog = page.getByRole('dialog', { name: 'Bande-annonce' });
+	await expect(dialog).toBeVisible();
+	const skip = dialog.getByRole('button', { name: 'Passer' });
+	await expect(skip).toBeFocused();
+
+	await skip.click();
+	await expect(dialog).toBeHidden();
+	await expect(page.locator('#prompt')).toBeFocused();
+
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(dialog).toBeHidden();
+	noErrors();
+});
+
+test('reduced motion shows the title card and « Entrer au musée » immediately', async ({ page }) => {
+	const noErrors = failOnConsoleErrors(page);
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/', { waitUntil: 'networkidle' });
+
+	const dialog = page.getByRole('dialog', { name: 'Bande-annonce' });
+	await expect(dialog).toBeVisible();
+	await expect(dialog.getByRole('heading', { name: 'Inventaire avant oubli' })).toBeVisible();
+	await expect(dialog.getByText('Trois jetons pour les sauver.')).toBeVisible();
+
+	const enter = dialog.getByRole('button', { name: 'Entrer au musée' });
+	await expect(enter).toBeVisible();
+	await enter.click();
+	await expect(dialog).toBeHidden();
+	await expect(page.locator('#prompt')).toBeFocused();
+	noErrors();
+});
