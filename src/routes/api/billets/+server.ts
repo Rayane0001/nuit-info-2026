@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { createTicket, limit, platformEnv } from '#lib/server/db';
+import { createTicket, limit, platformEnv } from '#lib/server/db.ts';
 
 export async function POST(event) {
 	const env = platformEnv();

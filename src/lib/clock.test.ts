@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextToErase, type Stake } from './clock';
+import { TICK_MS, aliveAfter, nextToErase, type Stake } from './clock';
 
 const ids = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'];
 
@@ -25,5 +25,13 @@ describe('clock', () => {
 
 	it('leaves only the tapis memory once all three jetons sit on it', () => {
 		expect(run({ alive: ids, jetons: { m4: 3 }, unplaced: 0 })).toEqual(['m4']);
+	});
+});
+
+describe('server clock', () => {
+	it('replays one erasure per tick from the ticket age, sparing staked memories', () => {
+		expect(aliveAfter(TICK_MS - 1, ids, {})).toEqual(ids);
+		expect(aliveAfter(2 * TICK_MS, ids, {})).toEqual(ids.slice(0, 5));
+		expect(aliveAfter(60 * TICK_MS, ids, { m7: 1 })).toEqual(['m1', 'm2', 'm7']);
 	});
 });

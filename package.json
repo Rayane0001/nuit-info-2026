@@ -16,8 +16,9 @@
 		"check": "wrangler types --check && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test:unit": "vitest",
-		"test": "npm run test:unit -- --run && npm run test:e2e",
-		"test:e2e": "playwright install && playwright test",
+		"test": "npm run test:unit -- --run && npm run test:skill && npm run test:e2e",
+		"test:skill": "node --test .claude/skills/greenskill/scripts/",
+		"test:e2e": "playwright test",
 		"gen": "wrangler types"
 	},
 	"devDependencies": {

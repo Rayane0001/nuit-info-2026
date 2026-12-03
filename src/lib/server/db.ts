@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { error, type RequestEvent } from '@sveltejs/kit';
-import { memoryIds } from '#lib/collection';
-import type { Count, Mise, Source } from '#lib/ledger';
+import { memoryIds } from '#lib/collection.ts';
+import type { Count, Mise, Source } from '#lib/ledger.ts';
 
 export function platformEnv(): Env {
 	if (!env?.DB) error(503, 'Registre indisponible : la base D1 n’est pas branchée.');

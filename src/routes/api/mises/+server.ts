@@ -1,7 +1,7 @@
 import { error, json } from '@sveltejs/kit';
-import { memoryIds } from '#lib/collection';
-import { tally } from '#lib/ledger';
-import { counts, limit, placeMise, platformEnv } from '#lib/server/db';
+import { memoryIds } from '#lib/collection.ts';
+import { tally } from '#lib/ledger.ts';
+import { counts, limit, placeMise, platformEnv } from '#lib/server/db.ts';
 
 export async function GET(event) {
 	const { DB } = platformEnv();

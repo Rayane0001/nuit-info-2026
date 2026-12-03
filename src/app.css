@@ -60,6 +60,11 @@ a:hover {
 	color: var(--vermilion);
 }
 
+/* Sections take programmatic focus for the guided visit; only controls show the ring. */
+[tabindex='-1']:focus {
+	outline: none;
+}
+
 :focus-visible {
 	outline: 3px solid var(--vermilion);
 	outline-offset: 3px;

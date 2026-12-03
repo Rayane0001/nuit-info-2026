@@ -1,0 +1,226 @@
+<script lang="ts">
+	import { futureYears, memories, memoryById } from '#lib/collection.ts';
+	import { formatCote, formatShare } from '#lib/ledger.ts';
+	import { frenchDate, ics, inauguration } from '#lib/ics.ts';
+	import type { Visit } from '#lib/visit.svelte.ts';
+
+	let { visit, onrestart }: { visit: Visit; onrestart: () => void } = $props();
+
+	const saved = $derived(visit.saved.map(memoryById));
+	const byYear = $derived(new Map(saved.map((m) => [m.year, m])));
+	const left = $derived(20 - saved.length);
+	const tapis = $derived(visit.tapis ? memoryById(visit.tapis) : null);
+	const icsHref = $derived(`data:text/calendar;charset=utf-8,${encodeURIComponent(ics(saved.map((m) => m.title)))}`);
+</script>
+
+<section class="fin" id="fin" aria-labelledby="fin-title" tabindex="-1">
+	<header>
+		<p class="mono">Rien ne va plus</p>
+		<h2 id="fin-title">Il reste {left} Nuits à écrire.</h2>
+		<p class="bet">Pari pris : 3 décembre 2026. À tenir avant 2046.</p>
+	</header>
+
+	<ol class="plaques" aria-label="Les 20 prochaines Nuits de l'Info, 2027 — 2046">
+		{#each futureYears as y (y)}
+			{@const m = byYear.get(y)}
+			<li class:engraved={m}>
+				<span class="mono">{y}</span>
+				{#if m}<span class="t">{m.title}</span>{:else}<span class="sr-only">plaque vierge</span>{/if}
+			</li>
+		{/each}
+	</ol>
+
+	<div class="cols">
+		<article class="billet" aria-label="Votre billet">
+			<p class="mono head">Billet · {visit.ticket ? `n° ${visit.ticket.slice(0, 8)}` : 'hors registre'}</p>
+			{#if saved.length}
+				<ul>
+					{#each saved as m (m.id)}
+						<li>
+							<p><span class="mono">{visit.jetons[m.id]} × <span class="dot"></span></span> {m.title}, {m.year}</p>
+							<p class="deja">Déjà en cours en 2026 : {m.dejaEnCours.text}
+								{#if m.dejaEnCours.source.startsWith('https://')}<a class="mono" href={m.dejaEnCours.source} target="_blank" rel="noopener">source ↗</a>{/if}
+							</p>
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="none">Aucun jeton misé. Les vingt plaques restent vierges : rien n'est perdu, rien n'est promis.</p>
+			{/if}
+			{#if tapis}
+				<div class="dossier">
+					<p class="mono">Tapis · dossier complet · {tapis.inv}</p>
+					<p>{tapis.dossier}</p>
+				</div>
+			{/if}
+			<p class="inaug">Inauguration : {frenchDate(inauguration())} — 40ᵉ Nuit de l'Info</p>
+			<a class="label-btn" href={icsHref} download="inauguration-2046.ics">Ajouter au calendrier</a>
+		</article>
+
+		<div class="registre" aria-live="polite">
+			<h3>Ce qu'ont misé les visiteurs, humains ou IA</h3>
+			{#if visit.tally}
+				{@const t = visit.tally}
+				<p class="mono total">{t.total} mise{t.total > 1 ? 's' : ''} au registre{t.established ? '' : ` · cotes établies à partir de 20`}</p>
+				<ul>
+					{#each memories as m (m.id)}
+						{@const l = t.lines[m.id]}
+						<li>
+							<p class="row"><span>{m.title}</span><span class="mono">{l.count} · {formatShare(l.share)}</span></p>
+							<span class="bar" style="--w: {l.share * 100}%"></span>
+							<p class="mono sub">{formatCote(l.cote)}{#if l.ia} · dont {l.ia} par une IA{/if}</p>
+						</li>
+					{/each}
+				</ul>
+				<a href="/recolement">D'où vient ce chiffre ?</a>
+			{:else if visit.ledgerError}
+				<p class="err">Registre injoignable : {visit.ledgerError} Votre visite est complète, mais vos mises n'ont pas été enregistrées.</p>
+			{:else}
+				<p class="mono">Lecture du registre…</p>
+			{/if}
+		</div>
+	</div>
+
+	<nav class="doors" aria-label="Portes latérales">
+		<a href="/hasards">Salle des hasards heureux</a>
+		<a href="/recolement">Récolement</a>
+		<a href="/boutique">Boutique du musée</a>
+	</nav>
+
+	<button class="label-btn again" onclick={onrestart}>Revenir au 3 décembre 2026</button>
+</section>
+
+<style>
+	.fin {
+		padding: 3rem clamp(1rem, 4vw, 3rem) 4rem;
+		border-top: 3px solid var(--vermilion);
+	}
+	.fin:focus {
+		outline: none;
+	}
+	h2 {
+		font-size: clamp(2.2rem, 6vw, 4rem);
+		font-weight: 400;
+		margin: 0.3rem 0;
+	}
+	.bet {
+		font-style: italic;
+	}
+	.plaques {
+		list-style: none;
+		padding: 0;
+		margin: 2rem 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+		gap: 0.4rem;
+	}
+	.plaques li {
+		border: 1px solid var(--brass);
+		min-height: 4.6rem;
+		padding: 0.4rem 0.5rem;
+		font-size: 0.8rem;
+		line-height: 1.2;
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+	}
+	.plaques li.engraved {
+		border: 2px solid var(--ink);
+		background: var(--ink);
+		color: var(--paper);
+	}
+	.cols {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+		gap: 2rem;
+		align-items: start;
+	}
+	.billet {
+		border: 1px dashed var(--ink);
+		padding: 1.2rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.8rem;
+	}
+	.billet ul,
+	.registre ul {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.8rem;
+	}
+	.head {
+		border-bottom: 1px dashed var(--ink);
+		padding-bottom: 0.5rem;
+	}
+	.deja {
+		font-size: 0.88rem;
+		color: var(--ink-soft);
+		margin-top: 0.2rem;
+	}
+	.dossier {
+		border-left: 3px solid var(--vermilion);
+		padding-left: 0.8rem;
+	}
+	.inaug {
+		font-style: italic;
+	}
+	.billet .label-btn {
+		align-self: flex-start;
+		text-decoration: none;
+		display: inline-flex;
+		align-items: center;
+	}
+	h3 {
+		font-size: 1.3rem;
+		margin-bottom: 0.6rem;
+	}
+	.total,
+	.sub {
+		color: var(--ink-soft);
+	}
+	.total {
+		margin-bottom: 0.8rem;
+	}
+	.row {
+		display: flex;
+		justify-content: space-between;
+		gap: 1rem;
+		font-size: 0.95rem;
+	}
+	.bar {
+		display: block;
+		height: 3px;
+		background: color-mix(in srgb, var(--brass) 35%, transparent);
+		margin: 0.25rem 0;
+	}
+	.bar::after {
+		content: '';
+		display: block;
+		height: 100%;
+		width: var(--w);
+		background: var(--vermilion);
+	}
+	.registre > a {
+		display: inline-block;
+		margin-top: 1rem;
+	}
+	.err {
+		color: var(--vermilion);
+	}
+	.doors {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 1rem 2rem;
+		margin: 3rem 0 2rem;
+		padding-top: 1rem;
+		border-top: var(--rule);
+		font-size: 1.15rem;
+	}
+	.doors a::before {
+		content: '→ ';
+		color: var(--vermilion);
+	}
+</style>
