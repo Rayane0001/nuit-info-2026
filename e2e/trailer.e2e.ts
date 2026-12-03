@@ -16,6 +16,8 @@ test('first visit shows the trailer, « Passer » closes it onto the prompt, rel
 
 	await page.reload({ waitUntil: 'networkidle' });
 	await expect(dialog).toBeHidden();
+	await page.getByRole('button', { name: 'Revoir la bande-annonce' }).click();
+	await expect(dialog).toBeVisible();
 	noErrors();
 });
 

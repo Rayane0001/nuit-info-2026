@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Corridor from './Corridor.svelte';
 
-	let { remaining, erased, onstart }: { remaining: number; erased: number; onstart: () => void } = $props();
+	let { remaining, erased, onstart, onreplay }: { remaining: number; erased: number; onstart: () => void; onreplay: () => void } = $props();
 
 	let typed = $state('');
 	let answered = $state(false);
@@ -41,6 +41,7 @@
 				<li><strong>Passez la ligne</strong> du 3 décembre 2026 : sept souvenirs de 2046 commencent à s'effacer.</li>
 				<li><strong>Posez vos trois jetons</strong> sur ceux que vous voulez voir arriver. Le reste s'efface.</li>
 			</ol>
+			<button class="mono replay" onclick={onreplay}>▶ Revoir la bande-annonce</button>
 		</div>
 	</div>
 </header>
@@ -125,6 +126,16 @@
 		display: grid;
 		gap: 0.3rem;
 		max-width: var(--measure);
+	}
+	.replay {
+		margin-top: 1rem;
+		min-height: 44px;
+		padding: 0;
+		background: none;
+		border: none;
+		color: var(--ink-soft);
+		text-decoration: underline;
+		cursor: pointer;
 	}
 	.rules strong {
 		font-weight: 600;
