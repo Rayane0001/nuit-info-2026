@@ -25,8 +25,10 @@ pas le gain et ne savent pas si le motif compte vraiment pour la charge réelle.
    minimale, les tests du projet tournent (commande validée par l'utilisateur).
 4. **Mesure protégée par l'équivalence.** `gs bench` : un processus neuf par essai, avant/après
    alternés, 15 essais + 3 de chauffe, médiane et IQR sur temps mur, CPU et RSS max. Si les
-   sorties diffèrent, verdict `not-equivalent`. Amélioration seulement si les IQR ne se
-   recouvrent pas.
+   sorties diffèrent, verdict `not-equivalent`. Amélioration seulement avec au moins 5 essais par
+   côté, un test de Mann–Whitney *p* < 0,05, des IQR disjoints et un effet ≥ 3 %. Le banc exécute
+   le code mesuré avec les droits de l'utilisateur : ce n'est pas un bac à sable, on ne mesure
+   que du code autorisé.
 5. **Décision.** `improved` → gardé ; `trade-off` (une autre ressource se dégrade de plus de 5 %)
    → présenté à l'utilisateur, gardé seulement s'il l'accepte ; sinon `gs tx rollback`.
 
@@ -52,21 +54,25 @@ la mesure protégée par l'équivalence, et le retour arrière automatique.
 ## 3. Preuves sur des démos contrôlées
 
 Sept démos (`tools/greenskill/demos/`), chacune avec un avant et un après qui produisent une
-sortie identique. Commande : `gs bench --manifest <demo>/demo.json` (15 essais, 3 de chauffe).
-JSON bruts : [`docs/greenskill/evidence/demos/`](greenskill/evidence/demos/). Machine : Intel
-i5-1135G7, Linux 7.2, Node 26.13, 2026-12-03. Valeurs : médiane [p25–p75]. Le CPU est lu par
-GNU `time` au pas de 10 ms.
+sortie identique. Commande : `gs bench --manifest <demo>/demo.json` (15 essais, 3 de chauffe) ;
+commandes exactes, sorties et codes de retour dans
+[`evidence/logs/bench-demos.txt`](greenskill/evidence/logs/bench-demos.txt), JSON bruts dans
+[`evidence/demos/`](greenskill/evidence/demos/). Machine : Intel i5-1135G7, Linux 7.2,
+Node 26.13, 2026-12-03. Valeurs : médiane [p25–p75] ; *p* = test de Mann–Whitney bilatéral sur la
+métrique principale. Une amélioration exige *p* < 0,05, des IQR disjoints et un effet ≥ 3 %.
+Le CPU est lu par GNU `time` au pas de 10 ms. Métrique principale : CPU, sauf `js-await-in-loop`,
+limité par la latence réseau et non par le calcul (`--primary wallMs`).
 
-| Démo (règle) | Temps mur ms | CPU ms | RSS max Kio | Verdict |
-|---|---|---|---|---|
-| `cs-string-concat` (`cs.string-concat-loop`, exemple du sujet) | 394,3 [389,4–399,7] → 29,6 [29,3–30,3] | 380 → 20 | 35 284 → 29 648 | **improved** |
-| `java-string-concat-loop` | 263,1 [261,1–270,4] → 23,7 [22,9–24,9] | 290 → 30 | 303 720 → 39 576 | **improved** |
-| `py-sqlite-n-plus-one` (`py.query-in-loop`) | 332,1 [310,3–339,0] → 158,9 [155,0–165,7] | 320 → 150 | 31 896 → 31 896 | **improved** |
-| `js-await-in-loop` (HTTP local, `Promise.all`) | 385,1 [383,6–389,3] → 128,5 [123,7–130,5] | 190 → 140 | 81 196 → 83 720 (+3,1 %, sous la tolérance) | **improved** |
-| `c-strlen-loop` compilé `-O0` | 277,0 [273,1–283,7] → 2,4 [2,2–2,5] | 270 → 0 | 1 816 → 1 816 | **improved** |
-| `c-strlen-loop` compilé `-O2` | 2,4 [2,2–2,6] → 2,2 [2,0–2,4] | 0 → 0 | 1 816 → 1 816 | **no-gain** (le compilateur sort déjà `strlen` de la boucle) |
-| `py-list-membership` (`set`) | 530,9 [489,6–534,5] → 17,8 [17,5–18,0] | 520 → 10 | 10 756 → 13 444 (**+25,0 %**) | **trade-off** |
-| `js-json-deep-clone` (clone récursif) | 106,9 [105,3–110,6] → 66,2 [64,9–67,2] | 100 → 70 | 68 564 → 75 588 (**+10,2 %**) | **trade-off** |
+| Démo (règle) | Temps mur ms | CPU ms | RSS max Kio | *p* (principale) | Verdict |
+|---|---|---|---|---|---|
+| `cs-string-concat` (`cs.string-concat-loop`, exemple du sujet) | 403,8 [385,3–410,9] → 30,8 [30,1–31,6] | 390 [375–400] → 20 [20–20] | 35 284 → 29 632 | 6,7·10⁻⁷ | **improved** |
+| `java-string-concat-loop` | 246,3 [245,1–250,5] → 21,6 [21,5–22,7] | 280 [275–280] → 30 [30–30] | 303 804 → 39 668 | 9,3·10⁻⁷ | **improved** |
+| `py-sqlite-n-plus-one` (`py.query-in-loop`) | 304,8 [289,2–308,2] → 147,4 [146,5–148,8] | 290 [275–295] → 140 [130–140] | 31 896 → 31 896 | 2,2·10⁻⁶ | **improved** |
+| `js-await-in-loop` (HTTP local, `Promise.all`, principale = temps mur) | 383,1 [380,7–386,6] → 121,4 [118,1–125,3] | 180 [180–185] → 130 [130–140] | 81 324 → 83 832 (+3,1 %, sous la tolérance de 5 %) | 3,4·10⁻⁶ | **improved** |
+| `c-strlen-loop` compilé `-O0` | 262,9 [262,1–264,0] → 2,3 [2,2–2,4] | 250 [250–260] → 0 [0–0] | 1 816 → 1 816 | 4,3·10⁻⁷ | **improved** |
+| `c-strlen-loop` compilé `-O2` | 1,8 [1,7–1,9] → 1,8 [1,8–1,9] | 0 → 0 | 1 864 → 1 864 | 1,0 | **no-gain** (le compilateur sort déjà `strlen` de la boucle) |
+| `py-list-membership` (`set`) | 498,2 [464,9–500,6] → 16,9 [16,7–17,0] | 490 [455–490] → 10 [10–10] | 10 756 → 13 444 (**+25,0 %**) | 8,2·10⁻⁷ | **trade-off** |
+| `js-json-deep-clone` (clone récursif) | 99,7 [99,0–100,9] → 62,6 [60,7–63,2] | 90 [90–90] → 60 [60–60] | 68 612 → 75 636 (**+10,2 %**) | 5,1·10⁻⁷ | **trade-off** |
 
 Équivalence : sorties identiques (empreinte SHA-256 de stdout) pour toutes les démos. Le scan
 des démos (`evidence/scan-demos.json`, 8 constats) signale la règle de chaque démo sur son
@@ -99,7 +105,7 @@ leur raison (même document).
 ### Tri du scan v2 de `src/` : de la détection à la preuve
 
 `gs scan src` (`evidence/scan-src.json`) : 46 fichiers analysés, 6 non pris en charge,
-**7 constats**, 48 ms. Chaque constat a été trié en lisant le code :
+**7 constats**, 35 ms. Chaque constat a été trié en lisant le code :
 
 | Constat | Règle | Verdict | Raison |
 |---|---|---|---|
@@ -118,9 +124,9 @@ gravité haute) → **tri** (réel : le coût croît avec les visites) → **cor
 trois lectures SQL complètes signalées, une seule méritait un correctif ; les deux autres sont
 justifiées, et le rapport l'explique au lieu de les « corriger ».
 
-Historique (v1, déjà sur `main`) : le hachage du journal du Récolement (`src/lib/ledger.ts`)
-est passé en `Promise.all` ; mesuré alors avec l'outil v1 (`measure.mjs`, 30 essais, journal de
-500 écritures) : médiane 15,08 → 7,09 ms, tests 24/24.
+Historique : une passe v1 antérieure avait déjà fait passer le hachage du journal du Récolement
+(`src/lib/ledger.ts`) en `Promise.all`. Ses données brutes n'ayant pas été conservées, nous n'en
+citons aucun chiffre.
 
 ## 5. Énergie et carbone : des estimations, pas des mesures
 
@@ -138,13 +144,15 @@ tableau les **extrapole à 1 million d'exécutions** (estimation mise à l'éche
 
 | Démo | kWh / 1 M exécutions (avant → après) | gCO₂e / 1 M exécutions, France |
 |---|---|---|
-| `cs-string-concat` | 0,372 → 0,021 | 19,3 → 1,1 |
-| `java-string-concat-loop` | 0,256 → 0,023 | 13,3 → 1,2 |
-| `py-list-membership` (compromis mémoire) | 0,508 → 0,011 | 26,4 → 0,6 |
-| `py-sqlite-n-plus-one` | 0,314 → 0,148 | 16,3 → 7,7 |
-| `js-await-in-loop` | 0,225 → 0,125 | 11,7 → 6,5 |
-| `js-json-deep-clone` (compromis mémoire) | 0,099 → 0,064 | 5,1 → 3,3 |
-| `c-strlen-loop` `-O0` | 0,264 → 0,000 | 13,7 → 0,0 |
+| `cs-string-concat` | 0,382 → 0,022 | 19,8 → 1,1 |
+| `java-string-concat-loop` | 0,239 → 0,021 | 12,4 → 1,1 |
+| `py-list-membership` (compromis mémoire) | 0,478 → 0,011 | 24,8 → 0,6 |
+| `py-sqlite-n-plus-one` | 0,285 → 0,138 | 14,8 → 7,1 |
+| `js-await-in-loop` | 0,217 → 0,118 | 11,2 → 6,1 |
+| `js-json-deep-clone` (compromis mémoire) | 0,089 → 0,059 | 4,6 → 3,1 |
+| `c-strlen-loop` `-O0` | 0,246 → 0,000 | 12,8 → 0,0 |
+
+Valeurs lues dans `energy.<avant|après>.per1MRuns` de chaque JSON de `evidence/demos/`.
 
 Statut : **estimation (facteurs sourcés)**. RAPL (compteurs d'énergie du processeur) :
 **non disponible** pour ces mesures (option `--rapl`, nécessite l'accès à
@@ -154,12 +162,16 @@ n'est pas estimé.
 
 ## 6. Coût du skill lui-même
 
-- Le scan tourne dans un script : 48 ms pour `src/` (121 Ko lus), 18 ms pour les démos.
-- Ce qui entre dans le contexte de Claude, estimé à octets / 4 : `SKILL.md` 5,2 Ko ≈ 1 300
-  tokens ; sortie texte du scan de `src/` 1 239 o ≈ 310 tokens (JSON : 5,6 Ko ≈ 1 400 tokens) ;
-  plus les extraits ouverts (±15 lignes par constat). Les références (≈ 8 Ko) et le catalogue
-  (16 Ko) ne sont lus qu'au besoin.
-- Tests hors ligne : 76 tests du skill en ≈ 7 s, plus 8 tests d'intégration (démos, archive) en < 1 s.
+Sources : `durationMs` et `selfCost` de `evidence/scan-src.json` / `scan-demos.json`, et les
+journaux [`logs/self-cost.txt`](greenskill/evidence/logs/self-cost.txt) et
+[`logs/test-suite-timing.txt`](greenskill/evidence/logs/test-suite-timing.txt).
+
+- Le scan tourne dans un script : 35 ms pour `src/` (121 145 octets lus), 17 ms pour les démos.
+- Ce qui entre dans le contexte de Claude, estimé à octets / 4 : `SKILL.md` 5 485 o ≈ 1 370
+  tokens ; sortie texte du scan de `src/` 1 239 o ≈ 310 tokens (JSON : 5 586 o ≈ 1 400 tokens) ;
+  plus les extraits ouverts (±15 lignes par constat). Les références (9 393 o) et le catalogue
+  (16 298 o) ne sont lus qu'au besoin.
+- Tests hors ligne : 86 tests du skill en 7,2 s, plus 8 tests d'intégration (démos, archive) en 0,25 s.
 
 ## 7. Limites
 

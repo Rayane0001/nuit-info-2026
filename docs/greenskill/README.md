@@ -33,7 +33,7 @@ Dans Claude Code : `/greenskill-analyser audit src` ou simplement
 |---|---|---|
 | `audit` | `gs scan` (script, hors contexte LLM) puis tri par Claude : **réel / faux positif / pas rentable**, avec la charge qui justifie le verdict | non |
 | `fix` | sur autorisation explicite et périmètre donné : transaction `gs tx`, correctif minimal, tests du projet, `gs bench` avant/après ; gardé si **amélioré**, compromis présenté à l'utilisateur, sinon **rollback** | oui, réversible |
-| `bench` | mesure seule : processus neuf par essai, avant/après alternés, 15 essais + 3 de chauffe, médiane et IQR, CPU / mur / RSS max | non |
+| `bench` | mesure seule : processus neuf par essai, avant/après alternés, 15 essais + 3 de chauffe, médiane et IQR, test de Mann–Whitney, CPU / mur / RSS max. Exécute le code mesuré : pas un bac à sable | non |
 | `report` | rapport HTML/JSON/Markdown, FR ou EN, à partir des JSON de scan et de banc | non |
 
 Les scripts s'utilisent aussi sans Claude :
@@ -65,7 +65,7 @@ Catalogue complet (avec l'équivalent creedengo quand il existe) :
 1. `/greenskill-analyser audit tools/greenskill/demos` → 8 constats triés par Claude : un par démo,
    plus une lecture SQL complète volontaire dans `py-sqlite-n-plus-one/after.py`, jugée justifiée.
 2. `$GS bench --manifest tools/greenskill/demos/cs-string-concat/demo.json` → l'exemple du sujet
-   (concaténation C# en boucle → `StringBuilder`) : CPU médian 380 → 20 ms, verdict `improved`.
+   (concaténation C# en boucle → `StringBuilder`) : CPU médian 390 → 20 ms, *p* = 6,7·10⁻⁷, verdict `improved`.
 3. Même chose sur `py-list-membership` → verdict **`trade-off`** : CPU −98 % mais RSS +25 % ;
    le skill montre le compromis et demande avant de garder.
 4. `c-strlen-loop/demo-O2.json` → **`no-gain`** : à `-O2` le compilateur fait déjà le travail.

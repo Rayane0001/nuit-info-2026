@@ -1,0 +1,67 @@
+# gs bench re-run after review round 1 — 2026-12-03T20:11:16+01:00 — node v26.13.0 — d3f3014
+$ node .claude/skills/greenskill/scripts/gs.mjs bench --manifest tools/greenskill/demos/cs-string-concat/demo.json
+Timed out after 60000 ms: dotnet
+exit 1
+
+$ node .claude/skills/greenskill/scripts/gs.mjs bench --manifest tools/greenskill/demos/c-strlen-loop/demo.json
+improved (cpuMs)
+wallMs: 262.9024599999998 → 2.270419000000402
+cpuMs: 250 → 0
+maxRssKb: 1816 → 1816
+exit 0
+
+$ node .claude/skills/greenskill/scripts/gs.mjs bench --manifest tools/greenskill/demos/java-string-concat-loop/demo.json
+improved (cpuMs)
+wallMs: 246.2911780000004 → 21.610155000000304
+cpuMs: 280 → 30
+maxRssKb: 303804 → 39668
+exit 0
+
+$ node .claude/skills/greenskill/scripts/gs.mjs bench --manifest tools/greenskill/demos/js-await-in-loop/demo.json --primary wallMs
+improved (wallMs)
+wallMs: 383.06443500000023 → 121.35700499999984
+cpuMs: 180 → 130
+maxRssKb: 81324 → 83832
+exit 0
+
+$ node .claude/skills/greenskill/scripts/gs.mjs bench --manifest tools/greenskill/demos/js-json-deep-clone/demo.json
+trade-off (cpuMs)
+wallMs: 99.70890099999997 → 62.58833200000004
+cpuMs: 90 → 60.00000000000001
+maxRssKb: 68612 → 75636
+  maxRssKb: +7024 KiB (+10.24%)
+exit 4
+
+$ node .claude/skills/greenskill/scripts/gs.mjs bench --manifest tools/greenskill/demos/py-list-membership/demo.json
+trade-off (cpuMs)
+wallMs: 498.1756529999998 → 16.926744000000326
+cpuMs: 490 → 10
+maxRssKb: 10756 → 13444
+  maxRssKb: +2688 KiB (+24.99%)
+exit 4
+
+$ node .claude/skills/greenskill/scripts/gs.mjs bench --manifest tools/greenskill/demos/py-sqlite-n-plus-one/demo.json
+improved (cpuMs)
+wallMs: 304.8200399999996 → 147.43291999999974
+cpuMs: 290 → 140
+maxRssKb: 31896 → 31896
+exit 0
+
+$ node .claude/skills/greenskill/scripts/gs.mjs bench --manifest tools/greenskill/demos/c-strlen-loop/demo-O2.json
+no-gain (cpuMs)
+wallMs: 1.7539229999999861 → 1.8000800000000083
+cpuMs: 0 → 0
+maxRssKb: 1864 → 1864
+exit 2
+
+# retry of cs-string-concat (first attempt above timed out at 60 s; bin/obj had been cleaned, cold dotnet build)
+$ node .claude/skills/greenskill/scripts/gs.mjs bench --manifest tools/greenskill/demos/cs-string-concat/demo.json
+Timed out after 60000 ms: dotnet
+exit 1
+# retry 2 of cs-string-concat: the bench waits for stdio to close, and dotnet build servers inherited the pipes; manifest build steps now pass --disable-build-servers
+$ node .claude/skills/greenskill/scripts/gs.mjs bench --manifest tools/greenskill/demos/cs-string-concat/demo.json
+improved (cpuMs)
+wallMs: 403.84100299999955 → 30.75653599999987
+cpuMs: 389.99999999999994 → 20
+maxRssKb: 35284 → 29632
+exit 0

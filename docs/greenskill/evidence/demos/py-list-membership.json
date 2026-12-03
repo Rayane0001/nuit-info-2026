@@ -9,7 +9,7 @@
     "arch": "x64",
     "cpuModel": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
     "cpus": 8,
-    "date": "2026-12-03T18:55:47.040Z"
+    "date": "2026-12-03T19:12:39.318Z"
   },
   "commands": {
     "cwd": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/tools/greenskill/demos/py-list-membership",
@@ -27,7 +27,7 @@
       "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs",
       "bench",
       "--manifest",
-      "tools/greenskill/demos/py-list-membership//demo.json",
+      "tools/greenskill/demos/py-list-membership/demo.json",
       "--out",
       "docs/greenskill/evidence/demos/py-list-membership.json"
     ],
@@ -39,59 +39,59 @@
   "metrics": {
     "before": {
       "wallMs": {
-        "median": 530.926093,
-        "p25": 489.5832420000006,
-        "p75": 534.4730645,
-        "iqr": 44.889822499999354,
-        "min": 467.0901410000006,
-        "max": 550.2559669999991,
+        "median": 498.1756529999998,
+        "p25": 464.8851300000001,
+        "p75": 500.6033215,
+        "iqr": 35.718191499999875,
+        "min": 455.60544500000015,
+        "max": 509.68884400000024,
         "n": 15
       },
       "cpuMs": {
-        "median": 520,
-        "p25": 475,
-        "p75": 520,
-        "iqr": 45,
+        "median": 490,
+        "p25": 455,
+        "p75": 490,
+        "iqr": 35,
         "min": 450,
-        "max": 540,
+        "max": 500,
         "n": 15
       },
       "maxRssKb": {
         "median": 10756,
-        "p25": 10700,
+        "p25": 10756,
         "p75": 10828,
-        "iqr": 128,
-        "min": 10572,
-        "max": 11012,
+        "iqr": 72,
+        "min": 10616,
+        "max": 10828,
         "n": 15
       }
     },
     "after": {
       "wallMs": {
-        "median": 17.834988000000067,
-        "p25": 17.518892000000506,
-        "p75": 18.04779100000019,
-        "iqr": 0.5288989999996829,
-        "min": 17.260761999999886,
-        "max": 19.23824599999989,
+        "median": 16.926744000000326,
+        "p25": 16.652802000000065,
+        "p75": 17.02888549999966,
+        "iqr": 0.376083499999595,
+        "min": 16.425138999999945,
+        "max": 17.184376000000157,
         "n": 15
       },
       "cpuMs": {
         "median": 10,
-        "p25": 5,
+        "p25": 10,
         "p75": 10,
-        "iqr": 5,
+        "iqr": 0,
         "min": 0,
         "max": 10,
         "n": 15
       },
       "maxRssKb": {
         "median": 13444,
-        "p25": 13442,
-        "p75": 13444,
-        "iqr": 2,
-        "min": 13388,
-        "max": 13516,
+        "p25": 13444,
+        "p75": 13480,
+        "iqr": 36,
+        "min": 13304,
+        "max": 13576,
         "n": 15
       }
     }
@@ -102,17 +102,34 @@
   },
   "equivalent": true,
   "gainPct": {
-    "wallMs": 96.6407776458634,
-    "cpuMs": 98.07692307692308,
+    "wallMs": 96.60225386406022,
+    "cpuMs": 97.95918367346938,
     "maxRssKb": -24.990702863518038
   },
   "significance": {
-    "method": "IQR non-overlap",
-    "rule": "A median shift with strictly separated interquartile ranges establishes a change.",
+    "method": "Mann–Whitney U (two-sided normal approximation, tie and continuity corrections) and IQR non-overlap",
+    "rule": "At least five observations per side, p < 0.05, strictly separated IQRs, and minimum median effect relative to before.",
+    "alpha": 0.05,
+    "minimumSamples": 5,
+    "minEffectPct": 3,
     "metrics": {
       "wallMs": "improved",
       "cpuMs": "improved",
       "maxRssKb": "regressed"
+    },
+    "tests": {
+      "wallMs": {
+        "u": 225,
+        "pValue": 0.0000033955225438473845
+      },
+      "cpuMs": {
+        "u": 225,
+        "pValue": 8.20261912751105e-7
+      },
+      "maxRssKb": {
+        "u": 0,
+        "pValue": 0.000001930704604544005
+      }
     }
   },
   "perMetric": {
@@ -134,8 +151,9 @@
   "verdict": "trade-off",
   "resourceCategory": "measured resource",
   "sampler": "GNU time",
+  "source": "os",
   "mode": "command",
-  "scope": "Wall includes process startup and sampler overhead; CPU and RSS are reported by the OS sampler for the command.",
+  "scope": "Wall time covers parent spawn to exit, including startup and sampler overhead. CPU and peak RSS cover the child process lifetime.",
   "unavailable": {},
   "energy": {
     "before": {
@@ -169,32 +187,32 @@
       "kWh": {
         "category": "estimated energy",
         "status": "estimate (sourced factors)",
-        "value": 5.078014746722222e-7,
+        "value": 4.780694397833333e-7,
         "unit": "kWh"
       },
       "emissionsG": {
         "category": "estimated emissions",
         "status": "estimate (sourced factors)",
-        "value": 0.00002635489653548833,
+        "value": 0.000024811803924755,
         "unit": "gCO2e"
       },
       "co2eG": {
         "category": "estimated emissions",
         "status": "estimate (sourced factors)",
-        "value": 0.00002635489653548833,
+        "value": 0.000024811803924755,
         "unit": "gCO2e"
       },
       "per1MRuns": {
         "kWh": {
           "category": "estimated energy",
           "status": "estimate (sourced factors); scaled to 1,000,000 runs",
-          "value": 0.5078014746722221,
+          "value": 0.4780694397833333,
           "unit": "kWh"
         },
         "emissionsG": {
           "category": "estimated emissions",
           "status": "estimate (sourced factors); scaled to 1,000,000 runs",
-          "value": 26.35489653548833,
+          "value": 24.811803924755,
           "unit": "gCO2e"
         }
       },
@@ -235,32 +253,32 @@
       "kWh": {
         "category": "estimated energy",
         "status": "estimate (sourced factors)",
-        "value": 1.1332747533333346e-8,
+        "value": 1.11460529333334e-8,
         "unit": "kWh"
       },
       "emissionsG": {
         "category": "estimated emissions",
         "status": "estimate (sourced factors)",
-        "value": 5.881695969800007e-7,
+        "value": 5.784801472400034e-7,
         "unit": "gCO2e"
       },
       "co2eG": {
         "category": "estimated emissions",
         "status": "estimate (sourced factors)",
-        "value": 5.881695969800007e-7,
+        "value": 5.784801472400034e-7,
         "unit": "gCO2e"
       },
       "per1MRuns": {
         "kWh": {
           "category": "estimated energy",
           "status": "estimate (sourced factors); scaled to 1,000,000 runs",
-          "value": 0.011332747533333345,
+          "value": 0.0111460529333334,
           "unit": "kWh"
         },
         "emissionsG": {
           "category": "estimated emissions",
           "status": "estimate (sourced factors); scaled to 1,000,000 runs",
-          "value": 0.5881695969800007,
+          "value": 0.5784801472400034,
           "unit": "gCO2e"
         }
       },
