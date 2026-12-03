@@ -1,0 +1,74 @@
+# Skill discovery through the symlink .claude/skills/greenskill -> ../../greenskill/skill
+# 2026-12-03T22:28:24+01:00, from the worktree root (<repo>), gs/integration
+# $ claude -p "/greenskill-analyser audit greenskill/demos/py-list-membership" --allowedTools "Bash(node:*)" "Read" --output-format stream-json --verbose --max-budget-usd 1
+# Summarised from the stream-json transcript (tool calls and results truncated to 260 chars).
+# Run 1 (at commit 4151be1) found a real bug: gs.mjs invoked through the symlink printed nothing and exited 0.
+# Fixed in 9206ac9 (main-module check compares real paths) with a regression test. Run 2 is after the fix.
+# How to read it: init.skills lists the skill under its directory id "greenskill". The first action in run 2
+# already uses the expanded ${CLAUDE_SKILL_DIR} path, with no Read of SKILL.md, so /greenskill-analyser loaded the
+# SKILL.md body and gs.mjs ran from the symlinked path.
+
+## run 1 (before the symlink fix)
+claude 2.1.335 model=claude-opus-5-5 cwd=<repo>
+init.skills (greenskill*): ["greenskill"]
+init.slash_commands (greenskill*): ["greenskill"]
+TOOL Bash: {"command":"node \"<repo>/.claude/skills/greenskill/scripts/gs.mjs\" scan greenskill/demos/py-list-membership"}
+  -> (Bash completed with no output)
+TOOL Bash: {"command":"ls -la greenskill/demos/py-list-membership; node \"<repo>/.claude/skills/greenskill/scripts/gs.mjs\" scan greenskill/demos/py-list-membership --json; echo \"exit=$?\""}
+  -> This Bash command contains multiple operations. The following part requires approval: echo "exit=$?"
+TOOL Bash: {"command":"ls -la greenskill/demos/py-list-membership"}
+  -> total 16 ⏎ drwxr-xr-x. 1 notreallyimportant notreallyimportant  70 Dec  3 19:54 . ⏎ drwxr-xr-x. 1 notreallyimportant notreallyimportant 286 Dec  3 19:54 .. ⏎ -rw-r--r--. 1 notreallyimportant notreallyimportant 399 Dec  3 19:54 after.py ⏎ -rw-r--r--. 1 notreall
+TOOL Bash: {"command":"node \"<repo>/.claude/skills/greenskill/scripts/gs.mjs\" scan greenskill/demos/py-list-membership --json"}
+  -> (Bash completed with no output)
+TOOL Bash: {"command":"grep -n \"package.json\\|greenskill\" .claude/skills/greenskill/scripts/*.mjs .claude/skills/greenskill/scripts/**/*.mjs 2>/dev/null | head -30"}
+  -> .claude/skills/greenskill/scripts/lib/bench.mjs:199:  const temp = mkdtempSync(join(tmpdir(), 'greenskill-bench-')); ⏎ .claude/skills/greenskill/scripts/lib/bench.mjs:235:  return { schema: 'greenskill.bench/1', name: manifest.name ?? null, lang: manifest.lang
+TOOL Read: {"file_path":"<repo>/greenskill/demos/py-list-membership/before.py"}
+  -> 1	#!/usr/bin/env python3 ⏎ 2	"""Anti-pattern: `x in list` inside a loop → O(n) per lookup.""" ⏎ 3	 ⏎ 4	HAYSTACK_SIZE = 25_000 ⏎ 5	NEEDLES = 8_000 ⏎ 6	 ⏎ 7	haystack = list(range(HAYSTACK_SIZE)) ⏎ 8	needles = [(i * 3) % (HAYSTACK_SIZE * 2) for i in range(NEEDLES
+TOOL Bash: {"command":"node \"<repo>/.claude/skills/greenskill/scripts/gs.mjs\" scan greenskill/demos/py-list-membership 2>&1 | od -c | head; node \"<repo>/.claude/skills/greenskill/scripts/gs.mjs\" scan .claude/skills/greenskill/scripts/test 2>&1 | tail -3"}
+  -> 0000000
+TOOL Bash: {"command":"wc -l .claude/skills/greenskill/scripts/gs.mjs; head -60 .claude/skills/greenskill/scripts/gs.mjs"}
+  -> 74 .claude/skills/greenskill/scripts/gs.mjs ⏎ #!/usr/bin/env node ⏎ import { existsSync, writeFileSync } from 'node:fs'; ⏎ import { pathToFileURL } from 'node:url'; ⏎ import { parseArgs } from 'node:util'; ⏎ import { catalogue, formatScan, json, markdown } fro
+TOOL Read: {"file_path":"<repo>/.claude/skills/greenskill/scripts/gs.mjs","offset":60}
+  -> 60	      const { commands } = await import(extension); ⏎ 61	      return await commands[command](args); ⏎ 62	    } else if (command === '--help' || command === '-h') { ⏎ 63	      process.stdout.write(usage + '\n'); ⏎ 64	    } else throw new Error(usage); ⏎ 65	
+TOOL Bash: {"command":"ls -la .claude/skills/ | grep greenskill; readlink -f .claude/skills/greenskill/scripts/gs.mjs"}
+  -> lrwxrwxrwx. 1 notreallyimportant notreallyimportant 22 Dec  3 22:24 greenskill -> ../../greenskill/skill ⏎ <repo>/greenskill/skill/scripts/gs.mjs
+TOOL Bash: {"command":"node greenskill/skill/scripts/gs.mjs scan greenskill/demos/py-list-membership"}
+  -> greenskill/demos/py-list-membership/before.py:12:5 [py.list-membership-loop/medium] Appartenance à une liste dans une boucle — Construire un set si les valeurs sont hachables. ⏎ 1 signalement(s), 2 fichier(s) analysé(s), 2 ignoré(s), 0 masqué(s)
+TOOL Read: {"file_path":"<repo>/greenskill/demos/py-list-membership/after.py"}
+  -> 1	#!/usr/bin/env python3 ⏎ 2	"""Fix: convert the haystack to a set once for O(1) membership tests.""" ⏎ 3	 ⏎ 4	HAYSTACK_SIZE = 25_000 ⏎ 5	NEEDLES = 8_000 ⏎ 6	 ⏎ 7	haystack = list(range(HAYSTACK_SIZE)) ⏎ 8	needles = [(i * 3) % (HAYSTACK_SIZE * 2) for i in range
+RESULT success, turns=13, cost_usd=0.35
+I audited `greenskill/demos/py-list-membership` and found one real issue. To get there I had to work around a separate bug in the scanner itself.
+
+**The scanner bug:** run the way the skill says, `.claude/skills/greenskill/scripts/gs.mjs` prints nothing and exits 0, for any target. `.claude/skills/greenskill` is a symlink to `greenskill/skill`. Node resolves the symlink, so the check at `greenskill/skill/scripts/gs.mjs:72` (`import.meta.url === pathToFileURL(process.argv[1]).href`) never matches and `main()` never runs. An empty scan looks the same as a clean scan, which breaks the project's "fail loudly" rule. Running `node greenskill/skill/scripts/gs.mjs` directly works, and that is how I got the result below.
+
+**Audit result (1 finding, 2 files analysed: `before.py`, `after.py`; the scanner skipped two other files, presumably `demo.json` and `README.md`):**
+
+| file:line | rule | verdict | reason | suggested fix |
+|---|---|---|---|---|
+| `greenskill/demos/py-list-membership/before.py:12` | `py.list-membership-loop` (medium) | **real** | `needle in haystack` scans the whole list on every pass of the loop. That's up to 8,000 × 25,000 = 200M comparisons, and the cost grows with both
+
+## run 2 (after 9206ac9)
+claude 2.1.335 model=claude-opus-5-5 cwd=<repo>
+init.skills (greenskill*): ["greenskill"]
+init.slash_commands (greenskill*): ["greenskill"]
+TOOL Bash: {"command":"node \"<repo>/.claude/skills/greenskill/scripts/gs.mjs\" scan greenskill/demos/py-list-membership; ls greenskill/demos/py-list-membership","description":"Scan the demo directory for findings"}
+  -> greenskill/demos/py-list-membership/before.py:12:5 [py.list-membership-loop/medium] Appartenance à une liste dans une boucle — Construire un set si les valeurs sont hachables. ⏎ 1 signalement(s), 2 fichier(s) analysé(s), 2 ignoré(s), 0 masqué(s) ⏎ after.py ⏎ b
+TOOL Read: {"file_path":"<repo>/greenskill/demos/py-list-membership/before.py"}
+  -> 1	#!/usr/bin/env python3 ⏎ 2	"""Anti-pattern: `x in list` inside a loop → O(n) per lookup.""" ⏎ 3	 ⏎ 4	HAYSTACK_SIZE = 25_000 ⏎ 5	NEEDLES = 8_000 ⏎ 6	 ⏎ 7	haystack = list(range(HAYSTACK_SIZE)) ⏎ 8	needles = [(i * 3) % (HAYSTACK_SIZE * 2) for i in range(NEEDLES
+TOOL Bash: {"command":"grep -n -A6 \"py.list-membership-loop\" .claude/skills/greenskill/catalogue.md | head -20","description":"Look up rule in catalogue"}
+  -> 139:### `py.list-membership-loop` ⏎ 140- ⏎ 141-Appartenance à une liste dans une boucle ⏎ 142- ⏎ 143-- Langages — python ⏎ 144-- Ressources — cpu ⏎ 145-- Sévérité / confiance — medium / medium
+RESULT success, turns=4, cost_usd=0.19
+## GreenSkill audit: `greenskill/demos/py-list-membership`
+
+The scan checked 2 files and skipped 2 (`after.py` is probably one of them). It found 1 problem, and it's a real one.
+
+| file:line | rule | verdict | reason | suggested fix |
+|---|---|---|---|---|
+| `greenskill/demos/py-list-membership/before.py:12` | `py.list-membership-loop` (cpu, medium/medium) | **real** | `needle in haystack` scans a 25,000-item list once for each of the 8,000 needles. That's up to about 200M comparisons, and the cost grows with needles × haystack size. The values are ints, so they can go in a set. | Build the set once before the loop with `haystack_set = set(haystack)`, then test against it. Or use `found = sum(n in haystack_set for n in needles)`. The output stays the same. |
+
+**False positives / not worth it:** none.
+
+**What the skill cost:** one compact scan, with nothing printed in JSON, plus one 16-line file read and one catalogue lookup. That's a few hundred tokens in total.
+
+I didn't edit anything because this is audit mode. The demo already comes with `demo.json`. To measure the before/after gain, run `/greenskill bench` with `--manifest greenskill/demos/py-list-membership/demo.json`. It runs
+

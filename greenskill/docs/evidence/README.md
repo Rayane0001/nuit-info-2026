@@ -6,7 +6,10 @@ produced at commit **`4c01ed2`**, before GreenSkill moved into `greenskill/`. Th
 `invokedFrom`, `root`, log headers, the national README) record that **pre-move layout** on
 purpose and were not rewritten.
 
-Check it: for each file here, `git hash-object <new path>` equals
+`logs/skill-discovery.txt` is newer (written after the move): it records the headless Claude Code runs
+that check the skill is discovered through the `.claude/skills/greenskill` symlink.
+
+Check it: for each file here except `README.md` and `logs/skill-discovery.txt`, `git hash-object <new path>` equals
 `git rev-parse 4c01ed2:docs/greenskill/evidence/<same relative path>` (25/25 identical).
 
 ## Old → new paths
