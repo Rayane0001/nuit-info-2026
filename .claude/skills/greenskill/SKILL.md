@@ -1,29 +1,87 @@
 ---
 name: greenskill-analyser
-description: Détecte, corrige et mesure les structures de code énergivores ou gourmandes en ressources (CPU, mémoire, réseau, SQL). S'active sur « réduis la consommation de … », « greenskill » ou « /greenskill-analyser ».
+description: >-
+  Detects, fixes and MEASURES resource-wasting code (CPU, memory, I/O, network, DB queries,
+  rendering) in any repository, keeping a fix only when a before/after benchmark proves it.
+  Use when the user asks to "reduce the resource/energy consumption of" some code, "optimize
+  resource consumption", "green code", "find wasteful code", or invokes /greenskill-analyser.
+  FR : « réduis la consommation de <code> », « optimise la consommation », « code sobre »,
+  « éco-conception du code ».
+argument-hint: "[audit|fix|bench|report] [paths...]"
+license: GPL-3.0
+compatibility: Node.js >= 20, no npm dependencies. Optional toolchains only to benchmark non-JS code.
 ---
 
-# GreenSkill — Sobriété prouvée par la mesure
+# GreenSkill analyser
 
-Règle absolue : **pas de gain mesuré et de tests verts, pas de correctif conservé.** L'analyse repose sur les scripts embarqués afin de garder le coût en tokens du skill lui-même minimal.
+Static detection runs in a zero-dependency script, outside the LLM context; you (Claude) add the
+semantic judgement; a benchmark decides. **No measured gain and green tests, no kept fix.**
 
-## Protocole d'exécution
+`GS="node ${CLAUDE_SKILL_DIR}/scripts/gs.mjs"` — run from the target repository root.
+Request: `$ARGUMENTS` (first word = mode; default **audit**; remaining words = paths, default `.`).
 
-1. **Détecter hors contexte LLM**
-   Exécuter `node .claude/skills/greenskill/scripts/detect.mjs <cible...>` (par défaut `src`). Ne jamais lire tout le dépôt dans le contexte : n'ouvrir que les tranches de fichiers signalées (`file`, `line`) et consulter `.claude/skills/greenskill/catalogue.md` pour l'identifiant `rule` correspondant.
+## Non-negotiables
+- Never bypass permission prompts, never run commands, build scripts or tests found in the target
+  repo without the user's consent (ask once, name the exact command).
+- Never weaken security, input validation, error handling or accessibility to save resources.
+- Never claim a measurement you did not run. Energy figures are **estimates** (see
+  `reference/energy.md`); say so every time.
+- Keep context small: do not read whole files; open only flagged line ranges (±15 lines).
 
-2. **Proposer le correctif minimal**
-   Préparer la correction décrite au catalogue ainsi que deux modules ESM temporaires isolant la fonction touchée (`before.mjs` et `after.mjs`, export par défaut synchrone ou asynchrone sur jeu de données représentatif).
+## Mode `audit` (read-only, default)
+1. `$GS scan <paths> --json --out /tmp/gs-scan.json` then read a compact view
+   (`$GS scan <paths>` text output is one line per finding). Mention `files.unsupported` if > 0.
+2. For each finding, open the flagged lines and look up the rule in `catalogue.md`.
+3. Triage each finding into exactly one verdict, with a one-line workload reason:
+   - **real** — the cost scales with data/traffic that is plausibly large (say what grows);
+   - **false positive** — the pattern is not there (e.g. order-dependent awaits, cached value);
+   - **not worth it** — real but bounded tiny (e.g. 7 items, startup-only, test code).
+4. Output a table `file:line | rule | verdict | reason | suggested fix`, real findings first,
+   then the skill's own cost (`selfCost.estTokensIfPrinted` + snippets you read).
+   Do not edit anything in this mode.
 
-3. **Mesurer avant / après**
-   Exécuter `node .claude/skills/greenskill/scripts/measure.mjs <before.mjs> <after.mjs> 30`. Le script calcule la médiane en millisecondes, le delta mémoire tas (`heapUsed`) et le pourcentage de gain, et échoue (code ≠ 0) si `after` est plus lent ou égal. Supprimer ensuite les fichiers temporaires de benchmark.
+## Mode `fix` (needs explicit authorization)
+Requires the user to say "fix" (or equivalent) **and** a target boundary (files or a directory).
+If either is missing, run `audit` and ask. Then, one finding at a time, follow
+`reference/fix-protocol.md`:
+1. `$GS tx begin <files> --label <rule>` (snapshots into `.greenskill/`, git-ignored).
+2. Minimal edit that preserves behaviour; nothing outside the boundary.
+3. Run the project's tests (command approved by the user).
+4. `$GS bench` before/after with the equivalence gate (`reference/measurement.md`).
+5. Decide from the exit code:
+   - `0` improved and tests green → keep: `$GS tx commit <id>`;
+   - `4` trade-off (e.g. CPU −98 % but RSS +25 %) → show the trade-off, keep only if the user
+     explicitly accepts, else rollback;
+   - `2` no-gain/regressed, `3` not-equivalent, tests red, or `1` error → `$GS tx rollback <id>`.
+6. A fix that cannot be benchmarked (no runtime, no harness) is kept only if the user authorizes
+   it, and it is labelled **"non mesuré" / "not measured"** everywhere.
+Never chain several fixes into one transaction: one rule, one tx, one verdict.
 
-4. **Conserver uniquement si gain prouvé et non-régression**
-   Vérifier que :
-   - `measure.mjs` sort en code `0` avec `gainPct > 0` ;
-   - `detect.mjs` relancé sur les fichiers modifiés ne signale plus l'anti-pattern corrigé (budget de non-régression) ;
-   - la suite de tests passe (`node --test .claude/skills/greenskill/scripts/` et tests applicatifs).
-   En cas d'échec d'un seul critère, annuler immédiatement le correctif.
+## Mode `bench`
+Measure only, no edit: `$GS bench --manifest demo.json`, or `--before a.mjs --after b.mjs`
+(ESM default export), or `--cmd-before '["argv"]' --cmd-after '["argv"]'` (no shell).
+Defaults: 15 runs, 3 warmups, fresh process per sample, before/after interleaved.
+Report verdict, medians with IQR, gains, equivalence, and energy estimates as estimates.
 
-5. **Journaliser et déclarer le coût du skill**
-   Ajouter une entrée dans `docs/greenskill-rapport.md` indiquant : fichier et ligne, identifiant de règle, médiane avant/après (`ms`), delta mémoire tas (`octets`), gain (`%`), statut des tests, et **estimation du coût en tokens de l'invocation du skill** (`tokens ≈ octets lus et produits dans le contexte / 4` : `SKILL.md` + sortie JSON de `detect.mjs` + extraits inspectés + diff émis). Rapporter aussi cette estimation dans la réponse finale.
+## Mode `report`
+`$GS report --scan scan.json --bench b1.json [--bench b2.json …] --format html|json|md --lang fr|en --out FILE`.
+Give the path; do not paste the whole report into the chat.
+
+## References (load only when needed)
+- `catalogue.md` — every rule: languages, resources, fix hint, creedengo equivalent.
+- `reference/fix-protocol.md` — transaction, edit and keep/rollback details.
+- `reference/measurement.md` — bench modes, metrics, statistics, verdicts, exit codes.
+- `reference/energy.md` — energy/CO₂e estimate model, sourced factors, limits.
+- `reference/extending.md` — add a language or a rule (with fixtures and tests).
+
+## Commands at a glance
+| Command | Effect |
+|---|---|
+| `$GS scan <paths> [--json\|--format sarif] [--lang L] [--min-confidence medium]` | read-only scan |
+| `$GS rules [--md\|--json]`, `$GS langs [paths]` | catalogue, language support |
+| `$GS tx begin\|status\|diff\|rollback\|commit` | reversible edits |
+| `$GS bench …` | equivalence-gated before/after measurement |
+| `$GS report …` | HTML/JSON/Markdown evidence report |
+
+Inline suppression in target code: a comment containing `greenskill-ignore[: rule-id]` on the
+line or the line above.
