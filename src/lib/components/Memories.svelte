@@ -8,6 +8,7 @@
 
 	const mirrorTitle = (id?: string) => (id === 'line' ? line.title : exhibits.find((e) => e.id === id)?.title);
 	const choosing = $derived(visit.phase === 'souvenirs');
+	const nextTitle = $derived(memories.find((m) => m.id === visit.nextOut)?.title);
 
 	let heard: { placed: number; alive: number; fin: boolean } | null = null;
 	$effect(() => {
@@ -56,6 +57,7 @@
 							<p class="mono kept">{n} jeton{n > 1 ? 's' : ''} · gardé</p>
 						{/if}
 					</article>
+					{#if visit.nextOut === m.id}<span class="sablier" aria-hidden="true"></span>{/if}
 				{:else}
 					<p class="erased mono">{m.inv}<br /><span>Souvenir effacé</span></p>
 				{/if}
@@ -65,6 +67,9 @@
 
 	{#if choosing}
 		<div class="tray" role="group" aria-label="Vos jetons">
+			<p class="mono next" class:frozen={visit.frozen}>
+				{#if visit.frozen}Le temps est figé : rien ne s'efface.{:else if nextTitle}S'efface maintenant : <strong>{nextTitle}</strong>{:else}Vos souvenirs misés sont à l'abri.{/if}
+			</p>
 			<p class="mono">
 				Vos jetons
 				{#each { length: 3 }, i (i)}<span class="dot" class:empty={i >= visit.unplaced}></span>{/each}
@@ -173,6 +178,56 @@
 			filter: blur(1.5px);
 		}
 	}
+	/* The hourglass of the frame being erased: one tick long, held by « Figer le temps ». */
+	.sablier {
+		position: absolute;
+		inset: auto 0 0 0;
+		height: 4px;
+		background: var(--vermilion);
+		transform-origin: left;
+		animation: drain var(--tick) linear forwards;
+	}
+	.frozen .sablier {
+		animation-play-state: paused;
+	}
+	@keyframes drain {
+		to {
+			transform: scaleX(0);
+		}
+	}
+	/* An ink blot spreads where the memory was, then dries. */
+	.erased::before {
+		content: '';
+		position: absolute;
+		inset: 50% auto auto 50%;
+		width: 9rem;
+		aspect-ratio: 1;
+		margin: -4.5rem 0 0 -4.5rem;
+		border-radius: 46% 54% 41% 59% / 55% 43% 57% 45%;
+		background: var(--ink);
+		animation: blot 1.4s ease-out forwards;
+		pointer-events: none;
+	}
+	@keyframes blot {
+		from {
+			transform: scale(0.1) rotate(-20deg);
+			opacity: 0.85;
+		}
+		to {
+			transform: scale(1.6) rotate(8deg);
+			opacity: 0.04;
+		}
+	}
+	.erased span {
+		display: inline-block;
+		animation: stamp-in 0.5s 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+	}
+	@keyframes stamp-in {
+		from {
+			transform: scale(2.2) rotate(-8deg);
+			opacity: 0;
+		}
+	}
 	.erased {
 		height: 100%;
 		display: grid;
@@ -198,6 +253,15 @@
 		align-items: center;
 		gap: 0.6rem;
 	}
+	.tray .next {
+		flex-basis: 100%;
+		margin: 0;
+		color: var(--vermilion);
+		text-transform: none;
+	}
+	.tray .next.frozen {
+		color: var(--ink-soft);
+	}
 	.tray p {
 		margin-right: auto;
 		display: flex;
@@ -205,6 +269,11 @@
 		align-items: center;
 	}
 	@media (prefers-reduced-motion: reduce) {
+		.sablier,
+		.erased::before,
+		.erased span {
+			animation: none;
+		}
 		.fading article {
 			animation: none;
 			outline: 1px dashed var(--vermilion);

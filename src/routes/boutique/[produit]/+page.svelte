@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { api } from '#lib/api.ts';
+	import { passport } from '#lib/passport.svelte.ts';
 	import { LEVELS, euros, levelGap, picture, type Level } from '#lib/boutique.ts';
 	import ProductModule from '#lib/components/ProductModule.svelte';
 
@@ -71,7 +72,7 @@
 		<fieldset>
 			<legend class="mono">Votre niveau</legend>
 			{#each Object.entries(LEVELS) as [id, label] (id)}
-				<label class="choice"><input type="radio" name="niveau" value={id} bind:group={level} /> {label}</label>
+				<label class="choice"><input type="radio" name="niveau" value={id} bind:group={level} onchange={() => passport.stamp('boutique')} /> {label}</label>
 			{/each}
 		</fieldset>
 		<div class="modes" role="group" aria-label="Mode de lecture">

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { passport } from '#lib/passport.svelte.ts';
 	import { euros, sizeForHeight, type Level, type Model, type ModuleId, type Product } from '#lib/boutique.ts';
 
 	let { id, product: p, model, level }: { id: ModuleId; product: Product; model: Model; level: Level } = $props();
@@ -39,7 +40,7 @@
 		<p class="big">{euros(model.price / p.pack)} <span class="unit">la paire</span></p>
 		<p class="mono">{p.pack} paires pour {euros(model.price)}</p>
 	{:else if id === 'taille'}
-		<label class="field">Votre taille, en cm <input type="number" inputmode="numeric" min="100" max="230" bind:value={height} /></label>
+		<label class="field">Votre taille, en cm <input type="number" inputmode="numeric" min="100" max="230" bind:value={height} oninput={() => passport.stamp('boutique')} /></label>
 		<p aria-live="polite" class="answer">
 			{#if height && bikeSize}Taille <strong>{bikeSize}</strong>{model.sizes.find((s) => s.label === bikeSize)?.available === false ? ' — épuisée' : ' — disponible'}{:else if height}Hors de la grille du fabricant : demandez conseil en magasin.{/if}
 		</p>
@@ -51,7 +52,7 @@
 		<p class="note">Entre deux tailles, le fabricant conseille la plus petite.</p>
 	{:else if id === 'pointure'}
 		<label class="field">Votre pointure
-			<select bind:value={shoe}><option value="">—</option>{#each shoeSizes as s (s)}<option>{s}</option>{/each}</select>
+			<select bind:value={shoe} onchange={() => passport.stamp('boutique')}><option value="">—</option>{#each shoeSizes as s (s)}<option>{s}</option>{/each}</select>
 		</label>
 		<p aria-live="polite" class="answer">
 			{#if sockSize}Prenez le <strong>{sockSize.label}</strong> — {sockSize.available ? 'disponible' : 'épuisé'} en {model.color}{/if}

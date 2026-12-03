@@ -4,6 +4,9 @@
 	import { frenchDate, ics, inauguration } from '#lib/ics.ts';
 	import { PASTILLE_KEY } from '#lib/bluff.ts';
 	import type { Visit } from '#lib/visit.svelte.ts';
+	import { gain, verdict } from '#lib/score.ts';
+	import { passport, STAMPS, type StampId } from '#lib/passport.svelte.ts';
+	import { onMount } from 'svelte';
 
 	let { visit, onrestart }: { visit: Visit; onrestart: () => void } = $props();
 
@@ -12,6 +15,8 @@
 	const left = $derived(20 - saved.length);
 	const tapis = $derived(visit.tapis ? memoryById(visit.tapis) : null);
 	const pastille = typeof localStorage !== 'undefined' && localStorage.getItem(PASTILLE_KEY) === '1';
+	const DOORS: [StampId, string][] = [['hasards', '/hasards'], ['recolement', '/recolement'], ['boutique', '/boutique']];
+	onMount(() => passport.stamp('couloir'));
 	const icsHref = $derived(`data:text/calendar;charset=utf-8,${encodeURIComponent(ics(saved.map((m) => m.title)))}`);
 </script>
 
@@ -35,6 +40,15 @@
 	<div class="cols">
 		<article class="billet" aria-label="Votre billet">
 			<p class="mono head">Billet · {visit.ticket ? `n° ${visit.ticket.slice(0, 8)}` : 'hors registre'}</p>
+			{#if visit.tally}
+				{@const v = verdict(visit.jetons, visit.tally)}
+				{@const g = gain(visit.jetons, visit.tally)}
+				<div class="verdict">
+					<p class="sceau">{v.title}</p>
+					<p>{v.why}</p>
+					{#if visit.placed}<p class="mono">Gain si ces futurs arrivent : {g === null ? 'cote non établie' : `${g.toFixed(1).replace('.', ',')} jetons pour 3 misés`}</p>{/if}
+				</div>
+			{/if}
 			{#if saved.length}
 				<ul>
 					{#each saved as m (m.id)}
@@ -84,11 +98,16 @@
 		</div>
 	</div>
 
-	<nav class="doors" aria-label="Portes latérales">
-		<a href="/hasards">Salle des hasards heureux</a>
-		<a href="/recolement">Récolement</a>
-		<a href="/boutique">Boutique du musée</a>
+	<nav class="doors" aria-label="Passeport du musée : portes latérales">
+		<p class="mono">Passeport · {passport.stamps.length} / {Object.keys(STAMPS).length} tampons</p>
+		{#each DOORS as [id, href] (id)}
+			{@const done = passport.stamps.includes(id)}
+			<a {href} class:done>{STAMPS[id]}{#if done}<span class="mono"> · tamponné</span>{/if}</a>
+		{/each}
 	</nav>
+	{#if passport.complete}
+		<p class="honneur"><span class="mono">20ᵉ Nuit de l'Info · 3 décembre 2026</span> Visiteur d'honneur : vous avez parcouru tout le musée.</p>
+	{/if}
 
 	<button class="label-btn again" onclick={onrestart}>Revenir au 3 décembre 2026</button>
 </section>
@@ -230,8 +249,56 @@
 		border-top: var(--rule);
 		font-size: 1.15rem;
 	}
+	.doors > p {
+		flex-basis: 100%;
+		color: var(--ink-soft);
+	}
 	.doors a::before {
 		content: '→ ';
 		color: var(--vermilion);
+	}
+	.doors a.done::before {
+		content: '✓ ';
+	}
+	.verdict {
+		border-top: 1px dashed var(--ink);
+		border-bottom: 1px dashed var(--ink);
+		padding: 0.8rem 0;
+		display: grid;
+		gap: 0.3rem;
+	}
+	/* The title is stamped on the ticket like a customs seal. */
+	.sceau {
+		justify-self: start;
+		font-size: clamp(1.6rem, 4vw, 2.2rem);
+		color: var(--vermilion);
+		border: 3px double var(--vermilion);
+		padding: 0.1rem 0.8rem;
+		transform: rotate(-4deg);
+		animation: seal 0.6s 0.3s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+	}
+	@keyframes seal {
+		from {
+			transform: scale(2.4) rotate(-12deg);
+			opacity: 0;
+		}
+	}
+	.honneur {
+		border: 2px solid var(--brass);
+		outline: 1px solid var(--brass);
+		outline-offset: 4px;
+		padding: 1rem 1.2rem;
+		max-width: 34rem;
+		font-size: 1.2rem;
+		display: grid;
+		gap: 0.3rem;
+	}
+	.honneur .mono {
+		color: var(--ink-soft);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.sceau {
+			animation: none;
+		}
 	}
 </style>
