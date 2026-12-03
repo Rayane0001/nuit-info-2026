@@ -60,7 +60,6 @@
 					if (i === 4) tick().then(() => enterBtn?.focus());
 				}, BEATS[i].at));
 			}
-			timers.push(setTimeout(finish, TOTAL_MS));
 		}
 
 		return () => {

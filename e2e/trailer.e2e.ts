@@ -36,3 +36,13 @@ test('reduced motion shows the title card and « Entrer au musée » immediately
 	await expect(page.locator('#prompt')).toBeFocused();
 	noErrors();
 });
+
+test('the trailer waits on its title card: only « Entrer au musée » opens the museum', async ({ page }) => {
+	await page.clock.install();
+	await page.goto('/', { waitUntil: 'networkidle' });
+	await page.clock.runFor(30_000);
+	const dialog = page.getByRole('dialog', { name: 'Bande-annonce' });
+	await expect(dialog.getByRole('button', { name: 'Entrer au musée' })).toBeFocused();
+	await dialog.getByRole('button', { name: 'Entrer au musée' }).click();
+	await expect(dialog).toBeHidden();
+});
