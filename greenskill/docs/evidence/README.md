@@ -13,7 +13,9 @@ into `greenskill/`, and moved with `git mv`.
   (`E=$R/greenskill/docs/evidence/national`), detector command and rapport link now use the new
   layout. Nothing else changed.
 - **Added after the move:** this `README.md` and `logs/skill-discovery.txt` (headless Claude Code
-  runs that check the skill is discovered through the `.claude/skills/greenskill` symlink).
+  runs that check the skill is discovered through the `.claude/skills/greenskill` symlink) and
+  `logs/node22-ci-verification.txt` (Node 22.23.5 / 20 / 26 runs: the old `node --test <dir>/`
+  form fails on Node 22, test-file globs pass). Raw logs at `4c01ed2` keep the old command form.
 
 ## Old → new paths
 
