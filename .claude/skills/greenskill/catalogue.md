@@ -1,103 +1,498 @@
-# Catalogue d'anti-patterns GreenSkill
+# Catalogue GreenSkill
 
-Chaque règle porte le même identifiant exact (`id`) que dans `scripts/detect.mjs`.
+Généré par `gs.mjs rules --md`.
 
----
+### `js.await-in-loop`
 
-### `cs-concat-loop`
-- **Langage :** `csharp`
-- **Motif :** Concaténation de chaînes (`+=`) à l'intérieur d'une boucle `for`, `foreach` ou `while`.
-- **Pourquoi ça gaspille (CPU / mémoire / énergie) :** `System.String` étant immuable, chaque itération alloue une nouvelle chaîne sur le tas managé et recopie l'intégralité des caractères précédents ($O(n^2)$ copies et pression sur le GC).
-- **Correctif :** Accumuler dans un `StringBuilder` via `.Append(...)` et n'appeler `.ToString()` qu'une fois après la boucle.
-- **Effet mesurable :** Réduit les allocations de $O(n)$ objets temporaires à un seul tampon et abaisse le temps CPU de plus de 90 % dès quelques centaines d'itérations.
+Requête attendue à chaque itération
 
-### `cs-count-gt-zero`
-- **Langage :** `csharp`
-- **Motif :** Test d'existence LINQ via `.Count() > 0`, `.Count() != 0` ou `.Count() >= 1` au lieu de `.Any()`.
-- **Pourquoi ça gaspille (CPU / mémoire) :** Sur un `IEnumerable<T>` différé (requête LINQ, itérateur), `.Count()` parcourt toute la séquence jusqu'au bout au lieu de s'arrêter dès le premier élément valide.
-- **Correctif :** Remplacer `.Count() > 0` (et `.Count(pred) > 0`) par `.Any()` (ou `.Any(pred)`).
-- **Effet mesurable :** Transforme un parcours complet $O(n)$ en arrêt immédiat $O(1)$ dès la première correspondance trouvée.
+- Langages — javascript, typescript, svelte
+- Ressources — network
+- Sévérité / confiance — medium / medium
+- Support — verified
+- Impact — Les requêtes indépendantes peuvent accumuler leur latence.
+- Correction — Vérifier l’ordre et les limites, puis grouper les requêtes ou borner la concurrence.
 
-### `cs-repeated-tolist`
-- **Langage :** `csharp`
-- **Motif :** Appels `.ToList()` / `.ToArray()` répétés en chaîne ou en boucle, ou énumérations multiples d'un même `IEnumerable<T>` différé.
-- **Pourquoi ça gaspille (CPU / mémoire) :** Re-matérialiser une liste ou ré-énumérer une requête LINQ réexécute les prédicats/projections et multiplie les tableaux intermédiaires dans le tas GC.
-- **Correctif :** Composer le pipeline LINQ sans `.ToList()` intermédiaire et matérialiser une seule fois (`var list = query.ToList();`) avant plusieurs lectures.
-- **Effet mesurable :** Divise par 2 (ou par $k$ lectures) les allocations de `List<T>` et le temps CPU de parcours sur la séquence.
+### `js.request-in-loop`
 
-### `ts-await-in-loop`
-- **Langage :** `ts/js/svelte`
-- **Motif :** `await` séquentiel dans une boucle `for` ou `while` sur des appels asynchrones indépendants.
-- **Pourquoi ça gaspille (réseau / CPU / énergie) :** Sérialise des entrées-sorties indépendantes, prolongeant la durée d'occupation mémoire du Worker/client et le temps d'attente total.
-- **Correctif :** Lancer les promesses indépendantes en parallèle avec `await Promise.all(items.map((item) => ...))`.
-- **Effet mesurable :** Ramène la latence totale de la somme $\sum t_i$ au maximum $\max t_i$ (gain typique de 70 à 90 % dès 6 à 10 appels I/O).
+Appel au réseau ou à la base dans une boucle
 
-### `ts-find-in-loop`
-- **Langage :** `ts/js/svelte`
-- **Motif :** Appel `.find(...)`, `.findIndex(...)` ou `.includes(...)` sur un tableau à l'intérieur d'une boucle ou d'un callback d'itération (`.map`, `.filter`, `.forEach`).
-- **Pourquoi ça gaspille (CPU / énergie) :** Imbrique une recherche linéaire $O(m)$ dans une boucle $O(n)$, générant une complexité quadratique $O(n \times m)$ et des défauts de cache CPU.
-- **Correctif :** Pré-indexer la collection de référence avant la boucle dans un `Set` (pour `.includes`) ou une `Map` indexée par clé (pour `.find`).
-- **Effet mesurable :** Abaisse la complexité à $O(n + m)$ et réduit le temps CPU de plus de 95 % au-delà de quelques centaines d'éléments.
+- Langages — javascript, typescript, svelte
+- Ressources — network, db
+- Sévérité / confiance — high / medium
+- Support — verified
+- Impact — Le nombre d’allers-retours peut croître avec la collection.
+- Correction — Rechercher une API groupée ou mettre en cache les requêtes répétées.
 
-### `ts-json-deep-clone`
-- **Langage :** `ts/js/svelte`
-- **Motif :** Clonage profond via `JSON.parse(JSON.stringify(obj))`.
-- **Pourquoi ça gaspille (CPU / mémoire) :** Sérialise tout le graphe d'objets en chaîne UTF-16 temporaire puis le re-parse caractère par caractère, doublant le travail CPU et les allocations éphémères.
-- **Correctif :** Utiliser l'API native `structuredClone(obj)` (ou une copie superficielle `{ ...obj }` si les sous-objets sont immuables).
-- **Effet mesurable :** Supprime la chaîne JSON intermédiaire et réduit de 40 à 70 % le temps CPU et la pression mémoire du clonage.
+### `js.find-in-loop`
 
-### `ts-uncleaned-interval`
-- **Langage :** `ts/js/svelte`
-- **Motif :** `setInterval(...)` sans appel à `clearInterval(...)` associé dans le module ou composant.
-- **Pourquoi ça gaspille (CPU / réseau / énergie) :** Laisse tourner indéfiniment un timer orphelin après démontage de la vue, réveillant le processeur et déclenchant des requêtes réseau en arrière-plan.
-- **Correctif :** Conserver l'identifiant retourné (`const id = setInterval(...)`) et appeler `clearInterval(id)` au nettoyage (`onDestroy` ou fonction de retour de `$effect`).
-- **Effet mesurable :** Réduit à zéro les réveils CPU périodiques et les requêtes résiduelles dès la sortie du composant.
+Recherche linéaire répétée
 
-### `ts-regex-in-loop`
-- **Langage :** `ts/js/svelte`
-- **Motif :** Instanciation `new RegExp(...)` à l'intérieur d'une boucle ou d'une itération de tableau.
-- **Pourquoi ça gaspille (CPU / mémoire) :** Recompile l'automate d'expression régulière et réalloue un objet `RegExp` à chaque tour de boucle alors que le motif est invariant.
-- **Correctif :** Extraire le littéral `/motif/` ou l'instance `const rx = new RegExp(...)` une seule fois hors de la boucle.
-- **Effet mesurable :** Élimine $n - 1$ compilations d'automates et diminue de 50 à 90 % le temps CPU de validation en boucle.
+- Langages — javascript, typescript, svelte
+- Ressources — cpu
+- Sévérité / confiance — medium / medium
+- Support — verified
+- Impact — Un parcours répété peut rendre le coût quadratique.
+- Correction — Construire un Set ou une Map selon la sémantique de la recherche.
 
-### `ts-unbounded-fetch`
-- **Langage :** `ts/js/svelte`
-- **Motif :** `fetch(...)` sur une ressource statique (`.json`, `.csv`, `.svg`, `/data/`, `/static/`) sans mémoïsation mémoire ni politique de cache explicite.
-- **Pourquoi ça gaspille (réseau / CPU / énergie) :** Retransfère et re-décode les mêmes octets immuables à chaque appel ou affichage, gaspillant bande passante mobile et cycles radio.
-- **Correctif :** Mémoïser la promesse de chargement en module (`cache ??= fetch(...)`) et/ou activer `{ cache: 'force-cache' }` ou le Cache API.
-- **Effet mesurable :** Élimine 100 % des requêtes réseau et parsings redondants après le premier chargement de la ressource statique.
+### `js.json-deep-clone`
 
-### `ts-full-lodash-import`
-- **Langage :** `ts/js/svelte`
-- **Motif :** Import global du paquet CommonJS `lodash` (`import _ from 'lodash'`, `import { ... } from 'lodash'` ou `require('lodash')`).
-- **Pourquoi ça gaspille (réseau / CPU / mémoire) :** Embarque le monolithe `lodash` non éliminable au tree-shaking (~71 ko non compressé), alourdissant le transfert 4G et le parsing JS au démarrage.
-- **Correctif :** Utiliser les primitives natives ES (`Set`, `Array.prototype`, `Object.groupBy`) ou un sous-chemin ciblé (`import debounce from 'lodash/debounce'`).
-- **Effet mesurable :** Économise ~24 ko gzippés (~71 ko de JS parsé) sur le bundle et accélère le démarrage à froid.
+Clonage par aller-retour JSON
 
-### `svelte-effect-write-read`
-- **Langage :** `svelte`
-- **Motif :** Bloc réactif Svelte 5 `$effect(() => { ... })` qui réassigne ou mute une variable d'état qu'il lit également sans `untrack`.
-- **Pourquoi ça gaspille (CPU / énergie) :** Provoque un double cycle de planification réactive (voire une boucle de ré-exécution) sur le thread principal au lieu d'un calcul dérivé paresseux.
-- **Correctif :** Remplacer la synchronisation d'état impérative par `const valeur = $derived(...)`, ou isoler la lecture non suivie dans `untrack(() => ...)`.
-- **Effet mesurable :** Divise par deux les passes de mise à jour réactive par mutation et élimine tout risque d'emballement du thread UI.
+- Langages — javascript, typescript, svelte
+- Ressources — cpu, memory
+- Sévérité / confiance — medium / high
+- Support — verified
+- Impact — La sérialisation crée une représentation intermédiaire.
+- Correction — Vérifier les types et la sémantique avant de cibler la copie ou d’utiliser structuredClone.
 
-### `sql-select-star`
-- **Langage :** `sql`
-- **Motif :** Projection universelle `SELECT * FROM ...`.
-- **Pourquoi ça gaspille (mémoire / réseau / CPU) :** Lit sur disque, désérialise et transfère toutes les colonnes (y compris texte long), et empêche les parcours couvrants uniquement par index (`covering index`).
-- **Correctif :** Lister explicitement les seules colonnes nécessaires (`SELECT id, title FROM ...`).
-- **Effet mesurable :** Réduit le volume d'octets lus par ligne proportionnellement aux colonnes omises et débloque les scans d'index couvrants SQLite/D1.
+### `js.regex-in-loop`
 
-### `sql-n-plus-one`
-- **Langage :** `sql`
-- **Motif :** Exécution d'un `SELECT` à l'intérieur d'une boucle procédurale (`LOOP` / `WHILE`) ou répétition unitaire de `SELECT ... WHERE col = ...` par clé.
-- **Pourquoi ça gaspille (CPU / réseau / énergie) :** Multiplie par $N$ l'analyse de requête, les allers-retours I/O et les traversées d'arbre B au lieu d'opérer ensemblistement.
-- **Correctif :** Remplacer la boucle de requêtes par une seule requête ensembliste utilisant `JOIN` ou `WHERE col IN (...)`.
-- **Effet mesurable :** Ramène $N + 1$ exécutions de requêtes à 1 seule passe ensembliste, divisant la latence SQL d'un facteur 10 à 100 selon $N$.
+Expression régulière constante dans une boucle
 
-### `sql-missing-index`
-- **Langage :** `sql`
-- **Motif :** Filtre `SELECT ... FROM ... WHERE <col>` sur une colonne hors clé primaire `id` sans `CREATE INDEX` correspondant ni indication d'index (`-- index: <col>`, `INDEXED BY`, `/*+ INDEX`) dans le fichier (heuristique statique par DDL/commentaire).
-- **Pourquoi ça gaspille (CPU / mémoire / énergie) :** Force le moteur SQL à balayer séquentiellement toute la table (`FULL TABLE SCAN`, $O(n)$ pages lues) à chaque requête filtrée.
-- **Correctif :** Créer l'index couvrant le prédicat (`CREATE INDEX idx_table_col ON table(col);`) ou documenter l'index existant en migration via `-- index: table(col)`.
-- **Effet mesurable :** Passe la recherche d'un balayage linéaire $O(n)$ lignes lues à une descente d'arbre B en $O(\log n)$ lectures de pages.
+- Langages — javascript, typescript, svelte
+- Ressources — cpu, memory
+- Sévérité / confiance — low / high
+- Support — verified
+- Impact — Chaque itération peut recréer l’objet RegExp.
+- Correction — Réutiliser le motif si les drapeaux globaux ou sticky et lastIndex le permettent.
+
+### `js.missing-cleanup`
+
+Minuterie ou écouteur persistant
+
+- Langages — javascript, typescript, svelte
+- Ressources — cpu, memory
+- Sévérité / confiance — medium / medium
+- Support — verified
+- Impact — Un composant remonté peut conserver ses anciens abonnements.
+- Correction — Associer le démontage à clearInterval, removeEventListener ou un signal d’annulation.
+
+### `js.full-lodash-import`
+
+Import global de Lodash
+
+- Langages — javascript, typescript, svelte
+- Ressources — bundle
+- Sévérité / confiance — low / high
+- Support — verified
+- Impact — Un import global peut inclure des fonctions inutilisées dans le bundle.
+- Correction — Vérifier le bundle et importer les fonctions effectivement utilisées.
+
+### `js.layout-in-loop`
+
+Lecture de géométrie dans une boucle
+
+- Langages — javascript, typescript, svelte
+- Ressources — render
+- Sévérité / confiance — medium / medium
+- Support — verified
+- Impact — Une lecture après une mutation DOM peut forcer le recalcul du layout.
+- Correction — Grouper les lectures puis les écritures.
+
+### `js.string-concat-loop`
+
+Accumulation de chaînes dans une boucle
+
+- Langages — javascript, typescript, svelte
+- Ressources — cpu, memory
+- Sévérité / confiance — low / medium
+- Support — verified
+- Impact — Selon le moteur et l’usage du résultat, la concaténation peut multiplier les allocations.
+- Correction — Comparer avec une accumulation de fragments suivie de join.
+
+### `js.gpu-in-render-loop`
+
+Allocation graphique répétée
+
+- Langages — javascript, typescript, svelte
+- Ressources — gpu, memory
+- Sévérité / confiance — high / medium
+- Support — verified
+- Impact — Les allocations par image peuvent saturer le GPU et le ramasse-miettes.
+- Correction — Réutiliser les ressources entre images et les libérer au démontage.
+
+### `svelte.effect-write-read`
+
+Effet qui modifie son propre état dépendant
+
+- Langages — svelte
+- Ressources — cpu, render
+- Sévérité / confiance — high / medium
+- Support — verified
+- Impact — Une lecture suivie d’une écriture peut relancer l’effet.
+- Correction — Calculer les valeurs dérivées avec $derived ou déplacer l’écriture dans un gestionnaire.
+
+### `py.concat-loop`
+
+Concaténation de chaînes dans une boucle
+
+- Langages — python
+- Ressources — cpu, memory
+- Sévérité / confiance — medium / medium
+- Support — verified
+- Impact — L’accumulation peut recopier plusieurs fois le préfixe.
+- Correction — Accumuler les fragments dans une liste et joindre avec str.join.
+
+### `py.list-membership-loop`
+
+Appartenance à une liste dans une boucle
+
+- Langages — python
+- Ressources — cpu
+- Sévérité / confiance — medium / medium
+- Support — verified
+- Impact — Le test peut parcourir la liste entière à chaque itération.
+- Correction — Construire un set si les valeurs sont hachables.
+
+### `py.request-in-loop`
+
+Requête HTTP dans une boucle
+
+- Langages — python
+- Ressources — network
+- Sévérité / confiance — high / medium
+- Support — verified
+- Impact — Chaque enregistrement peut déclencher son propre aller-retour.
+- Correction — Rechercher une API groupée ou mettre en cache les requêtes identiques.
+
+### `py.query-in-loop`
+
+Requête de base de données dans une boucle
+
+- Langages — python
+- Ressources — db, io
+- Sévérité / confiance — high / medium
+- Support — verified
+- Impact — Une requête par élément multiplie les échanges avec la base.
+- Correction — Regrouper les accès avec une jointure ou un filtre IN et respecter les limites de paramètres.
+
+### `py.iterrows`
+
+Parcours ligne par ligne avec iterrows
+
+- Langages — python
+- Ressources — cpu
+- Sévérité / confiance — medium / medium
+- Support — verified
+- Impact — Chaque ligne est matérialisée en Series.
+- Correction — Évaluer une opération vectorisée ou itertuples si le parcours est nécessaire.
+
+### `py.regex-in-loop`
+
+Recherche regex constante dans une boucle
+
+- Langages — python
+- Ressources — cpu
+- Sévérité / confiance — low / medium
+- Support — verified
+- Impact — Un objet compilé réutilisé évite la recherche dans le cache de motifs.
+- Correction — Compiler une fois et vérifier le gain, car re met déjà les motifs en cache.
+
+### `py.open-in-loop`
+
+Ouverture de fichier dans une boucle
+
+- Langages — python
+- Ressources — io
+- Sévérité / confiance — medium / medium
+- Support — verified
+- Impact — Les ouvertures répétées d’un même fichier peuvent multiplier les opérations I/O.
+- Correction — Réutiliser le descripteur quand le fichier et sa durée de vie le permettent.
+
+### `cs.string-concat-loop`
+
+Concaténation de chaînes dans une boucle
+
+- Langages — csharp
+- Ressources — cpu, memory
+- Sévérité / confiance — medium / high
+- Support — verified
+- Impact — Les chaînes immuables recopient le préfixe à chaque ajout.
+- Correction — Employer StringBuilder puis appeler ToString une fois.
+
+### `cs.count-gt-zero`
+
+Comptage pour tester l’existence
+
+- Langages — csharp
+- Ressources — cpu, db
+- Sévérité / confiance — medium / medium
+- Support — verified
+- Impact — Count() peut énumérer la source ou demander un agrégat à la base.
+- Correction — Utiliser Any() si seul le résultat booléen est nécessaire.
+
+### `cs.repeated-tolist`
+
+Matérialisation dans une boucle
+
+- Langages — csharp
+- Ressources — cpu, memory
+- Sévérité / confiance — medium / medium
+- Support — verified
+- Impact — ToList ou ToArray peut recopier une collection à chaque itération.
+- Correction — Matérialiser une fois si la source ne dépend pas de l’itération.
+
+### `cs.httpclient-in-loop`
+
+Nouveau HttpClient dans une boucle
+
+- Langages — csharp
+- Ressources — network, memory
+- Sévérité / confiance — high / high
+- Support — verified
+- Impact — La création répétée peut empêcher la réutilisation des connexions.
+- Correction — Réutiliser un client ou employer IHttpClientFactory.
+
+### `cs.request-in-loop`
+
+Requête asynchrone dans une boucle
+
+- Langages — csharp
+- Ressources — network, db
+- Sévérité / confiance — high / medium
+- Support — verified
+- Impact — Chaque itération peut déclencher un nouvel aller-retour.
+- Correction — Examiner les possibilités de requêtes groupées et préserver l’ordre requis.
+
+### `java.string-concat-loop`
+
+Concaténation de chaînes dans une boucle
+
+- Langages — java
+- Ressources — cpu, memory
+- Sévérité / confiance — medium / high
+- Support — verified
+- Impact — Chaque résultat intermédiaire peut recopier le préfixe.
+- Correction — Accumuler avec StringBuilder puis appeler toString après la boucle.
+
+### `java.regex-in-loop`
+
+Motif constant compilé dans une boucle
+
+- Langages — java
+- Ressources — cpu, memory
+- Sévérité / confiance — medium / high
+- Support — verified
+- Impact — La compilation peut être répétée à chaque itération.
+- Correction — Compiler un Pattern avant la boucle et réutiliser son matcher.
+
+### `java.list-membership`
+
+Recherche répétée dans une ArrayList
+
+- Langages — java
+- Ressources — cpu
+- Sévérité / confiance — medium / medium
+- Support — verified
+- Impact — contains peut effectuer un parcours par élément traité.
+- Correction — Utiliser un HashSet auxiliaire si les clés sont stables.
+
+### `java.explicit-boxing`
+
+Allocation explicite d’un nombre encapsulé
+
+- Langages — java
+- Ressources — memory, cpu
+- Sévérité / confiance — medium / high
+- Support — verified
+- Impact — Le constructeur crée un objet même lorsque la valeur pourrait rester primitive.
+- Correction — Conserver le type primitif si possible ou utiliser valueOf.
+
+### `java.query-in-loop`
+
+Requête JDBC ou dépôt dans une boucle
+
+- Langages — java
+- Ressources — db, io
+- Sévérité / confiance — high / medium
+- Support — verified
+- Impact — Chaque élément peut déclencher une requête supplémentaire.
+- Correction — Rechercher une requête groupée ou précharger les données nécessaires.
+
+### `java.logger-concat`
+
+Concaténation dans un appel de journalisation
+
+- Langages — java
+- Ressources — cpu, memory
+- Sévérité / confiance — low / medium
+- Support — verified
+- Impact — La chaîne est construite même lorsque le niveau est désactivé.
+- Correction — Employer le format paramétré du logger ou garder l’appel derrière un test de niveau.
+
+### `c.strlen-in-loop-condition`
+
+Longueur de chaîne dans la condition de boucle
+
+- Langages — c
+- Ressources — cpu
+- Sévérité / confiance — medium / medium
+- Support — verified
+- Impact — strlen peut reparcourir la chaîne avant chaque itération.
+- Correction — Calculer la longueur une fois si la chaîne reste stable.
+
+### `c.allocation-in-loop`
+
+Allocation dans une boucle
+
+- Langages — c
+- Ressources — cpu, memory
+- Sévérité / confiance — medium / medium
+- Support — verified
+- Impact — Les allocations temporaires répétées ajoutent un coût de gestion du tas.
+- Correction — Réutiliser un tampon lorsque sa taille et sa durée de vie le permettent.
+
+### `c.realloc-plus-one`
+
+Croissance d’un tampon par un seul élément
+
+- Langages — c
+- Ressources — cpu, memory
+- Sévérité / confiance — medium / medium
+- Support — verified
+- Impact — La copie répétée d’un tampon croissant peut devenir quadratique.
+- Correction — Suivre la capacité et adopter une croissance géométrique avec contrôle du débordement.
+
+### `sql.select-star`
+
+Projection SELECT *
+
+- Langages — sql
+- Ressources — db, network
+- Sévérité / confiance — low / high
+- Support — verified
+- Impact — La projection peut transférer des colonnes inutilisées.
+- Correction — Nommer les colonnes requises par le consommateur.
+
+### `sql.write-without-where`
+
+Écriture SQL sans filtre
+
+- Langages — sql
+- Ressources — db, io
+- Sévérité / confiance — high / medium
+- Support — verified
+- Impact — La requête peut modifier toutes les lignes de la table.
+- Correction — Vérifier la portée et ajouter un filtre si l’opération cible un sous-ensemble.
+
+### `sql.leading-like-wildcard`
+
+Motif LIKE commençant par un joker
+
+- Langages — sql
+- Ressources — db
+- Sévérité / confiance — medium / high
+- Support — verified
+- Impact — Un index B-tree ordinaire ne peut généralement pas exploiter ce préfixe.
+- Correction — Vérifier EXPLAIN et évaluer un index adapté à la recherche de sous-chaîne.
+
+### `sql.unbounded-select`
+
+Lecture de table sans filtre ni limite
+
+- Langages — sql
+- Ressources — db, network
+- Sévérité / confiance — medium / medium
+- Support — verified
+- Impact — Le résultat peut croître avec la table.
+- Correction — Paginer les lectures interactives ou traiter les exports par flux.
+
+### `sql.function-in-where`
+
+Transformation de colonne dans un filtre
+
+- Langages — sql
+- Ressources — db
+- Sévérité / confiance — medium / medium
+- Support — verified
+- Impact — Une fonction sur la colonne peut empêcher l’usage d’un index ordinaire.
+- Correction — Vérifier EXPLAIN et chercher un prédicat sargable ou un index d’expression.
+
+### `go.defer-in-loop`
+
+defer dans une boucle
+
+- Langages — go
+- Ressources — memory, io
+- Sévérité / confiance — medium / high
+- Support — static
+- Impact — Les appels différés s’accumulent jusqu’au retour de la fonction.
+- Correction — Fermer la ressource par itération avec une fonction de portée dédiée.
+
+### `go.concat-loop`
+
+Accumulation de chaînes dans une boucle
+
+- Langages — go
+- Ressources — cpu, memory
+- Sévérité / confiance — medium / medium
+- Support — static
+- Impact — La concaténation peut recopier les chaînes précédentes.
+- Correction — Utiliser strings.Builder si les fragments sont accumulés séquentiellement.
+
+### `php.count-in-condition`
+
+count répété dans une condition for
+
+- Langages — php
+- Ressources — cpu
+- Sévérité / confiance — low / medium
+- Support — static
+- Impact — Un objet Countable peut recalculer la taille à chaque appel.
+- Correction — Calculer la taille avant la boucle si la collection est stable et le comptage coûteux.
+
+### `php.query-in-loop`
+
+Requête de base de données dans une boucle
+
+- Langages — php
+- Ressources — db
+- Sévérité / confiance — high / medium
+- Support — static
+- Impact — Les requêtes peuvent générer un aller-retour par élément.
+- Correction — Examiner les jointures ou les requêtes groupées.
+
+### `rust.clone-in-loop`
+
+Clone dans une boucle
+
+- Langages — rust
+- Ressources — memory, cpu
+- Sévérité / confiance — low / low
+- Support — static
+- Impact — Selon le type, clone peut copier des allocations.
+- Correction — Vérifier le type et emprunter la valeur si sa durée de vie le permet.
+
+### `rust.format-push-loop`
+
+Chaîne formatée intermédiaire
+
+- Langages — rust
+- Ressources — memory, cpu
+- Sévérité / confiance — medium / high
+- Support — static
+- Impact — format! alloue avant la copie dans la chaîne cible.
+- Correction — Écrire directement dans la chaîne avec write! et std::fmt::Write.
+
+### `cpp.value-parameter`
+
+Paramètre de collection passé par valeur
+
+- Langages — cpp
+- Ressources — memory, cpu
+- Sévérité / confiance — low / low
+- Support — static
+- Impact — Une valeur peut copier son stockage lorsque l’appel reçoit une lvalue.
+- Correction — Vérifier le transfert de propriété et envisager const& pour une lecture seule.
+
+### `cpp.endl-in-loop`
+
+Vidage de flux par itération
+
+- Langages — cpp
+- Ressources — io
+- Sévérité / confiance — medium / high
+- Support — static
+- Impact — std::endl force le vidage après le retour à la ligne.
+- Correction — Écrire un retour à la ligne et vider le flux à la frontière requise.
