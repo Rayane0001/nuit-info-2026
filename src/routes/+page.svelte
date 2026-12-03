@@ -103,7 +103,7 @@
 {#if showTrailer}<Trailer onend={endTrailer} />{/if}
 
 <main inert={showTrailer}>
-	<Entrance remaining={visit.alive.length} {erased} onstart={begin} onreplay={() => (showTrailer = true)} />
+	<Entrance remaining={visit.alive.length} {erased} behind={showTrailer} onstart={begin} onreplay={() => (showTrailer = true)} />
 	<Permanent {visit} />
 	<Memories {visit} />
 	{#if visit.phase === 'fin'}<Ending {visit} onrestart={() => (visit.restart(), tick().then(() => go('exposition')))} />{/if}

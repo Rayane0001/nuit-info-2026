@@ -1,14 +1,19 @@
 <script lang="ts">
 	import Corridor from './Corridor.svelte';
+	import Entrance3D from './Entrance3D.svelte';
 
-	let { remaining, erased, onstart, onreplay }: { remaining: number; erased: number; onstart: () => void; onreplay: () => void } = $props();
-
+	let { remaining, erased, behind = false, onstart, onreplay }: { remaining: number; erased: number; behind?: boolean; onstart: () => void; onreplay: () => void } = $props();
+	let live = $state(false);
 </script>
 
 <header class="entree">
 	<p class="mono kicker">Nuit de l'Info · 20ᵉ édition · Musée des réussites de l'Humanité · 2006 — 2046</p>
 	<div class="grid">
-		<div class="drawing"><Corridor {erased} /></div>
+		<div class="drawing">
+			<Entrance3D lit={remaining} paused={behind} bind:active={live} />
+			<!-- The ink drawing stays as the 3D's description for screen readers, and as the picture without WebGL. -->
+			<div class:sr-only={live}><Corridor {erased} /></div>
+		</div>
 		<div class="aside">
 			<h1>Inventaire avant oubli</h1>
 			<p class="story">Un soir, vous avez tapé n'importe quoi dans une IA obscure. Elle vous a montré 2046. Vous en êtes revenu avec sept souvenirs du futur… et <em>ils s'effacent déjà</em>.</p>
