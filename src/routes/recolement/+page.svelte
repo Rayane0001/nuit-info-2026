@@ -13,7 +13,7 @@
 		type StoredJournalEntry
 	} from '#lib/recolement.ts';
 
-	const SOURCE_LIMIT = 30;
+	const SOURCE_LIMIT = 10;
 	const fmtDate = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'medium' });
 
 	let loading = $state(true);

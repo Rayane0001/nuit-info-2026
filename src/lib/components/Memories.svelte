@@ -2,11 +2,22 @@
 	import { exhibits, line, memories } from '#lib/collection.ts';
 	import { TICK_MS } from '#lib/clock.ts';
 	import type { Visit } from '#lib/visit.svelte.ts';
+	import { sound } from '#lib/sound.svelte.ts';
 
 	let { visit }: { visit: Visit } = $props();
 
 	const mirrorTitle = (id?: string) => (id === 'line' ? line.title : exhibits.find((e) => e.id === id)?.title);
 	const choosing = $derived(visit.phase === 'souvenirs');
+
+	let heard: { placed: number; alive: number; fin: boolean } | null = null;
+	$effect(() => {
+		const now = { placed: visit.placed, alive: visit.alive.length, fin: visit.phase === 'fin' };
+		if (!heard) heard = now;
+		else if (now.fin && !heard.fin) sound.play('fin');
+		else if (now.placed > heard.placed) sound.play('jeton');
+		else if (now.alive < heard.alive) sound.play('efface');
+		heard = now;
+	});
 </script>
 
 <section class="ephemere" id="souvenirs" tabindex="-1" aria-labelledby="eph-title">
@@ -58,6 +69,7 @@
 				Vos jetons
 				{#each { length: 3 }, i (i)}<span class="dot" class:empty={i >= visit.unplaced}></span>{/each}
 			</p>
+			<button class="label-btn" aria-pressed={sound.on} onclick={() => sound.toggle()}>Son</button>
 			<button class="label-btn" aria-pressed={visit.frozen} onclick={() => (visit.frozen = !visit.frozen)}>{visit.frozen ? 'Le temps est figé' : 'Figer le temps'}</button>
 			<button class="label-btn" onclick={() => visit.mainDuHasard()}>Main du hasard</button>
 			<button class="label-btn accent" onclick={() => visit.rienNeVaPlus()}>Rien ne va plus</button>
@@ -184,7 +196,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.6rem 1rem;
+		gap: 0.6rem;
 	}
 	.tray p {
 		margin-right: auto;
