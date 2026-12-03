@@ -1,0 +1,29 @@
+# Slash command after renaming the entry point to .claude/skills/greenskill-analyser (symlink -> ../../greenskill/skill)
+# 2026-12-03T23:49:54+01:00, from the worktree root (<repo>), gs/integration at 1937fea
+# $ claude -p "/greenskill-analyser audit greenskill/demos/py-list-membership" --allowedTools "Bash(node:*)" Read --output-format stream-json --verbose --max-budget-usd 1
+# Why: Claude Code registers a project skill under its directory id. With .claude/skills/greenskill, init.slash_commands
+# listed "greenskill", and /greenskill-analyser only worked indirectly (unknown slash commands are not rejected).
+# Summarised from the stream-json transcript (tool calls and results truncated to 260 chars).
+
+## run v2 (after the rename)
+claude 2.1.336 model=claude-opus-5-5 cwd=<repo>
+init.skills (greenskill*): ["greenskill-analyser"]
+init.slash_commands (greenskill*): ["greenskill-analyser"]
+TOOL Bash: {"command":"node \"<repo>/.claude/skills/greenskill-analyser/scripts/gs.mjs\" scan greenskill/demos/py-list-membership; ls greenskill/demos/py-list-membership","description":"Scan demo directory for findings"}
+  -> greenskill/demos/py-list-membership/before.py:12:5 [py.list-membership-loop/medium] Appartenance à une liste dans une boucle — Construire un set si les valeurs sont hachables. ⏎ 1 signalement(s), 2 fichier(s) analysé(s), 2 ignoré(s), 0 masqué(s) ⏎ after.py ⏎ b
+TOOL Read: {"file_path":"<repo>/greenskill/demos/py-list-membership/before.py"}
+  -> 1	#!/usr/bin/env python3 ⏎ 2	"""Anti-pattern: `x in list` inside a loop → O(n) per lookup.""" ⏎ 3	 ⏎ 4	HAYSTACK_SIZE = 25_000 ⏎ 5	NEEDLES = 8_000 ⏎ 6	 ⏎ 7	haystack = list(range(HAYSTACK_SIZE)) ⏎ 8	needles = [(i * 3) % (HAYSTACK_SIZE * 2) for i in range(NEEDLES
+TOOL Bash: {"command":"grep -n -A6 \"py.list-membership-loop\" .claude/skills/greenskill-analyser/catalogue.md | head -15","description":"Look up rule in catalogue"}
+  -> 139:### `py.list-membership-loop` ⏎ 140- ⏎ 141-Appartenance à une liste dans une boucle ⏎ 142- ⏎ 143-- Langages — python ⏎ 144-- Ressources — cpu ⏎ 145-- Sévérité / confiance — medium / medium
+RESULT success, turns=4, cost_usd=0.21
+## Audit: `greenskill/demos/py-list-membership`
+
+The scan found 1 issue in 2 analysed files. The other 2 files were skipped (no Python/JS to check). `after.py` was scanned and nothing was flagged, so the fixed version is clean.
+
+| file:line | rule | verdict | reason | suggested fix |
+|---|---|---|---|---|
+| `greenskill/demos/py-list-membership/before.py:12` | `py.list-membership-loop` (medium/medium, CPU) | **real** | `needle in haystack` scans the whole list once per needle. Here that means 8,000 needles × up to 25,000 items, about 2×10⁸ comparisons in the worst case. The cost grows with both list sizes. About half the needles (≥ 25,000) are misses, which always scan the full list. The values are plain ints, so they can go in a set. | Before the loop, add `haystack_set = set(haystack)` and test `needle in haystack_set`. That makes each check O(1) on average. The output stays the same because `found` is only a count. |
+
+**What this audit cost:** the plain-text scan printed 2 lines (about 60 tokens), and I read 16 lines of `before.py` and 7 lines of `catalogue.md`. I didn't run `--json`, so I don't have the exact `selfCost.estTokensIfPrinted` figure.
+
+I didn't edit anything and didn
