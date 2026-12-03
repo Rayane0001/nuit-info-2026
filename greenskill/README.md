@@ -55,7 +55,7 @@ greenskill/
 
 ## Installation
 
-- **In this repository**: nothing to do. `.claude/skills/greenskill` is a symlink to
+- **In this repository**: nothing to do. `.claude/skills/greenskill-analyser` is a symlink to
   `greenskill/skill`; Claude Code discovers project skills in `.claude/skills/<dir>/SKILL.md`
   and registers `/greenskill-analyser` from the `name` field.
 - **Another repository or all projects**: copy the folder:
@@ -82,7 +82,7 @@ $GS report --scan scan.json --bench /tmp/bench.json --format html --lang fr --ou
 
 ```sh
 cd greenskill && npm test          # both suites, offline, < 60 s
-npm run test:skill                 # skill/scripts/test/*.test.mjs (also: node --test .claude/skills/greenskill/scripts/test/*.test.mjs from the repo root)
+npm run test:skill                 # skill/scripts/test/*.test.mjs (also: node --test .claude/skills/greenskill-analyser/scripts/test/*.test.mjs from the repo root)
 npm run test:tools                 # demos flagged/fixed, packaged zip works in a foreign repo
 ```
 

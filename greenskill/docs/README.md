@@ -19,7 +19,7 @@ cp -R greenskill/skill  <autre-dépôt>/.claude/skills/greenskill-analyser
 cp -R greenskill/skill  ~/.claude/skills/greenskill-analyser
 ```
 
-Dans ce dépôt, rien à copier : `.claude/skills/greenskill` est un lien symbolique vers
+Dans ce dépôt, rien à copier : `.claude/skills/greenskill-analyser` est un lien symbolique vers
 `greenskill/skill`, et Claude Code y découvre le skill.
 
 **Archive** : `greenskill/tools/package.sh [DOSSIER]` produit `greenskill-analyser.zip`
@@ -87,7 +87,7 @@ fier au temps mur.
 ## Tests
 
 ```sh
-node --test greenskill/skill/scripts/test/*.test.mjs   # moteur + mesure (ou .claude/skills/greenskill/scripts/test/*.test.mjs, lien symbolique)
+node --test greenskill/skill/scripts/test/*.test.mjs   # moteur + mesure (ou .claude/skills/greenskill-analyser/scripts/test/*.test.mjs, lien symbolique)
 node --test greenskill/tools/test/*.test.mjs           # démos signalées/propres, archive portable
 cd greenskill && npm test             # les deux suites
 ```

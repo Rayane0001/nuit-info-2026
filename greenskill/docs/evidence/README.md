@@ -13,7 +13,8 @@ into `greenskill/`, and moved with `git mv`.
   (`E=$R/greenskill/docs/evidence/national`), detector command and rapport link now use the new
   layout. Nothing else changed.
 - **Added after the move:** this `README.md` and `logs/skill-discovery.txt` (headless Claude Code
-  runs that check the skill is discovered through the `.claude/skills/greenskill` symlink) and
+  runs that check the skill is discovered through the then `.claude/skills/greenskill` symlink, renamed
+  `.claude/skills/greenskill-analyser` since; see `logs/skill-discovery-v2.txt`) and
   `logs/node22-ci-verification.txt` (Node 22.23.5 / 20 / 26 runs: the old `node --test <dir>/`
   form fails on Node 22, test-file globs pass). Raw logs at `4c01ed2` keep the old command form.
 - **`verification/sources.md`:** independent check (2026-12-03) of the energy factors and
@@ -23,7 +24,7 @@ into `greenskill/`, and moved with `git mv`.
 
 | At `4c01ed2` | Now |
 |---|---|
-| `.claude/skills/greenskill/` | `greenskill/skill/` (`.claude/skills/greenskill` is now a symlink to it) |
+| `.claude/skills/greenskill/` | `greenskill/skill/` (`.claude/skills/greenskill-analyser` is a symlink to it) |
 | `.claude/skills/greenskill/scripts/gs.mjs` | `greenskill/skill/scripts/gs.mjs` |
 | `tools/greenskill/demos/` | `greenskill/demos/` |
 | `tools/greenskill/package.sh`, `tools/greenskill/test/` | `greenskill/tools/package.sh`, `greenskill/tools/test/` |

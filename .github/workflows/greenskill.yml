@@ -1,9 +1,9 @@
 name: greenskill
 on:
   push:
-    paths: ['greenskill/**', '.claude/skills/greenskill']
+    paths: ['greenskill/**', '.claude/skills/greenskill-analyser']
   pull_request:
-    paths: ['greenskill/**', '.claude/skills/greenskill']
+    paths: ['greenskill/**', '.claude/skills/greenskill-analyser']
 permissions:
   contents: read
 jobs:
