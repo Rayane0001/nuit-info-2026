@@ -21,11 +21,15 @@
 	function endTrailer() {
 		localStorage.setItem(TRAILER_KEY, '1');
 		// The trailer dissolves into the museum rather than cutting to it.
-		const close = async () => ((showTrailer = false), await tick());
+		// Focus only once the overlay is gone: until then <main> is inert and refuses it.
+		const close = async () => {
+			showTrailer = false;
+			await tick();
+			document.getElementById('commencer')?.focus();
+		};
 		if (document.startViewTransition) document.startViewTransition(close);
 		else close();
 		lastInput = Date.now();
-		tick().then(() => document.getElementById('commencer')?.focus());
 	}
 
 	function go(id: string) {

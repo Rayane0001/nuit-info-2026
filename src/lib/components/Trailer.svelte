@@ -8,7 +8,7 @@
 	const TOTAL_MS = 15_500;
 	const BEATS = [
 		{ at: 0, caption: INTRO },
-		{ at: 3000, caption: '2006 — 2026 : six paris tenus.' },
+		{ at: 3000, caption: '2006 — 2026 : six défis réussis, après des années — parfois un siècle — d’efforts.' },
 		{ at: 8000, caption: '3 décembre 2026' },
 		{ at: 10000, caption: "Sept souvenirs du futur. Ils s'effacent." },
 		{ at: 13000, caption: 'Inventaire avant oubli. Trois jetons pour les sauver.' }
@@ -101,7 +101,7 @@
 					<article class="frame past" style:--s={i % 2 ? 1 : -1} style:--z="-{d}px" style:--delay="{passMs(d) - 2100}ms">
 						<p class="mono meta"><span>{yearOf(e.betWon)}</span><span>{e.inv}</span></p>
 						<h3>{e.title}</h3>
-						<p class="mono tag">Pari tenu</p>
+						<p class="mono tag">Défi réussi</p>
 					</article>
 				{/each}
 
@@ -131,7 +131,7 @@
 			<p class="mono kicker">Musée des réussites de l'Humanité · 2006 — 2046</p>
 			<h2>Inventaire avant oubli</h2>
 			{#if reduced}
-				<p class="story">{INTRO} Elle vous a montré 2046 : six paris tenus derrière vous, sept souvenirs du futur qui s'effacent déjà.</p>
+				<p class="story">{INTRO} Elle vous a montré 2046 : six défis réussis derrière vous, sept souvenirs du futur qui s'effacent déjà.</p>
 			{/if}
 			<p class="jetons" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span></p>
 			<p class="sub">Trois jetons pour les sauver.</p>

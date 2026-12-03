@@ -9,7 +9,7 @@
 ## Parcours jury (90 secondes)
 
 1. `/` — une bande-annonce en 3D CSS (15 s, une seule fois, « Passer » à tout moment), puis tapez n'importe quoi et Entrée : le couloir s'ouvre, dessiné à l'encre.
-2. L'exposition permanente : six paris pris puis tenus entre 2006 et 2026, chacun sourcé, et les vingt éditions de la Nuit au centre.
+2. L'exposition permanente : six défis lancés il y a des années et réussis entre 2006 et 2026, chacun sourcé, et les vingt éditions de la Nuit au centre.
 3. La ligne « Vous êtes ici — 3 décembre 2026 » : au-delà, sept souvenirs de 2046 s'effacent un à un. Un sablier vermillon et « S'efface maintenant : … » annoncent le prochain ; chaque souvenir perdu laisse une tache d'encre. Posez vos trois jetons (ou « Main du hasard », ou « Figer le temps » pour lire sans pression).
 4. « Rien ne va plus » : votre billet tamponné d'un titre (Visionnaire, Tapis, Prudent…) et de votre gain au pari mutuel, les plaques des Nuits encore à écrire, le registre des mises de tous les visiteurs (humains et IA), et le passeport du musée : un tampon par salle (couloir, Salle des hasards heureux, Récolement, Boutique) ; les quatre font de vous un visiteur d'honneur de la 20ᵉ Nuit.
 

@@ -131,4 +131,59 @@
 			border-left: 1px solid var(--brass);
 		}
 	}
+	@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+		@supports (animation-timeline: view()) {
+			/* Local perspective per piece avoids vertical vanishing-point drift across the 1500px corridor height. */
+			.corridor {
+				--persp: 1100px;
+			}
+			.spine li:not(.credit) {
+				transform-origin: center bottom;
+				will-change: transform;
+				animation: plaque-walk linear both;
+				animation-timeline: view();
+				animation-range: entry 0% exit 100%;
+			}
+			.spine li.tonight {
+				position: relative;
+			}
+			.spine li.tonight::after {
+				content: '';
+				position: absolute;
+				inset: auto 0 -1px;
+				height: 2px;
+				background: var(--vermilion);
+				transform-origin: left center;
+				will-change: transform;
+				animation: draw-tonight ease-out both;
+				animation-timeline: view();
+				animation-range: cover 12% cover 42%;
+			}
+			@keyframes plaque-walk {
+				0% {
+					transform: perspective(700px) translateZ(-40px) rotateX(55deg);
+					opacity: 0.25;
+					animation-timing-function: ease-out;
+				}
+				35%,
+				65% {
+					transform: none;
+					opacity: 1;
+					animation-timing-function: ease-in;
+				}
+				100% {
+					transform: perspective(700px) translateZ(-30px) rotateX(-35deg);
+					opacity: 0.3;
+				}
+			}
+			@keyframes draw-tonight {
+				from {
+					transform: scaleX(0);
+				}
+				to {
+					transform: scaleX(1);
+				}
+			}
+		}
+	}
 </style>

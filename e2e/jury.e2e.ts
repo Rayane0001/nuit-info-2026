@@ -43,7 +43,7 @@ test('a judge who does nothing reaches an ending', async ({ page }) => {
 	noErrors();
 });
 
-test('keyboard only: « Faites l'inventaire » has focus, Enter starts; jetons and « Rien ne va plus » are reachable', async ({ page }) => {
+test('keyboard only: the start button has focus, Enter starts; jetons and « Rien ne va plus » are reachable', async ({ page }) => {
 	await page.goto('/', { waitUntil: 'networkidle' });
 	await expect(page.getByRole('button', { name: /Faites l'inventaire avant l'oubli/ })).toBeFocused();
 	await page.keyboard.press('Enter');
