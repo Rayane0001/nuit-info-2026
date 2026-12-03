@@ -1,7 +1,7 @@
 {
   "name": "py-sqlite-n-plus-one",
   "lang": "py",
-  "rule": "py.sqlite-n-plus-one",
+  "rule": "py.query-in-loop",
   "before": { "cmd": ["python3", "before.py"] },
   "after": { "cmd": ["python3", "after.py"] },
   "runs": 15,

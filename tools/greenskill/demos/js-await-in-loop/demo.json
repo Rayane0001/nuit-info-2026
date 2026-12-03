@@ -4,7 +4,7 @@
   "rule": "js.await-in-loop",
   "before": { "cmd": ["node", "before.mjs"] },
   "after": { "cmd": ["node", "after.mjs"] },
-  "runs": 11,
-  "warmup": 2,
+  "runs": 15,
+  "warmup": 3,
   "timeoutMs": 30000
 }

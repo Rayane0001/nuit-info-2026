@@ -7,7 +7,7 @@
   ],
   "before": { "cmd": ["java", "Before"] },
   "after": { "cmd": ["java", "After"] },
-  "runs": 11,
-  "warmup": 2,
+  "runs": 15,
+  "warmup": 3,
   "timeoutMs": 60000
 }
