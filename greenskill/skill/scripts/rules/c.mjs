@@ -1,4 +1,4 @@
-import { loop, matches, pack } from './shared.mjs';
+import { inLoop, loop, matches, pack } from './shared.mjs';
 
 export default pack('c', ['c'], [
   ['strlen-in-loop-condition', ['cpu'], 'medium', 'medium', 'Longueur de chaîne dans la condition de boucle',
@@ -18,7 +18,18 @@ export default pack('c', ['c'], [
   ['allocation-in-loop', ['cpu', 'memory'], 'medium', 'medium', 'Allocation dans une boucle',
     'Les allocations temporaires répétées ajoutent un coût de gestion du tas.',
     'Réutiliser un tampon lorsque sa taille et sa durée de vie le permettent.',
-    loop(/\b(?:malloc|calloc)\s*\(/g)],
+    matches(/\b(?:malloc|calloc)\s*\(/g, (ctx, match) => {
+      if (!inLoop(ctx, match)) return false;
+      const range = ctx.loopAt(match.index);
+      const prefix = ctx.code.slice(range.head, match.index);
+      const destination = /(\b\w+(?:\s*\[\s*\w+\s*\]|\s*(?:\.|->)\s*\w+)+)\s*=\s*$/.exec(prefix)?.[1];
+      const index = destination && /\[\s*(\w+)\s*\]/.exec(destination)?.[1];
+      if (!index || range.kind !== 'for' || !new RegExp(`^for\\s*\\([^;]*\\b${index}\\s*=`).test(prefix)) return true;
+      const target = destination.replace(/\s/g, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const release = new RegExp(`\\bfree\\(${target}\\)`);
+      return release.test(ctx.code.slice(match.index, range.end).replace(/\s/g, ''))
+        || !release.test(ctx.code.slice(range.end).replace(/\s/g, ''));
+    })],
   ['realloc-plus-one', ['cpu', 'memory'], 'medium', 'medium', 'Croissance d’un tampon par un seul élément',
     'La copie répétée d’un tampon croissant peut devenir quadratique.',
     'Suivre la capacité et adopter une croissance géométrique avec contrôle du débordement.',

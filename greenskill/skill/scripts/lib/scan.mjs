@@ -186,14 +186,13 @@ export function scan(paths, { root = '.', maxBytes, langs, minConfidence } = {})
     const name = relative(requestedRoot, input);
     return name === '..' || name.startsWith('..' + sep) ? input : name;
   });
-  const result = walk(root, inputs, { maxBytes, langs });
   const report = {
     schema: 'greenskill.scan/1', tool, root, durationMs: 0,
-    files: { scanned: result.files.length, unsupported: result.unsupported, skipped: result.skipped, excluded: result.excluded }, languages: {},
+    files: null, languages: {},
     findings: [], suppressed: 0, summary: { byRule: {}, byResource: {}, bySeverity: {} },
-    selfCost: { bytesRead: result.bytesRead, outputBytes: 0, estTokensIfPrinted: 0 },
+    selfCost: { bytesRead: 0, outputBytes: 0, estTokensIfPrinted: 0 },
   };
-  for (const { source, lang, file } of result.files) {
+  const { bytesRead, ...files } = walk(root, inputs, { maxBytes, langs }, ({ source, lang, file }) => {
     increment(report.languages, lang);
     const { findings, suppressed } = scanSource(source, lang, file, minConfidence);
     report.suppressed += suppressed;
@@ -203,7 +202,9 @@ export function scan(paths, { root = '.', maxBytes, langs, minConfidence } = {})
       increment(report.summary.bySeverity, finding.severity);
       for (const resource of finding.resources) increment(report.summary.byResource, resource);
     }
-  }
+  });
+  report.files = { scanned: files.scanned, unsupported: files.unsupported, skipped: files.skipped, excluded: files.excluded };
+  report.selfCost.bytesRead = bytesRead;
   report.durationMs = Math.round((performance.now() - started) * 100) / 100;
   return report;
 }

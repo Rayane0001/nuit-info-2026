@@ -1,0 +1,15 @@
+const permissions = ["read", "write"];
+
+export function filterUsers(rows: User[]) {
+  const result = [];
+  for (const row of rows) {
+    if (permissions.includes(row.permission)) result.push(row);
+  }
+  return result;
+}
+
+export function extendPermissions() {
+  const permissions: string[] = [];
+  permissions.push("admin");
+  return permissions;
+}

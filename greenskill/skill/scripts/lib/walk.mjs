@@ -16,11 +16,11 @@ if (existsSync(marker) && readFileSync(marker, 'utf8').trim() === 'greenskill-pr
 const ignored = new Set(['.git', 'node_modules', 'vendor', 'dist', 'build', '.svelte-kit']);
 const outside = path => path === '..' || path.startsWith('..' + sep) || isAbsolute(path);
 
-export function walk(root, paths, { maxBytes = 512 * 1024, langs } = {}) {
+export function walk(root, paths, { maxBytes = 512 * 1024, langs }, onFile) {
   const skipped = [];
   const excluded = {};
   let unsupported = 0;
-  const files = [];
+  let scanned = 0;
   const visited = new Set();
   // Explicit targets win over the implicit self-exclusion, whatever the argument order.
   const targets = new Set(paths.map(input => resolve(root, input)));
@@ -100,7 +100,8 @@ export function walk(root, paths, { maxBytes = 512 * 1024, langs } = {}) {
     if (source.length > 2000 && source.split('\n').some(line => line.length > 2000 && !/\s{2,}/.test(line))) {
       return exclude('minified');
     }
-    files.push({ file: name.split(sep).join('/'), lang, source });
+    onFile({ file: name.split(sep).join('/'), lang, source });
+    scanned++;
   }
 
   for (const input of paths) {
@@ -119,5 +120,5 @@ export function walk(root, paths, { maxBytes = 512 * 1024, langs } = {}) {
     }
     if (!linked) visit(path, true);
   }
-  return { files, skipped, unsupported, excluded, bytesRead };
+  return { scanned, skipped, unsupported, excluded, bytesRead };
 }
