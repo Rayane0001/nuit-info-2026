@@ -4,7 +4,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { cpus, release, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { stats } from './stats.mjs';
+import { serialize } from 'node:v8';
+import { mannWhitney, stats } from './stats.mjs';
 import { estimateEnergy, raplDelta, readRapl } from './energy.mjs';
 
 const metricNames = ['wallMs', 'cpuMs', 'maxRssKb'];
@@ -12,7 +13,7 @@ const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const runner = fileURLToPath(import.meta.url);
 const python = `
 import json, resource, subprocess, sys
-result = subprocess.run(sys.argv[2:])
+result = subprocess.run(sys.argv[2:], pass_fds=(3,))
 usage = resource.getrusage(resource.RUSAGE_CHILDREN)
 with open(sys.argv[1], 'w') as metrics:
     json.dump([(usage.ru_utime + usage.ru_stime) * 1000,
@@ -65,6 +66,8 @@ function execute(argv, cwd, timeoutMs) {
     const output = createHash('sha256');
     let stderr = '';
     let payload = '';
+    let wallMs;
+    child.once('exit', () => { wallMs = performance.now() - start; });
     child.stdout.on('data', (chunk) => output.update(chunk));
     child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr = (stderr + chunk).slice(-4096); });
     child.stdio[3].setEncoding('utf8').on('data', (chunk) => { payload += chunk; });
@@ -73,7 +76,7 @@ function execute(argv, cwd, timeoutMs) {
       clearTimeout(timer);
       if (expired) return;
       if (code !== 0) return fail(Error(`Command failed (${signal ?? code}): ${argv[0]}\n${stderr}`));
-      complete({ outputHash: output.digest('hex'), wallMs: performance.now() - start, payload });
+      complete({ outputHash: output.digest('hex'), wallMs, payload });
     });
   });
 }
@@ -121,7 +124,7 @@ function configuration(options) {
   };
 }
 
-export function compare(samples, requestedPrimary = 'cpuMs', tolerancePct = 5) {
+export function compare(samples, requestedPrimary = 'cpuMs', tolerancePct = 5, minEffectPct = 3) {
   const sides = ['before', 'after'];
   const metrics = Object.fromEntries(sides.map((side) => [side, Object.fromEntries(
     metricNames.map((name) => [name, stats(samples[side].map((sample) => sample[name]))])
@@ -133,16 +136,24 @@ export function compare(samples, requestedPrimary = 'cpuMs', tolerancePct = 5) {
   const equivalent = outputHash.before !== null && outputHash.before === outputHash.after;
   const gainPct = {};
   const perMetric = {};
-  const significance = { method: 'IQR non-overlap',
-    rule: 'A median shift with strictly separated interquartile ranges establishes a change.', metrics: perMetric };
+  const significance = {
+    method: 'Mann–Whitney U (two-sided normal approximation, tie and continuity corrections) and IQR non-overlap',
+    rule: 'At least five observations per side, p < 0.05, strictly separated IQRs, and minimum median effect relative to before.',
+    alpha: 0.05, minimumSamples: 5, minEffectPct, metrics: perMetric, tests: {}
+  };
   for (const name of metricNames) {
     const before = metrics.before[name];
     const after = metrics.after[name];
     gainPct[name] = before.median > 0 && after.n ? 100 * (before.median - after.median) / before.median : null;
+    const [beforeValues, afterValues] = sides.map((side) =>
+      samples[side].map((sample) => sample[name]).filter(Number.isFinite));
+    const { u, pValue } = mannWhitney(beforeValues, afterValues);
+    significance.tests[name] = { u, pValue };
+    const effect = gainPct[name] === null ? (after.median > before.median ? Infinity : 0) : Math.abs(gainPct[name]);
+    const supported = pValue !== null && pValue < significance.alpha && effect >= minEffectPct;
     perMetric[name] = !before.n || !after.n ? 'unavailable'
-      : after.median < before.median && after.p75 < before.p25 ? 'improved'
-      : after.median > before.median && before.p75 < after.p25 ? 'regressed'
-      : 'unchanged';
+      : supported && after.p75 < before.p25 ? 'improved'
+      : supported && before.p75 < after.p25 ? 'regressed' : 'unchanged';
   }
   const primary = requestedPrimary === 'cpuMs' && perMetric.cpuMs === 'unavailable' ? 'wallMs' : requestedPrimary;
   const tradeOffs = [];
@@ -156,7 +167,10 @@ export function compare(samples, requestedPrimary = 'cpuMs', tolerancePct = 5) {
         unit: metric === 'maxRssKb' ? 'KiB' : 'ms' });
     }
   }
-  const verdict = !equivalent ? 'not-equivalent' : perMetric[primary] === 'regressed' ? 'regressed'
+  const insufficient = sides.some((side) => samples[side].length < significance.minimumSamples ||
+    (metrics[side][primary].n > 0 && metrics[side][primary].n < significance.minimumSamples));
+  const verdict = !equivalent ? 'not-equivalent' : insufficient ? 'insufficient-samples'
+    : perMetric[primary] === 'regressed' ? 'regressed'
     : perMetric[primary] !== 'improved' ? 'no-gain' : tradeOffs.length ? 'trade-off' : 'improved';
   return { metrics, outputHash, equivalent, gainPct, significance, perMetric, primary, requestedPrimary,
     tolerancePct, tradeOffs, verdict };
@@ -172,12 +186,16 @@ export async function benchmark(options) {
   const tolerancePct = String(tolerance).trim() ? Number(tolerance) : NaN;
   if (!metricNames.includes(requestedPrimary)) throw Error(`Invalid primary metric: ${requestedPrimary}`);
   if (!Number.isFinite(tolerancePct) || tolerancePct < 0) throw Error(`Invalid tolerance: ${tolerance}`);
+  const minEffect = options['min-effect'] ?? 3;
+  const minEffectPct = String(minEffect).trim() ? Number(minEffect) : NaN;
+  if (!Number.isFinite(minEffectPct) || minEffectPct < 0) throw Error(`Invalid minimum effect: ${minEffect}`);
   const region = options.region ?? 'fr';
   estimateEnergy(null, null, factors, region);
   const processor = cpus();
   const env = { node: process.version, os: `${process.platform} ${release()}`, arch: process.arch,
     cpuModel: processor[0]?.model ?? null, cpus: processor.length, date: new Date().toISOString() };
-  const sampler = moduleMode ? { name: 'Node process.resourceUsage' } : commandSampler();
+  const sampler = commandSampler();
+  const source = sampler.read ? 'os' : moduleMode ? 'self-reported' : 'unavailable';
   const temp = mkdtempSync(join(tmpdir(), 'greenskill-bench-'));
   const telemetry = join(temp, 'usage');
   const samples = { before: [], after: [] };
@@ -189,19 +207,23 @@ export async function benchmark(options) {
         const argv = commands[side];
         const measured = await execute(sampler.wrap ? sampler.wrap(argv, telemetry) : argv, commands.cwd, timeoutMs);
         const rapl = raplDelta(counter, options.rapl ? readRapl() : null);
-        const [cpuMs, maxRssKb] = sampler.read ? sampler.read(readFileSync(telemetry, 'utf8')) : [null, null];
-        if (sampler.read && ![cpuMs, maxRssKb].every((value) => Number.isFinite(value) && value >= 0)) {
-          throw Error('Invalid command resource telemetry');
+        const output = moduleMode ? JSON.parse(measured.payload) : measured;
+        if (!/^[a-f0-9]{64}$/.test(output.outputHash ?? '')) throw Error('Invalid benchmark output hash');
+        const [cpuMs, maxRssKb] = sampler.read ? sampler.read(readFileSync(telemetry, 'utf8'))
+          : moduleMode ? [output.cpuMs, output.maxRssKb] : [null, null];
+        const wallMs = measured.wallMs;
+        const finite = (value) => Number.isFinite(value) && value >= 0;
+        if (!finite(wallMs) || (source !== 'unavailable' && ![cpuMs, maxRssKb].every(finite))) {
+          throw Error('Invalid benchmark resource telemetry');
         }
-        const sample = moduleMode ? JSON.parse(measured.payload) : { outputHash: measured.outputHash,
-          wallMs: measured.wallMs, cpuMs, maxRssKb };
+        const sample = { outputHash: output.outputHash, wallMs, cpuMs, maxRssKb };
         if (i >= warmup) samples[side].push({ ...sample, rapl });
       }
     }
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
-  const result = compare(samples, requestedPrimary, tolerancePct);
+  const result = compare(samples, requestedPrimary, tolerancePct, minEffectPct);
   const energy = Object.fromEntries(['before', 'after'].map((side) => {
     const readings = samples[side].map((sample) => sample.rapl);
     const rapl = readings.every(({ value }) => value !== null)
@@ -212,35 +234,25 @@ export async function benchmark(options) {
   }));
   return { schema: 'greenskill.bench/1', name: manifest.name ?? null, lang: manifest.lang ?? (moduleMode ? 'javascript' : null),
     rule: manifest.rule ?? null, env, commands, runs, warmup, timeoutMs, ...result,
-    resourceCategory: 'measured resource', sampler: sampler.name, mode: moduleMode ? 'module' : 'command',
-    scope: moduleMode ? 'Wall and CPU cover the exported function; peak RSS covers its Node process lifetime.'
-      : 'Wall includes process startup and sampler overhead; CPU and RSS are reported by the OS sampler for the command.',
-    unavailable: sampler.name ? {} : { cpuMs: 'GNU time and Python resource unavailable', maxRssKb: 'GNU time and Python resource unavailable' },
+    resourceCategory: 'measured resource', sampler: sampler.name ?? (moduleMode ? 'Node process.resourceUsage' : null), source, mode: moduleMode ? 'module' : 'command',
+    scope: 'Wall time covers parent spawn to exit, including startup and sampler overhead. ' +
+      (source === 'self-reported' ? 'The module runner reports CPU and peak RSS after result serialization.'
+        : source === 'os' ? 'CPU and peak RSS cover the child process lifetime.' : 'CPU and peak RSS are unavailable.'),
+    unavailable: source !== 'unavailable' ? {} : { cpuMs: 'GNU time and Python resource unavailable', maxRssKb: 'GNU time and Python resource unavailable' },
     energy };
 }
 
-export const benchExitCode = (verdict) => ({ improved: 0, 'no-gain': 2, regressed: 2, 'not-equivalent': 3, 'trade-off': 4 })[verdict];
-
-function canonicalJson(value) {
-  const json = JSON.stringify(value);
-  if (json === undefined) throw Error('Benchmark default export must return a JSON value');
-  function canonical(item) {
-    if (item === null || typeof item !== 'object') return JSON.stringify(item);
-    if (Array.isArray(item)) return `[${item.map(canonical).join(',')}]`;
-    return `{${Object.keys(item).sort().map((key) => `${JSON.stringify(key)}:${canonical(item[key])}`).join(',')}}`;
-  }
-  return canonical(JSON.parse(json));
-}
+export const benchExitCode = (verdict) => ({ improved: 0, 'no-gain': 2, regressed: 2, 'not-equivalent': 3, 'trade-off': 4, 'insufficient-samples': 2 })[verdict];
 
 if (process.argv[1] && resolve(process.argv[1]) === runner && process.argv[2] === '--sample') {
   const { default: run } = await import(pathToFileURL(process.argv[3]));
   const args = process.argv[4] === undefined ? [] : [JSON.parse(process.argv[4])];
-  const cpu = process.cpuUsage();
-  const start = performance.now();
   const result = await run(...args);
-  const wallMs = performance.now() - start;
-  const { user, system } = process.cpuUsage(cpu);
-  const sample = { outputHash: hash(canonicalJson(result)), wallMs, cpuMs: (user + system) / 1000,
+  let serialized;
+  try { serialized = serialize(result); }
+  catch (error) { throw Error(`Benchmark result is not V8-serializable: ${error.message}`); }
+  const { user, system } = process.cpuUsage();
+  const sample = { outputHash: hash(serialized), cpuMs: (user + system) / 1000,
     maxRssKb: process.resourceUsage().maxRSS };
   const { writeSync } = await import('node:fs');
   try { writeSync(3, JSON.stringify(sample)); }

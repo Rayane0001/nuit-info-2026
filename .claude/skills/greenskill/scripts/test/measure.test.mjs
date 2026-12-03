@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, statSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -7,7 +7,7 @@ import { benchmark, benchExitCode, compare } from '../lib/bench.mjs';
 import { commands } from '../lib/cli-measure.mjs';
 import { estimateEnergy, raplDelta, readRapl } from '../lib/energy.mjs';
 import { writeReport } from '../lib/report.mjs';
-import { stats } from '../lib/stats.mjs';
+import { mannWhitney, stats } from '../lib/stats.mjs';
 import { begin, transaction } from '../lib/tx.mjs';
 
 function workspace(t) {
@@ -37,7 +37,7 @@ test('fresh module samples measure improvement and gate deep JSON equivalence', 
       return ${output};
     };`);
   make('before.mjs', 150, '{ data: input, other: 1 }');
-  make('after.mjs', 1, '{ other: 1, data: input }');
+  make('after.mjs', 1, '{ data: input, other: 1 }');
   make('different.mjs', 1, '{ data: null }');
   const options = { cwd, before: 'before.mjs', after: 'after.mjs', runs: 5, warmup: 1, input: '{"nested":[1,2]}' };
   const good = await benchmark(options);
@@ -165,7 +165,8 @@ test('reports escape findings as text and support HTML, JSON and Markdown', (t) 
     message, severity: 'high', resources: ['cpu'], file: 'path', line: 42, rule: 'js.test'
   }] }));
   const bench = join(root, 'bench.json');
-  const values = (wallMs, cpuMs, maxRssKb) => [{ wallMs, cpuMs, maxRssKb, outputHash: 'equal' }];
+  const values = (wallMs, cpuMs, maxRssKb) =>
+    Array.from({ length: 5 }, () => ({ wallMs, cpuMs, maxRssKb, outputHash: 'equal' }));
   writeFileSync(bench, JSON.stringify({ schema: 'greenskill.bench/1',
     ...compare({ before: values(100, 80, 120), after: values(50, 20, 150) }),
     energy: { before: estimateEnergy(80, 100), after: estimateEnergy(20, 50) } }));
@@ -229,4 +230,62 @@ test('CLI validates arguments and returns a usage error code', async (t) => {
   assert.equal(await commands.tx(['rollback', '../../x']), 1);
   assert.equal(await commands.report(['--scan', 'missing']), 1);
   assert.equal(error.mock.callCount(), 3);
+});
+
+test('transaction holds paths, restores chmod-only edits and rejects stale checkpoints', (t) => {
+  const root = workspace(t);
+  const a = join(root, 'a.js');
+  const b = join(root, 'b.js');
+  writeFileSync(a, 'first');
+  writeFileSync(b, 'second');
+  chmodSync(a, 0o644);
+  const { id } = begin(['a.js', 'b.js'], { root });
+  assert.throws(() => begin(['a.js'], { root }), new RegExp(id));
+  chmodSync(a, 0o755);
+  assert.equal(transaction('status', id, { root }).files[0].status, 'changed');
+  assert.match(transaction('diff', id, { root }), /old mode 100644\nnew mode 100755/);
+  writeFileSync(b, 'later edit');
+  assert.throws(() => transaction('rollback', id, { root }), /changed since the last checkpoint.*b.js/);
+  assert.equal(statSync(a).mode & 0o777, 0o755);
+  assert.equal(readFileSync(b, 'utf8'), 'later edit');
+  transaction('status', id, { root });
+  transaction('rollback', id, { root });
+  assert.equal(statSync(a).mode & 0o777, 0o644);
+  assert.equal(readFileSync(b, 'utf8'), 'second');
+  assert.notEqual(begin(['a.js'], { root }).id, id);
+});
+
+test('benchmark verdict requires sample size, median effect, IQR separation and Mann–Whitney significance', () => {
+  const values = (cpu) => cpu.map((cpuMs) => ({ cpuMs, wallMs: 100, maxRssKb: 100, outputHash: 'equal' }));
+  const compareCpu = (a, b, effect) => compare({ before: values(a), after: values(b) }, 'cpuMs', 5, effect);
+  const small = compareCpu([100, 100, 100, 100], [10, 10, 10, 10]);
+  assert.equal(small.verdict, 'insufficient-samples');
+  assert.equal(benchExitCode(small.verdict), 2);
+  assert.equal(compareCpu([100, 100, 100, 100, 100], [98, 98, 98, 98, 98]).verdict, 'no-gain');
+  assert.equal(compareCpu([100, 100, 100, 100, 100], [98, 98, 98, 98, 98], 2).verdict, 'improved');
+  const weak = compareCpu([1, 100, 101, 102, 103], [10, 11, 12, 13, 200]);
+  assert.equal(weak.verdict, 'no-gain');
+  assert.ok(weak.significance.tests.cpuMs.pValue >= 0.05);
+  const full = mannWhitney([10, 10, 10, 10, 10], [1, 1, 1, 1, 1]);
+  assert.equal(full.u, 25);
+  assert.ok(Math.abs(full.pValue - 0.00398) < 0.0001);
+  assert.equal(mannWhitney([1, 1, 1, 1, 1], [1, 1, 1, 1, 1]).pValue, 1);
+});
+
+test('module results preserve structured values and parent wall time includes imports', async (t) => {
+  const cwd = workspace(t);
+  writeFileSync(join(cwd, 'before.mjs'), `await new Promise(r => setTimeout(r, 80));
+    export default () => [new Map([[1, 2]]), new Set([1]), new Date(0), NaN, undefined, -0];`);
+  writeFileSync(join(cwd, 'after.mjs'), `export default () => [new Map([[1, 2]]), new Set([1]), new Date(0), NaN, undefined, 0];`);
+  writeFileSync(join(cwd, 'invalid.mjs'), 'export default () => ({ fn() {}, symbol: Symbol() });');
+  const options = { cwd, before: 'before.mjs', after: 'after.mjs', runs: 1, warmup: 0 };
+  const result = await benchmark(options);
+  assert.equal(result.verdict, 'not-equivalent');
+  assert.ok(result.metrics.before.wallMs.min >= 80);
+  assert.ok(['os', 'self-reported'].includes(result.source));
+  assert.equal((await benchmark({ ...options, after: 'before.mjs' })).verdict, 'insufficient-samples');
+  await assert.rejects(benchmark({ ...options, after: 'invalid.mjs' }), /result is not V8-serializable/);
+  writeFileSync(join(cwd, 'bad-telemetry.mjs'), `import { writeSync } from 'node:fs';
+    export default () => { writeSync(3, JSON.stringify({ outputHash: 'forged' })); return 1; };`);
+  await assert.rejects(benchmark({ ...options, after: 'bad-telemetry.mjs' }), /JSON|telemetry|output hash/);
 });
