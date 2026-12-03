@@ -3,6 +3,7 @@
 	import { api } from '#lib/api.ts';
 	import { memoryById, memoryIds } from '#lib/collection.ts';
 	import { COTE_MIN, countsOf, firstBroken, formatCote, formatShare, tally, type JournalEntry, type Mise } from '#lib/ledger.ts';
+	import { passport } from '#lib/passport.svelte.ts';
 	import {
 		DECISION_LABELS,
 		MOTIFS,
@@ -10,20 +11,28 @@
 		countAVerifier,
 		replayDoubleCount,
 		shortMiseRef,
+		suspects,
 		type Motif,
+		type ReplayResult,
 		type StoredJournalEntry
 	} from '#lib/recolement.ts';
 
 	const SOURCE_LIMIT = 10;
 	const fmtDate = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'medium' });
+	const formatTimer = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let mises = $state<Mise[]>([]);
 	let journal = $state<StoredJournalEntry[]>([]);
 
-	let replayed = $state(false);
+	let replay = $state<ReplayResult | null>(null);
 	let replayCount = $state(0);
+	let suspectRows = $state<Mise[]>([]);
+	let wrongIndices = $state<number[]>([]);
+	let solved = $state(false);
+	let startedAt = $state(0);
+	let elapsedSec = $state(0);
 	let motif = $state<Motif>(MOTIFS[0]);
 	let submitting = $state(false);
 	let submitError = $state<string | null>(null);
@@ -35,7 +44,15 @@
 	const leaderLine = $derived(rawTally.leading ? rawTally.lines[rawTally.leading] : null);
 	const toVerify = $derived(countAVerifier(journal));
 	const latestMises = $derived(mises.slice(-SOURCE_LIMIT).reverse());
-	const replay = $derived(replayed ? replayDoubleCount(mises, memoryIds) : null);
+	const showHint = $derived(replay !== null && !solved && wrongIndices.length >= 2);
+	const isCopy = (m: Mise) => replay !== null && `${m.ticket}:${m.jeton}` === replay.miseRef;
+
+	function suspectLabel(m: Mise, i: number, wrong: boolean, found: boolean): string {
+		const base = `Ligne ${i + 1} : billet ${m.ticket.slice(0, 8)}, jeton ${m.jeton}, ${memoryById(m.memory).title}, ${m.source === 'ia' ? 'IA' : 'Humain'}`;
+		if (wrong) return `${base} — fausse piste`;
+		if (found) return `${base} — doublon`;
+		return base;
+	}
 
 	onMount(async () => {
 		try {
@@ -60,21 +77,48 @@
 		};
 	});
 
+	$effect(() => {
+		if (!replay || solved) return;
+		const start = startedAt;
+		const id = setInterval(() => {
+			elapsedSec = Math.floor((Date.now() - start) / 1000);
+		}, 250);
+		return () => clearInterval(id);
+	});
+
 	function runReplay() {
-		replayed = true;
+		const next = replayDoubleCount(mises, memoryIds);
+		if (!next) return;
+		replay = next;
 		replayCount++;
+		suspectRows = suspects(mises, next.miseRef);
+		wrongIndices = [];
+		solved = false;
+		startedAt = Date.now();
+		elapsedSec = 0;
 		submitError = null;
 		recordedDecision = null;
 	}
 
+	function inspectRow(i: number, copy: boolean) {
+		if (!replay || solved || wrongIndices.includes(i)) return;
+		if (copy) {
+			elapsedSec = Math.floor((Date.now() - startedAt) / 1000);
+			solved = true;
+			return;
+		}
+		wrongIndices = [...wrongIndices, i];
+	}
+
 	async function recordDecision(decision: JournalEntry['decision']) {
-		if (!replay || submitting) return;
+		if (!replay || !solved || submitting) return;
 		submitting = true;
 		submitError = null;
 		recordedDecision = null;
 		try {
 			journal = await api<StoredJournalEntry[]>('/api/registre', 'POST', { mise_ref: replay.miseRef, decision, motif });
 			recordedDecision = decision;
+			passport.stamp('recolement');
 		} catch (e) {
 			submitError = (e as Error).message;
 		} finally {
@@ -185,41 +229,87 @@
 		{/if}
 
 		{#if replay}
-			<div class="replay-box" aria-live="polite">
-				<p class="mono muted">
-					Simulation n° {replayCount} sur copie locale · mise dupliquée : {shortMiseRef(replay.miseRef)} · total : {replay.avant.total} → {replay.double.total} → {replay.corrige.total}
-				</p>
-				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-				<div class="table-wrap" tabindex="0" role="region" aria-label="Comparaison avant et après correction du double comptage">
-					<table>
-						<caption>Souvenirs dont le décompte ou la part a varié entre l'état initial, le double comptage et la correction</caption>
-						<thead>
-							<tr>
-								<th scope="col">Souvenir</th>
-								<th scope="col">Avant (initial)</th>
-								<th scope="col">Après double comptage</th>
-								<th scope="col">Après correction</th>
-							</tr>
-						</thead>
-						<tbody>
-							{#each replay.moved as row (row.memory)}
-								<tr>
-									<th scope="row">{memoryById(row.memory).title}</th>
-									<td class="mono">{row.avant.count} · {formatShare(row.avant.share)}</td>
-									<td class="mono">{row.double.count} · {formatShare(row.double.share)}</td>
-									<td class="mono">{row.corrige.count} · {formatShare(row.corrige.share)}</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
+			<div class="enquete" class:solved>
+				<div class="enquete-head">
+					<p class="enquete-prompt">Enquête : une mise a été comptée deux fois. Trouvez-la.</p>
+					<p class="mono timer" aria-label="Temps écoulé">{formatTimer(elapsedSec)}</p>
 				</div>
+				{#if showHint}
+					<p class="mono alert" aria-live="polite">Indice : regardez les billets</p>
+				{/if}
+				<ul class="suspect-list" aria-label="Lignes suspectes de la copie du registre">
+					{#each suspectRows as m, i (`${replayCount}:${i}`)}
+						{@const copy = isCopy(m)}
+						{@const wrong = wrongIndices.includes(i)}
+						{@const hinted = showHint && !wrong && m.ticket === replay.mise.ticket}
+						<li>
+							<button
+								type="button"
+								class="suspect-btn"
+								class:wrong
+								class:hint={hinted}
+								class:circled={solved && copy}
+								disabled={wrong}
+								aria-label={suspectLabel(m, i, wrong, solved && copy)}
+								onclick={() => inspectRow(i, copy)}
+							>
+								<span class="mono suspect-meta">
+									Ligne {i + 1} : billet {m.ticket.slice(0, 8)} · jeton {m.jeton} · {m.source === 'ia' ? 'IA' : 'Humain'}
+								</span>
+								<span class="suspect-title">{memoryById(m.memory).title}</span>
+								{#if wrong}
+									<span class="mono suspect-flag">fausse piste</span>
+								{:else if solved && copy}
+									<span class="mono suspect-flag">doublon</span>
+								{/if}
+							</button>
+						</li>
+					{/each}
+				</ul>
+				<p class="solved-msg" class:sr-only={!solved} aria-live="polite">
+					{#if solved}
+						Incohérence trouvée en {elapsedSec} s, {wrongIndices.length} fausse{wrongIndices.length > 1 ? 's' : ''} piste{wrongIndices.length > 1 ? 's' : ''}.
+					{/if}
+				</p>
 			</div>
+
+			{#if solved}
+				<div class="replay-box" aria-live="polite">
+					<p class="mono muted">
+						Simulation n° {replayCount} sur copie locale · mise dupliquée : {shortMiseRef(replay.miseRef)} · total : {replay.avant.total} → {replay.double.total} → {replay.corrige.total}
+					</p>
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+					<div class="table-wrap" tabindex="0" role="region" aria-label="Comparaison avant et après correction du double comptage">
+						<table>
+							<caption>Souvenirs dont le décompte ou la part a varié entre l'état initial, le double comptage et la correction</caption>
+							<thead>
+								<tr>
+									<th scope="col">Souvenir</th>
+									<th scope="col">Avant (initial)</th>
+									<th scope="col">Après double comptage</th>
+									<th scope="col">Après correction</th>
+								</tr>
+							</thead>
+							<tbody>
+								{#each replay.moved as row (row.memory)}
+									<tr>
+										<th scope="row">{memoryById(row.memory).title}</th>
+										<td class="mono">{row.avant.count} · {formatShare(row.avant.share)}</td>
+										<td class="mono">{row.double.count} · {formatShare(row.double.share)}</td>
+										<td class="mono">{row.corrige.count} · {formatShare(row.corrige.share)}</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+				</div>
+			{/if}
 		{/if}
 	</section>
 
 	<section class="block" aria-labelledby="decision-title">
 		<h2 id="decision-title">Votre décision</h2>
-		{#if replay}
+		{#if replay && solved}
 			<fieldset class="decision-box" disabled={submitting}>
 				<legend class="mono">Consigner le contrôle de la mise {shortMiseRef(replay.miseRef)}</legend>
 				<div class="field">
@@ -233,6 +323,8 @@
 					<button type="button" class="label-btn" onclick={() => recordDecision('a_verifier')}>Laisser à vérifier</button>
 				</div>
 			</fieldset>
+		{:else if replay}
+			<p class="mono muted">Trouvez d'abord la mise comptée deux fois pour déverrouiller la consignation au journal.</p>
 		{:else}
 			<p class="mono muted">Lancez d'abord « Rejouer un double comptage » pour activer la consignation au journal.</p>
 		{/if}
@@ -326,6 +418,39 @@
 		white-space: nowrap;
 	}
 	tbody th { font-weight: 500; }
+	.enquete { width: 100%; margin-top: 0.4rem; display: flex; flex-direction: column; gap: 0.65rem; }
+	.enquete-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.4rem 1rem; }
+	.enquete-prompt { font-style: italic; }
+	.timer { padding: 0.25rem 0.55rem; border: var(--rule); font-variant-numeric: tabular-nums; }
+	.suspect-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+	.suspect-btn {
+		appearance: none;
+		width: 100%;
+		min-height: 44px;
+		padding: 0.55rem 0.7rem;
+		background: var(--paper);
+		color: var(--ink);
+		border: var(--rule);
+		border-radius: 0;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.2rem 0.75rem;
+	}
+	.suspect-meta { width: 100%; color: var(--ink-soft); }
+	.suspect-flag { margin-left: auto; color: var(--vermilion); }
+	.enquete:not(.solved) .suspect-btn:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+	.enquete:not(.solved) .suspect-btn:hover:not(:disabled) .suspect-meta { color: var(--paper); }
+	.enquete.solved .suspect-btn { cursor: default; }
+	.suspect-btn.wrong { opacity: 0.55; cursor: not-allowed; border-style: dashed; }
+	.suspect-btn.wrong .suspect-meta, .suspect-btn.wrong .suspect-title { text-decoration: line-through; }
+	.suspect-btn.wrong .suspect-flag { color: var(--ink-soft); }
+	.suspect-btn.hint { border-color: var(--vermilion); border-left-width: 4px; background: color-mix(in srgb, var(--vermilion) 8%, var(--paper)); }
+	.suspect-btn.circled { border: 4px double var(--vermilion); background: color-mix(in srgb, var(--vermilion) 7%, var(--paper)); }
+	.solved-msg { border-left: 3px solid var(--vermilion); padding-left: 0.75rem; font-weight: 500; }
 	.replay-box { width: 100%; margin-top: 0.4rem; display: flex; flex-direction: column; gap: 0.6rem; }
 	.decision-box {
 		width: 100%;
