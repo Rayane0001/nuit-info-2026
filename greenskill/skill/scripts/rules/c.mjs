@@ -5,7 +5,7 @@ export default pack('c', ['c'], [
     'strlen peut reparcourir la chaîne avant chaque itération.',
     'Calculer la longueur une fois si la chaîne reste stable.',
     matches(/\bstrlen\s*\(\s*\w+\s*\)/g, (ctx, match) => {
-      const range = ctx.loopsAt(match.index).at(-1);
+      const range = ctx.loopAt(match.index);
       if (!range) return false;
       const open = ctx.code.indexOf('(', range.head);
       const close = ctx.pairs.get(open);

@@ -1,3 +1,4 @@
+import { firstIndex } from '../rules/shared.mjs';
 import { createHash } from 'node:crypto';
 import { realpathSync, statSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
@@ -101,14 +102,40 @@ function* detectorHits(context) {
   }
 }
 
+function loopLookup(ranges) {
+  if (!ranges.length) return () => undefined;
+  const points = [...new Set(ranges.flatMap(({ start, end }) => [start, end]))].sort((a, b) => a - b);
+  const position = new Map(points.map((point, index) => [point, index]));
+  // Store the latest matching range on the segment tree nodes it fully covers.
+  const base = 2 ** Math.ceil(Math.log2(points.length));
+  const order = new Uint32Array(2 * base);
+  for (const [index, range] of ranges.entries()) {
+    let left = position.get(range.start) + base;
+    let right = position.get(range.end) + base;
+    while (left < right) {
+      if (left % 2) order[left++] = index + 1;
+      if (right % 2) order[--right] = index + 1;
+      left >>= 1;
+      right >>= 1;
+    }
+  }
+  return offset => {
+    const point = firstIndex(points, value => value > offset) - 1;
+    if (point < 0) return undefined;
+    let latest = 0;
+    for (let node = base + point; node; node >>= 1) latest = Math.max(latest, order[node]);
+    return ranges[latest - 1];
+  };
+}
+
 export function scanSource(source, lang, file, minConfidence = 'low') {
   const { code, tokens } = lex(source, lang);
   const pairs = bracketPairs(code);
   const ranges = loopRanges(code, lang, pairs);
   const starts = [0, ...Array.from(source.matchAll(/\n/g), match => match.index + 1)];
   const line = offset => lineAt(starts, offset);
-  const loopsAt = offset => ranges.filter(range => range.start <= offset && range.end > offset);
-  const context = { source, code, tokens, pairs, loopsAt, lang, frames: frameRanges(code, pairs) };
+  const loopAt = loopLookup(ranges);
+  const context = { source, code, tokens, pairs, loopAt, lang, frames: frameRanges(code, pairs) };
   const ignored = new Map();
   for (const token of tokens) {
     if (token.type !== 'comment') continue;
@@ -130,7 +157,7 @@ export function scanSource(source, lang, file, minConfidence = 'low') {
       suppressed++;
       continue;
     }
-    const range = loopsAt(hit.index).at(-1);
+    const range = loopAt(hit.index);
     const text = source.slice(starts[row - 1], starts[row]).trim().replace(/\s+/g, ' ');
     const id = createHash('sha1').update(JSON.stringify([rule.id, file, text])).digest('hex').slice(0, 12);
     findings.push({

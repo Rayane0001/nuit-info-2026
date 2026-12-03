@@ -9,7 +9,7 @@ export default pack('py', ['python'], [
     'Le test peut parcourir la liste entière à chaque itération.',
     'Construire un set si les valeurs sont hachables.',
     matches(/\b(?:if|elif)\s+\w+\s+(?:not\s+)?in\s+(\w+)\s*:/g, (ctx, match) => {
-      const range = ctx.loopsAt(match.index).at(-1);
+      const range = ctx.loopAt(match.index);
       return range && new RegExp(`\\b${match[1]}\\s*=\\s*(?:\\[|list\\s*\\()`).test(ctx.code.slice(0, range.head));
     })],
   ['request-in-loop', ['network'], 'high', 'medium', 'Requête HTTP dans une boucle',
