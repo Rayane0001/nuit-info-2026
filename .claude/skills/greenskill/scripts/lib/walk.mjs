@@ -1,6 +1,10 @@
 import { constants, lstatSync, openSync, fstatSync, readSync, closeSync, readdirSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { languageFor } from './langs.mjs';
+
+// The installed skill (its code and positive fixtures) must not pollute a scan of its host repo.
+const self = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
 
 const ignored = new Set(['.git', 'node_modules', 'vendor', 'dist', 'build', '.svelte-kit']);
 const outside = path => path === '..' || path.startsWith('..' + sep) || isAbsolute(path);
@@ -31,6 +35,7 @@ export function walk(root, paths, { maxBytes = 512 * 1024, langs } = {}) {
       return skip('unreadable');
     }
     if (stat.isDirectory()) {
+      if (path === self && !explicit) return exclude('greenskill-self');
       let children;
       try {
         children = readdirSync(path).sort();

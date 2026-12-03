@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { markdown, priorArt } from '../lib/format.mjs';
 import { languages, languageFor, support } from '../lib/langs.mjs';
 import { lex } from '../lib/lexer.mjs';
-import { rules, scanSource } from '../lib/scan.mjs';
+import { rules, scan, scanSource } from '../lib/scan.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const skill = resolve(here, '../..');
@@ -42,6 +42,14 @@ test('catalogue is generated from current metadata', () => {
   assert.equal(new Set(rules.map(rule => rule.id)).size, rules.length);
   const ids = new Set(rules.map(rule => rule.id));
   for (const [id, gci] of Object.entries(priorArt.rules)) assert.ok(ids.has(id) && /^GCI\d+$/.test(gci), id);
+});
+
+test('a scan of the host repo skips the installed skill itself unless asked explicitly', () => {
+  const host = dirname(skill);
+  const report = scan(['.'], { root: host });
+  assert.equal(report.findings.filter(f => f.file.startsWith(relative(host, skill) + '/')).length, 0);
+  assert.equal(report.files.excluded['greenskill-self'], 1);
+  assert.ok(scan([relative(host, skill)], { root: host }).findings.length > 0);
 });
 
 test('extension detection handles uppercase and unsupported files', () => {
