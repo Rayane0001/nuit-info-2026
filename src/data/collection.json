@@ -20,7 +20,7 @@
 			"betPlaced": "2 mars 2004",
 			"betWon": "12 novembre 2014",
 			"text": "La sonde Rosetta a voyagé dix ans avant de larguer Philae. Il a rebondi deux fois, puis s'est tu dans l'ombre d'une falaise.",
-			"source": "TODO"
+			"source": "https://www.esa.int/Science_Exploration/Space_Science/Rosetta/Touchdown!_Rosetta_s_Philae_probe_lands_on_comet"
 		},
 		{
 			"id": "ondes",
@@ -31,7 +31,7 @@
 			"betPlaced": "1916",
 			"betWon": "14 septembre 2015",
 			"text": "Prédites par Albert Einstein en 1916, captées 99 ans plus tard, annoncées le 11 février 2016. Le plus long pari de ce mur.",
-			"source": "TODO"
+			"source": "https://www.ligo.caltech.edu/news/ligo20160211"
 		},
 		{
 			"id": "trou-noir",
@@ -42,7 +42,7 @@
 			"betPlaced": "2000",
 			"betWon": "10 avril 2019",
 			"text": "Huit radiotélescopes reliés en un seul, de la taille de la Terre, pour photographier une ombre à 55 millions d'années-lumière.",
-			"source": "TODO"
+			"source": "https://www.eso.org/public/news/eso1907/"
 		},
 		{
 			"id": "polio",
@@ -53,7 +53,7 @@
 			"betPlaced": "1988",
 			"betWon": "25 août 2020",
 			"text": "Le continent est certifié exempt de poliovirus sauvage. Des cas dérivés du vaccin persistent : le pari n'est tenu qu'en partie.",
-			"source": "TODO"
+			"source": "https://www.afro.who.int/news/africa-eradicates-wild-poliovirus"
 		},
 		{
 			"id": "paludisme",
@@ -64,13 +64,13 @@
 			"betPlaced": "1987",
 			"betWon": "6 octobre 2021",
 			"text": "Trente-quatre ans de recherche pour une maladie qui tue encore surtout des enfants de moins de cinq ans.",
-			"source": "TODO"
+			"source": "https://www.who.int/news/item/06-10-2021-who-recommends-groundbreaking-malaria-vaccine-for-children-at-risk"
 		}
 	],
 	"line": {
 		"title": "Accord de Paris",
 		"text": "Pari pris : 12 décembre 2015. Pas encore tenu.",
-		"source": "TODO"
+		"source": "https://unfccc.int/process-and-meetings/the-paris-agreement"
 	},
 	"memories": [
 		{
@@ -83,7 +83,7 @@
 			"dossier": "Une bouteille de 2019, étiquette encore lisible, remontée par un chalutier de Sète. Elle est exposée vide, comme la mer qu'elle a quittée.",
 			"nuits": [2020, 2024],
 			"mirror": "plomb",
-			"dejaEnCours": { "text": "Directive européenne 2019/904 : plusieurs plastiques à usage unique interdits depuis le 3 juillet 2021.", "source": "TODO" }
+			"dejaEnCours": { "text": "Directive européenne 2019/904 : plusieurs plastiques à usage unique interdits depuis le 3 juillet 2021.", "source": "https://eur-lex.europa.eu/eli/dir/2019/904/oj" }
 		},
 		{
 			"id": "glacier",
@@ -95,7 +95,7 @@
 			"dossier": "Onze mètres en un an, mesurés au théodolite par une classe de Chamonix. Le relevé est punaisé ici, à côté de la photo de 2026.",
 			"nuits": [2023],
 			"mirror": "line",
-			"dejaEnCours": { "text": "Les Nations unies ont fait de 2025 l'Année internationale de la préservation des glaciers.", "source": "TODO" }
+			"dejaEnCours": { "text": "Les Nations unies ont fait de 2025 l'Année internationale de la préservation des glaciers.", "source": "https://www.un-glaciers.org/en" }
 		},
 		{
 			"id": "mot-de-passe",
@@ -106,7 +106,7 @@
 			"hardship": "Après la grande fuite.",
 			"dossier": "Un post-it jaune, « Soleil2026! », retrouvé sous un clavier de lycée. Plus personne n'en tape : on s'identifie avec ce que l'on a, pas avec ce que l'on oublie.",
 			"nuits": [2025],
-			"dejaEnCours": { "text": "Mai 2022 : Apple, Google et Microsoft s'engagent ensemble sur les clés d'accès (passkeys) du standard FIDO.", "source": "TODO" }
+			"dejaEnCours": { "text": "Mai 2022 : Apple, Google et Microsoft s'engagent ensemble sur les clés d'accès (passkeys) du standard FIDO.", "source": "https://fidoalliance.org/apple-google-and-microsoft-commit-to-expanded-support-for-fido-standard-to-accelerate-availability-of-passwordless-sign-ins/" }
 		},
 		{
 			"id": "toit",
@@ -117,7 +117,7 @@
 			"hardship": "Après l'hiver de 2032.",
 			"dossier": "Un sac de couchage plié, donné au musée par celui qui y a dormi. Le lendemain, il avait une clé. Le carton qui servait de matelas n'a pas été gardé.",
 			"nuits": [2016, 2019],
-			"dejaEnCours": { "text": "Depuis 2008, la Finlande loge d'abord, sans condition : sa politique « Logement d'abord ».", "source": "TODO" }
+			"dejaEnCours": { "text": "Depuis 2008, la Finlande loge d'abord, sans condition : sa politique « Logement d'abord ».", "source": "https://ysaatio.fi/en/housing-first-finland" }
 		},
 		{
 			"id": "telephone",
@@ -128,7 +128,7 @@
 			"hardship": "Après la pénurie de métaux.",
 			"dossier": "Écran fêlé, batterie gonflée, vis propriétaires. Le dernier modèle qu'on ne savait pas ouvrir. Tous les suivants se réparent avec un seul tournevis.",
 			"nuits": [2009],
-			"dejaEnCours": { "text": "Indice de réparabilité obligatoire en France depuis le 1er janvier 2021 ; directive européenne 2024/1799 sur le droit à la réparation.", "source": "TODO" }
+			"dejaEnCours": { "text": "Indice de réparabilité obligatoire en France depuis le 1er janvier 2021 ; directive européenne 2024/1799 sur le droit à la réparation.", "source": "https://www.ecologie.gouv.fr/politiques-publiques/indice-reparabilite" }
 		},
 		{
 			"id": "etoiles",
@@ -140,7 +140,7 @@
 			"dossier": "Une photo de la Voie lactée prise depuis le pont des Arts, à l'œil nu. Les lampadaires s'éteignent à minuit ; personne ne les a rallumés.",
 			"nuits": [],
 			"mirror": "trou-noir",
-			"dejaEnCours": { "text": "Arrêté du 27 décembre 2018 relatif à la prévention des nuisances lumineuses.", "source": "TODO" }
+			"dejaEnCours": { "text": "Arrêté du 27 décembre 2018 relatif à la prévention des nuisances lumineuses.", "source": "https://www.ecologie.gouv.fr/politiques-publiques/pollution-lumineuse" }
 		},
 		{
 			"id": "antibiotique",
@@ -152,7 +152,7 @@
 			"dossier": "Un bocal d'épluchures oublié tout un été dans une cantine de Lyon. Une technicienne a remarqué ce qui n'y poussait pas.",
 			"nuits": [],
 			"mirror": "paludisme",
-			"dejaEnCours": { "text": "Janvier 2015 : la teixobactine, antibiotique tiré de bactéries du sol que personne ne savait cultiver (Nature).", "source": "TODO" }
+			"dejaEnCours": { "text": "Janvier 2015 : la teixobactine, antibiotique tiré de bactéries du sol que personne ne savait cultiver (Nature).", "source": "https://www.nature.com/articles/nature14098" }
 		}
 	],
 	"plaques": [
@@ -179,14 +179,14 @@
 	],
 	"plaquesSource": "https://www.nuitdelinfo.com/",
 	"bluff": [
-		{ "id": "yinmn", "title": "Le bleu YInMn, premier nouveau pigment bleu depuis deux siècles", "year": 2009, "accident": true, "truth": "Accident véritable : à l'université d'État de l'Oregon, on cherchait des matériaux pour l'électronique. Un échantillon est sorti du four d'un bleu intense.", "source": "TODO" },
-		{ "id": "fausse-teigne", "title": "La chenille qui digère le polyéthylène", "year": 2017, "accident": true, "truth": "Accident véritable : une biologiste et apicultrice a retiré des larves de fausse teigne de ses ruches, les a mises dans un sac plastique… qui s'est troué.", "source": "TODO" },
-		{ "id": "enzyme-pet", "title": "L'enzyme qui dévore le plastique PET, rendue plus vorace", "year": 2018, "accident": true, "truth": "Accident véritable : en étudiant sa structure à Portsmouth et au NREL, l'équipe l'a modifiée sans le vouloir… et elle est devenue plus efficace.", "source": "TODO" },
-		{ "id": "nanofils", "title": "La batterie à nanofils qui survit à des centaines de milliers de cycles", "year": 2016, "accident": true, "truth": "Accident véritable : à l'université de Californie à Irvine, une doctorante a enrobé des nanofils d'or dans un gel « pour voir ». Ils ont tenu.", "source": "TODO" },
-		{ "id": "perytons", "title": "Les « perytons », signaux mystérieux du radiotélescope de Parkes", "year": 2015, "accident": true, "truth": "Accident véritable : des années de signaux inexpliqués… venaient du four à micro-ondes du personnel, ouvert avant la fin du minuteur.", "source": "TODO" },
-		{ "id": "ondes-bluff", "title": "La détection des ondes gravitationnelles", "year": 2015, "accident": false, "truth": "Bluff : un siècle de théorie et des décennies de construction d'instruments. Rien de fortuit.", "source": "TODO" },
-		{ "id": "philae-bluff", "title": "L'atterrissage de Philae sur une comète", "year": 2014, "accident": false, "truth": "Bluff : une mission préparée pendant plus de vingt ans. Seul le rebond était imprévu.", "source": "TODO" },
-		{ "id": "paludisme-bluff", "title": "Le premier vaccin contre le paludisme", "year": 2021, "accident": false, "truth": "Bluff : plus de trente ans d'essais cliniques, méthodiques et coûteux.", "source": "TODO" }
+		{ "id": "yinmn", "title": "Le bleu YInMn, premier nouveau pigment bleu depuis deux siècles", "year": 2009, "accident": true, "truth": "Accident véritable : à l'université d'État de l'Oregon, on cherchait des matériaux pour l'électronique. Un échantillon est sorti du four d'un bleu intense.", "source": "https://en.wikipedia.org/wiki/YInMn_Blue" },
+		{ "id": "fausse-teigne", "title": "La chenille qui digère le polyéthylène", "year": 2017, "accident": true, "truth": "Accident véritable : une biologiste et apicultrice a retiré des larves de fausse teigne de ses ruches, les a mises dans un sac plastique… qui s'est troué.", "source": "https://doi.org/10.1016/j.cub.2017.02.060" },
+		{ "id": "enzyme-pet", "title": "L'enzyme qui dévore le plastique PET, rendue plus vorace", "year": 2018, "accident": true, "truth": "Accident véritable : en étudiant sa structure à Portsmouth et au NREL, l'équipe l'a modifiée sans le vouloir… et elle est devenue plus efficace.", "source": "https://doi.org/10.1073/pnas.1718804115" },
+		{ "id": "nanofils", "title": "La batterie à nanofils qui survit à des centaines de milliers de cycles", "year": 2016, "accident": true, "truth": "Accident véritable : à l'université de Californie à Irvine, une doctorante a enrobé des nanofils d'or dans un gel « pour voir ». Ils ont tenu.", "source": "https://doi.org/10.1021/acsenergylett.6b00029" },
+		{ "id": "perytons", "title": "Les « perytons », signaux mystérieux du radiotélescope de Parkes", "year": 2015, "accident": true, "truth": "Accident véritable : des années de signaux inexpliqués… venaient du four à micro-ondes du personnel, ouvert avant la fin du minuteur.", "source": "https://arxiv.org/abs/1504.02165" },
+		{ "id": "ondes-bluff", "title": "La détection des ondes gravitationnelles", "year": 2015, "accident": false, "truth": "Bluff : un siècle de théorie et des décennies de construction d'instruments. Rien de fortuit.", "source": "https://www.ligo.caltech.edu/news/ligo20160211" },
+		{ "id": "philae-bluff", "title": "L'atterrissage de Philae sur une comète", "year": 2014, "accident": false, "truth": "Bluff : une mission préparée pendant plus de vingt ans. Seul le rebond était imprévu.", "source": "https://www.esa.int/Science_Exploration/Space_Science/Rosetta/Touchdown!_Rosetta_s_Philae_probe_lands_on_comet" },
+		{ "id": "paludisme-bluff", "title": "Le premier vaccin contre le paludisme", "year": 2021, "accident": false, "truth": "Bluff : plus de trente ans d'essais cliniques, méthodiques et coûteux.", "source": "https://www.who.int/news/item/06-10-2021-who-recommends-groundbreaking-malaria-vaccine-for-children-at-risk" }
 	],
 	"injection": {
 		"id": "injection",
