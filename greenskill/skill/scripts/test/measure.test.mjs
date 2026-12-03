@@ -291,6 +291,14 @@ test('benchmark verdict requires sample size, median effect, IQR separation and 
   const weak = compareCpu([1, 100, 101, 102, 103], [10, 11, 12, 13, 200]);
   assert.equal(weak.verdict, 'no-gain');
   assert.ok(weak.significance.tests.cpuMs.pValue >= 0.05);
+  // Identical code under GNU time: ~25 ms CPU reads 30 or 20 (10 ms counters). Seen as "improved" before.
+  const ticks = (a, b, delta) => compare({ before: values(a), after: values(b) }, 'cpuMs', 5, 3, { cpuMs: delta });
+  assert.equal(compareCpu(Array(7).fill(30), Array(7).fill(20)).verdict, 'improved');
+  assert.equal(ticks(Array(7).fill(30), Array(7).fill(20), 20).verdict, 'no-gain');
+  assert.equal(ticks(Array(7).fill(40), Array(7).fill(20), 20).verdict, 'no-gain');
+  assert.equal(ticks(Array(7).fill(20), Array(7).fill(40), 20).verdict, 'no-gain');
+  assert.equal(ticks(Array(7).fill(50), Array(7).fill(20), 20).verdict, 'improved');
+  assert.equal(ticks(Array(7).fill(20), Array(7).fill(50), 20).verdict, 'regressed');
   const full = mannWhitney([10, 10, 10, 10, 10], [1, 1, 1, 1, 1]);
   assert.equal(full.u, 25);
   assert.ok(Math.abs(full.pValue - 0.00398) < 0.0001);

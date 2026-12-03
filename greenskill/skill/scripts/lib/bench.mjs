@@ -27,6 +27,7 @@ function commandSampler() {
       /GNU|^time \(GNU Time\)/i.test(probe('/usr/bin/time', ['--version']).stdout?.toString() ?? '')) {
     return {
       name: 'GNU time',
+      cpuResolutionMs: 10, // user and system are separate 10 ms counters
       wrap: (argv, file) => ['/usr/bin/time', '-q', '-f', '%U %S %M', '-o', file, '--', ...argv],
       read: (data) => {
         const [user, system, rss] = data.trim().split(/\s+/).map(Number);
@@ -124,7 +125,8 @@ function configuration(options) {
   };
 }
 
-export function compare(samples, requestedPrimary = 'cpuMs', tolerancePct = 5, minEffectPct = 3) {
+// minDelta: per-metric absolute median difference a quantized counter must exceed to count as a change.
+export function compare(samples, requestedPrimary = 'cpuMs', tolerancePct = 5, minEffectPct = 3, minDelta = {}) {
   const sides = ['before', 'after'];
   const metrics = Object.fromEntries(sides.map((side) => [side, Object.fromEntries(
     metricNames.map((name) => [name, stats(samples[side].map((sample) => sample[name]))])
@@ -138,8 +140,8 @@ export function compare(samples, requestedPrimary = 'cpuMs', tolerancePct = 5, m
   const perMetric = {};
   const significance = {
     method: 'Mann–Whitney U (two-sided normal approximation, tie and continuity corrections) and IQR non-overlap',
-    rule: 'At least five observations per side, p < 0.05, strictly separated IQRs, and minimum median effect relative to before.',
-    alpha: 0.05, minimumSamples: 5, minEffectPct, metrics: perMetric, tests: {}
+    rule: 'At least five observations per side, p < 0.05, strictly separated IQRs, minimum median effect relative to before, and a median difference above the counter resolution (minDelta).',
+    alpha: 0.05, minimumSamples: 5, minEffectPct, minDelta, metrics: perMetric, tests: {}
   };
   for (const name of metricNames) {
     const before = metrics.before[name];
@@ -150,7 +152,8 @@ export function compare(samples, requestedPrimary = 'cpuMs', tolerancePct = 5, m
     const { u, pValue } = mannWhitney(beforeValues, afterValues);
     significance.tests[name] = { u, pValue };
     const effect = gainPct[name] === null ? (after.median > before.median ? Infinity : 0) : Math.abs(gainPct[name]);
-    const supported = pValue !== null && pValue < significance.alpha && effect >= minEffectPct;
+    const resolved = minDelta[name] === undefined || Math.abs(before.median - after.median) > minDelta[name];
+    const supported = pValue !== null && pValue < significance.alpha && effect >= minEffectPct && resolved;
     perMetric[name] = !before.n || !after.n ? 'unavailable'
       : supported && after.p75 < before.p25 ? 'improved'
       : supported && before.p75 < after.p25 ? 'regressed' : 'unchanged';
@@ -223,7 +226,9 @@ export async function benchmark(options) {
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
-  const result = compare(samples, requestedPrimary, tolerancePct, minEffectPct);
+  // One tick on each of user and system CPU is rounding, not a change: identical code showed 30 → 20 ms.
+  const result = compare(samples, requestedPrimary, tolerancePct, minEffectPct,
+    sampler.cpuResolutionMs ? { cpuMs: 2 * sampler.cpuResolutionMs } : {});
   const energy = Object.fromEntries(['before', 'after'].map((side) => {
     const readings = samples[side].map((sample) => sample.rapl);
     const rapl = readings.every(({ value }) => value !== null)
