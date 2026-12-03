@@ -19,9 +19,11 @@ the child process.
 ## Metrics
 - `wallMs` — elapsed time measured by the parent around spawn/close.
 - `cpuMs` — user+sys CPU of the child, from OS telemetry: GNU `time` (Linux) or Python
-  `resource.getrusage`. Resolution is 10 ms with GNU time: sub-10 ms values read 0, and a median
-  CPU difference ≤ 20 ms (one tick on each of user and system) never counts as a change
-  (`significance.minDelta`). Without OS telemetry, module mode falls back to values the child reports itself (labelled `self-reported`).
+  `resource.getrusage`. Resolution is 10 ms with GNU time (read as integer ticks): sub-10 ms
+  values read 0, and a median CPU difference ≤ 20 ms (one tick on each of user and system) never
+  counts as a gain or trade-off (`significance.minDelta`); if it is otherwise significant it is
+  reported as `within-resolution`, not hidden. Without OS telemetry, module mode falls back to
+  values the child reports itself (labelled `self-reported`).
 - `maxRssKb` — peak resident set size of the child (not a heap delta).
 A metric that cannot be collected is `null` with a reason in `unavailable`.
 

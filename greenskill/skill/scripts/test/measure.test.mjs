@@ -3,7 +3,7 @@ import { chmodSync, statSync, mkdtempSync, readFileSync, rmSync, symlinkSync, un
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { benchmark, benchExitCode, compare } from '../lib/bench.mjs';
+import { benchmark, benchExitCode, compare, parseGnuTime } from '../lib/bench.mjs';
 import { commands } from '../lib/cli-measure.mjs';
 import { estimateEnergy, raplDelta, readRapl } from '../lib/energy.mjs';
 import { writeReport } from '../lib/report.mjs';
@@ -228,6 +228,23 @@ test('trade-offs use the primary metric, tolerance and equivalence gate', () => 
   assert.equal(fallback.verdict, 'improved');
 });
 
+test('a CPU rise within counter resolution next to a wall gain is disclosed, not hidden', (t) => {
+  const values = (wallMs, cpuMs) => Array.from({ length: 7 }, () => ({ wallMs, cpuMs, maxRssKb: 100, outputHash: 'equal' }));
+  const result = compare({ before: values(100, 50), after: values(50, 70) }, 'wallMs', 5, 3, { cpuMs: 20 });
+  assert.equal(result.verdict, 'improved');
+  assert.equal(result.perMetric.cpuMs, 'within-resolution');
+  assert.equal(result.gainPct.cpuMs, -40);
+  const root = workspace(t);
+  const scan = join(root, 'scan.json');
+  const bench = join(root, 'bench.json');
+  const out = join(root, 'report.md');
+  writeFileSync(scan, JSON.stringify({ schema: 'greenskill.scan/1', findings: [] }));
+  writeFileSync(bench, JSON.stringify({ schema: 'greenskill.bench/1', sampler: 'GNU time', ...result }));
+  writeReport({ scan, bench: [bench], out, format: 'md', lang: 'en' });
+  const cpuRow = readFileSync(out, 'utf8').split('\n').find((line) => line.startsWith('| CPU time'));
+  assert.match(cpuRow, /\| -40 \|.*Difference within counter resolution/);
+});
+
 test('energy models a single vCPU, distinguishes grid factors and scales estimates', (t) => {
   const result = estimateEnergy(500, 1000);
   assert.equal(result.region, 'fr');
@@ -299,6 +316,14 @@ test('benchmark verdict requires sample size, median effect, IQR separation and 
   assert.equal(ticks(Array(7).fill(20), Array(7).fill(40), 20).verdict, 'no-gain');
   assert.equal(ticks(Array(7).fill(50), Array(7).fill(20), 20).verdict, 'improved');
   assert.equal(ticks(Array(7).fill(20), Array(7).fill(50), 20).verdict, 'regressed');
+  // Exactly two ticks with nonzero user and system: float seconds made 90 - 69.99999999999999 > 20.
+  const [twoTicksBefore] = parseGnuTime('0.00 0.09 1000\n');
+  const [twoTicksAfter] = parseGnuTime('0.01 0.06 1000\n');
+  assert.deepEqual([twoTicksBefore, twoTicksAfter], [90, 70]);
+  assert.deepEqual(parseGnuTime('1.23 0.45 2048'), [1680, 2048]);
+  const boundary = ticks(Array(7).fill(twoTicksBefore), Array(7).fill(twoTicksAfter), 20);
+  assert.equal(boundary.perMetric.cpuMs, 'within-resolution');
+  assert.equal(boundary.verdict, 'no-gain');
   const full = mannWhitney([10, 10, 10, 10, 10], [1, 1, 1, 1, 1]);
   assert.equal(full.u, 25);
   assert.ok(Math.abs(full.pValue - 0.00398) < 0.0001);

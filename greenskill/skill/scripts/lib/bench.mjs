@@ -21,6 +21,14 @@ with open(sys.argv[1], 'w') as metrics:
 sys.exit(result.returncode if result.returncode >= 0 else 128 - result.returncode)
 `;
 
+// GNU time prints user and system seconds with 2 decimals: add integer 10 ms ticks, so a
+// two-tick difference is exactly 20 ms (float seconds gave 90 - 69.99999999999999).
+export function parseGnuTime(data) {
+  const [user, system, rss] = data.trim().split(/\s+/);
+  const ticks = (seconds) => Math.round(Number(seconds) * 100);
+  return [(ticks(user) + ticks(system)) * 10, Number(rss)];
+}
+
 function commandSampler() {
   const probe = (cmd, argv) => spawnSync(cmd, argv, { timeout: 2000, stdio: 'pipe' });
   if (process.platform === 'linux' &&
@@ -29,10 +37,7 @@ function commandSampler() {
       name: 'GNU time',
       cpuResolutionMs: 10, // user and system are separate 10 ms counters
       wrap: (argv, file) => ['/usr/bin/time', '-q', '-f', '%U %S %M', '-o', file, '--', ...argv],
-      read: (data) => {
-        const [user, system, rss] = data.trim().split(/\s+/).map(Number);
-        return [(user + system) * 1000, rss];
-      }
+      read: parseGnuTime
     };
   }
   if (probe('python3', ['-c', 'import resource']).status === 0) {
@@ -153,10 +158,13 @@ export function compare(samples, requestedPrimary = 'cpuMs', tolerancePct = 5, m
     significance.tests[name] = { u, pValue };
     const effect = gainPct[name] === null ? (after.median > before.median ? Infinity : 0) : Math.abs(gainPct[name]);
     const resolved = minDelta[name] === undefined || Math.abs(before.median - after.median) > minDelta[name];
-    const supported = pValue !== null && pValue < significance.alpha && effect >= minEffectPct && resolved;
+    const significant = pValue !== null && pValue < significance.alpha && effect >= minEffectPct;
+    const lower = after.p75 < before.p25;
+    const higher = before.p75 < after.p25;
     perMetric[name] = !before.n || !after.n ? 'unavailable'
-      : supported && after.p75 < before.p25 ? 'improved'
-      : supported && before.p75 < after.p25 ? 'regressed' : 'unchanged';
+      : significant && (lower || higher) && !resolved ? 'within-resolution' // disclosed, never a gain or trade-off
+      : significant && lower ? 'improved'
+      : significant && higher ? 'regressed' : 'unchanged';
   }
   const primary = requestedPrimary === 'cpuMs' && perMetric.cpuMs === 'unavailable' ? 'wallMs' : requestedPrimary;
   const tradeOffs = [];
