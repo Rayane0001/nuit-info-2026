@@ -7,7 +7,7 @@
       "name": "greenskill",
       "version": "2.0.0"
     },
-    "root": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7",
+    "root": "<repo>",
     "durationMs": 18.64,
     "files": {
       "scanned": 14,
@@ -251,7 +251,7 @@
         "date": "2026-12-03T19:14:22.695Z"
       },
       "commands": {
-        "cwd": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/tools/greenskill/demos/cs-string-concat",
+        "cwd": "<repo>/tools/greenskill/demos/cs-string-concat",
         "before": [
           "dotnet",
           "exec",
@@ -287,15 +287,15 @@
           ]
         ],
         "reproduce": [
-          "/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node",
-          "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs",
+          "<home>/.nvm/versions/node/v26.13.0/bin/node",
+          "<repo>/.claude/skills/greenskill/scripts/gs.mjs",
           "bench",
           "--manifest",
           "tools/greenskill/demos/cs-string-concat/demo.json",
           "--out",
           "docs/greenskill/evidence/demos/cs-string-concat.json"
         ],
-        "invokedFrom": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7"
+        "invokedFrom": "<repo>"
       },
       "runs": 15,
       "warmup": 3,
@@ -561,7 +561,7 @@
         "date": "2026-12-03T19:12:16.817Z"
       },
       "commands": {
-        "cwd": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/tools/greenskill/demos/c-strlen-loop",
+        "cwd": "<repo>/tools/greenskill/demos/c-strlen-loop",
         "before": [
           "./before_O0"
         ],
@@ -599,15 +599,15 @@
           ]
         ],
         "reproduce": [
-          "/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node",
-          "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs",
+          "<home>/.nvm/versions/node/v26.13.0/bin/node",
+          "<repo>/.claude/skills/greenskill/scripts/gs.mjs",
           "bench",
           "--manifest",
           "tools/greenskill/demos/c-strlen-loop/demo.json",
           "--out",
           "docs/greenskill/evidence/demos/c-strlen-loop.json"
         ],
-        "invokedFrom": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7"
+        "invokedFrom": "<repo>"
       },
       "runs": 15,
       "warmup": 3,
@@ -873,7 +873,7 @@
         "date": "2026-12-03T19:12:56.496Z"
       },
       "commands": {
-        "cwd": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/tools/greenskill/demos/c-strlen-loop",
+        "cwd": "<repo>/tools/greenskill/demos/c-strlen-loop",
         "before": [
           "./before_O2"
         ],
@@ -897,15 +897,15 @@
           ]
         ],
         "reproduce": [
-          "/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node",
-          "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs",
+          "<home>/.nvm/versions/node/v26.13.0/bin/node",
+          "<repo>/.claude/skills/greenskill/scripts/gs.mjs",
           "bench",
           "--manifest",
           "tools/greenskill/demos/c-strlen-loop/demo-O2.json",
           "--out",
           "docs/greenskill/evidence/demos/c-strlen-loop-O2.json"
         ],
-        "invokedFrom": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7"
+        "invokedFrom": "<repo>"
       },
       "runs": 15,
       "warmup": 3,
@@ -1171,7 +1171,7 @@
         "date": "2026-12-03T19:12:21.793Z"
       },
       "commands": {
-        "cwd": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/tools/greenskill/demos/java-string-concat-loop",
+        "cwd": "<repo>/tools/greenskill/demos/java-string-concat-loop",
         "before": [
           "java",
           "Before"
@@ -1188,15 +1188,15 @@
           ]
         ],
         "reproduce": [
-          "/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node",
-          "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs",
+          "<home>/.nvm/versions/node/v26.13.0/bin/node",
+          "<repo>/.claude/skills/greenskill/scripts/gs.mjs",
           "bench",
           "--manifest",
           "tools/greenskill/demos/java-string-concat-loop/demo.json",
           "--out",
           "docs/greenskill/evidence/demos/java-string-concat-loop.json"
         ],
-        "invokedFrom": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7"
+        "invokedFrom": "<repo>"
       },
       "runs": 15,
       "warmup": 3,
@@ -1462,7 +1462,7 @@
         "date": "2026-12-03T19:12:27.176Z"
       },
       "commands": {
-        "cwd": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/tools/greenskill/demos/js-await-in-loop",
+        "cwd": "<repo>/tools/greenskill/demos/js-await-in-loop",
         "before": [
           "node",
           "before.mjs"
@@ -1473,8 +1473,8 @@
         ],
         "build": [],
         "reproduce": [
-          "/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node",
-          "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs",
+          "<home>/.nvm/versions/node/v26.13.0/bin/node",
+          "<repo>/.claude/skills/greenskill/scripts/gs.mjs",
           "bench",
           "--manifest",
           "tools/greenskill/demos/js-await-in-loop/demo.json",
@@ -1483,7 +1483,7 @@
           "--out",
           "docs/greenskill/evidence/demos/js-await-in-loop.json"
         ],
-        "invokedFrom": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7"
+        "invokedFrom": "<repo>"
       },
       "runs": 15,
       "warmup": 3,
@@ -1749,7 +1749,7 @@
         "date": "2026-12-03T19:12:36.351Z"
       },
       "commands": {
-        "cwd": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/tools/greenskill/demos/js-json-deep-clone",
+        "cwd": "<repo>/tools/greenskill/demos/js-json-deep-clone",
         "before": [
           "node",
           "before.mjs"
@@ -1760,15 +1760,15 @@
         ],
         "build": [],
         "reproduce": [
-          "/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node",
-          "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs",
+          "<home>/.nvm/versions/node/v26.13.0/bin/node",
+          "<repo>/.claude/skills/greenskill/scripts/gs.mjs",
           "bench",
           "--manifest",
           "tools/greenskill/demos/js-json-deep-clone/demo.json",
           "--out",
           "docs/greenskill/evidence/demos/js-json-deep-clone.json"
         ],
-        "invokedFrom": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7"
+        "invokedFrom": "<repo>"
       },
       "runs": 15,
       "warmup": 3,
@@ -2041,7 +2041,7 @@
         "date": "2026-12-03T19:12:39.318Z"
       },
       "commands": {
-        "cwd": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/tools/greenskill/demos/py-list-membership",
+        "cwd": "<repo>/tools/greenskill/demos/py-list-membership",
         "before": [
           "python3",
           "before.py"
@@ -2052,15 +2052,15 @@
         ],
         "build": [],
         "reproduce": [
-          "/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node",
-          "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs",
+          "<home>/.nvm/versions/node/v26.13.0/bin/node",
+          "<repo>/.claude/skills/greenskill/scripts/gs.mjs",
           "bench",
           "--manifest",
           "tools/greenskill/demos/py-list-membership/demo.json",
           "--out",
           "docs/greenskill/evidence/demos/py-list-membership.json"
         ],
-        "invokedFrom": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7"
+        "invokedFrom": "<repo>"
       },
       "runs": 15,
       "warmup": 3,
@@ -2333,7 +2333,7 @@
         "date": "2026-12-03T19:12:48.381Z"
       },
       "commands": {
-        "cwd": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/tools/greenskill/demos/py-sqlite-n-plus-one",
+        "cwd": "<repo>/tools/greenskill/demos/py-sqlite-n-plus-one",
         "before": [
           "python3",
           "before.py"
@@ -2344,15 +2344,15 @@
         ],
         "build": [],
         "reproduce": [
-          "/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node",
-          "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs",
+          "<home>/.nvm/versions/node/v26.13.0/bin/node",
+          "<repo>/.claude/skills/greenskill/scripts/gs.mjs",
           "bench",
           "--manifest",
           "tools/greenskill/demos/py-sqlite-n-plus-one/demo.json",
           "--out",
           "docs/greenskill/evidence/demos/py-sqlite-n-plus-one.json"
         ],
-        "invokedFrom": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7"
+        "invokedFrom": "<repo>"
       },
       "runs": 15,
       "warmup": 3,
@@ -4409,8 +4409,8 @@
           "rows": [
             [
               "Commande de mesure",
-              "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7",
-              "[\"/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node\",\"/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs\",\"bench\",\"--manifest\",\"tools/greenskill/demos/cs-string-concat/demo.json\",\"--out\",\"docs/greenskill/evidence/demos/cs-string-concat.json\"]"
+              "<repo>",
+              "[\"<home>/.nvm/versions/node/v26.13.0/bin/node\",\"<repo>/.claude/skills/greenskill/scripts/gs.mjs\",\"bench\",\"--manifest\",\"tools/greenskill/demos/cs-string-concat/demo.json\",\"--out\",\"docs/greenskill/evidence/demos/cs-string-concat.json\"]"
             ]
           ],
           "caption": "cs-string-concat"
@@ -4424,8 +4424,8 @@
           "rows": [
             [
               "Commande de mesure",
-              "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7",
-              "[\"/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node\",\"/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs\",\"bench\",\"--manifest\",\"tools/greenskill/demos/c-strlen-loop/demo.json\",\"--out\",\"docs/greenskill/evidence/demos/c-strlen-loop.json\"]"
+              "<repo>",
+              "[\"<home>/.nvm/versions/node/v26.13.0/bin/node\",\"<repo>/.claude/skills/greenskill/scripts/gs.mjs\",\"bench\",\"--manifest\",\"tools/greenskill/demos/c-strlen-loop/demo.json\",\"--out\",\"docs/greenskill/evidence/demos/c-strlen-loop.json\"]"
             ]
           ],
           "caption": "c-strlen-loop"
@@ -4439,8 +4439,8 @@
           "rows": [
             [
               "Commande de mesure",
-              "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7",
-              "[\"/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node\",\"/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs\",\"bench\",\"--manifest\",\"tools/greenskill/demos/c-strlen-loop/demo-O2.json\",\"--out\",\"docs/greenskill/evidence/demos/c-strlen-loop-O2.json\"]"
+              "<repo>",
+              "[\"<home>/.nvm/versions/node/v26.13.0/bin/node\",\"<repo>/.claude/skills/greenskill/scripts/gs.mjs\",\"bench\",\"--manifest\",\"tools/greenskill/demos/c-strlen-loop/demo-O2.json\",\"--out\",\"docs/greenskill/evidence/demos/c-strlen-loop-O2.json\"]"
             ]
           ],
           "caption": "c-strlen-loop-O2"
@@ -4454,8 +4454,8 @@
           "rows": [
             [
               "Commande de mesure",
-              "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7",
-              "[\"/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node\",\"/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs\",\"bench\",\"--manifest\",\"tools/greenskill/demos/java-string-concat-loop/demo.json\",\"--out\",\"docs/greenskill/evidence/demos/java-string-concat-loop.json\"]"
+              "<repo>",
+              "[\"<home>/.nvm/versions/node/v26.13.0/bin/node\",\"<repo>/.claude/skills/greenskill/scripts/gs.mjs\",\"bench\",\"--manifest\",\"tools/greenskill/demos/java-string-concat-loop/demo.json\",\"--out\",\"docs/greenskill/evidence/demos/java-string-concat-loop.json\"]"
             ]
           ],
           "caption": "java-string-concat-loop"
@@ -4469,8 +4469,8 @@
           "rows": [
             [
               "Commande de mesure",
-              "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7",
-              "[\"/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node\",\"/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs\",\"bench\",\"--manifest\",\"tools/greenskill/demos/js-await-in-loop/demo.json\",\"--primary\",\"wallMs\",\"--out\",\"docs/greenskill/evidence/demos/js-await-in-loop.json\"]"
+              "<repo>",
+              "[\"<home>/.nvm/versions/node/v26.13.0/bin/node\",\"<repo>/.claude/skills/greenskill/scripts/gs.mjs\",\"bench\",\"--manifest\",\"tools/greenskill/demos/js-await-in-loop/demo.json\",\"--primary\",\"wallMs\",\"--out\",\"docs/greenskill/evidence/demos/js-await-in-loop.json\"]"
             ]
           ],
           "caption": "js-await-in-loop"
@@ -4484,8 +4484,8 @@
           "rows": [
             [
               "Commande de mesure",
-              "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7",
-              "[\"/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node\",\"/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs\",\"bench\",\"--manifest\",\"tools/greenskill/demos/js-json-deep-clone/demo.json\",\"--out\",\"docs/greenskill/evidence/demos/js-json-deep-clone.json\"]"
+              "<repo>",
+              "[\"<home>/.nvm/versions/node/v26.13.0/bin/node\",\"<repo>/.claude/skills/greenskill/scripts/gs.mjs\",\"bench\",\"--manifest\",\"tools/greenskill/demos/js-json-deep-clone/demo.json\",\"--out\",\"docs/greenskill/evidence/demos/js-json-deep-clone.json\"]"
             ]
           ],
           "caption": "js-json-deep-clone"
@@ -4499,8 +4499,8 @@
           "rows": [
             [
               "Commande de mesure",
-              "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7",
-              "[\"/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node\",\"/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs\",\"bench\",\"--manifest\",\"tools/greenskill/demos/py-list-membership/demo.json\",\"--out\",\"docs/greenskill/evidence/demos/py-list-membership.json\"]"
+              "<repo>",
+              "[\"<home>/.nvm/versions/node/v26.13.0/bin/node\",\"<repo>/.claude/skills/greenskill/scripts/gs.mjs\",\"bench\",\"--manifest\",\"tools/greenskill/demos/py-list-membership/demo.json\",\"--out\",\"docs/greenskill/evidence/demos/py-list-membership.json\"]"
             ]
           ],
           "caption": "py-list-membership"
@@ -4514,8 +4514,8 @@
           "rows": [
             [
               "Commande de mesure",
-              "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7",
-              "[\"/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node\",\"/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs\",\"bench\",\"--manifest\",\"tools/greenskill/demos/py-sqlite-n-plus-one/demo.json\",\"--out\",\"docs/greenskill/evidence/demos/py-sqlite-n-plus-one.json\"]"
+              "<repo>",
+              "[\"<home>/.nvm/versions/node/v26.13.0/bin/node\",\"<repo>/.claude/skills/greenskill/scripts/gs.mjs\",\"bench\",\"--manifest\",\"tools/greenskill/demos/py-sqlite-n-plus-one/demo.json\",\"--out\",\"docs/greenskill/evidence/demos/py-sqlite-n-plus-one.json\"]"
             ]
           ],
           "caption": "py-sqlite-n-plus-one"
@@ -4529,8 +4529,8 @@
           "rows": [
             [
               "Rapport GreenSkill",
-              "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7",
-              "[\"/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node\",\"/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs\",\"report\",\"--scan\",\"docs/greenskill/evidence/scan-demos.json\",\"--bench\",\"docs/greenskill/evidence/demos/cs-string-concat.json\",\"--bench\",\"docs/greenskill/evidence/demos/c-strlen-loop.json\",\"--bench\",\"docs/greenskill/evidence/demos/c-strlen-loop-O2.json\",\"--bench\",\"docs/greenskill/evidence/demos/java-string-concat-loop.json\",\"--bench\",\"docs/greenskill/evidence/demos/js-await-in-loop.json\",\"--bench\",\"docs/greenskill/evidence/demos/js-json-deep-clone.json\",\"--bench\",\"docs/greenskill/evidence/demos/py-list-membership.json\",\"--bench\",\"docs/greenskill/evidence/demos/py-sqlite-n-plus-one.json\",\"--format\",\"json\",\"--lang\",\"fr\",\"--out\",\"docs/greenskill/evidence/rapport-greenskill.json\"]"
+              "<repo>",
+              "[\"<home>/.nvm/versions/node/v26.13.0/bin/node\",\"<repo>/.claude/skills/greenskill/scripts/gs.mjs\",\"report\",\"--scan\",\"docs/greenskill/evidence/scan-demos.json\",\"--bench\",\"docs/greenskill/evidence/demos/cs-string-concat.json\",\"--bench\",\"docs/greenskill/evidence/demos/c-strlen-loop.json\",\"--bench\",\"docs/greenskill/evidence/demos/c-strlen-loop-O2.json\",\"--bench\",\"docs/greenskill/evidence/demos/java-string-concat-loop.json\",\"--bench\",\"docs/greenskill/evidence/demos/js-await-in-loop.json\",\"--bench\",\"docs/greenskill/evidence/demos/js-json-deep-clone.json\",\"--bench\",\"docs/greenskill/evidence/demos/py-list-membership.json\",\"--bench\",\"docs/greenskill/evidence/demos/py-sqlite-n-plus-one.json\",\"--format\",\"json\",\"--lang\",\"fr\",\"--out\",\"docs/greenskill/evidence/rapport-greenskill.json\"]"
             ]
           ]
         }
@@ -4547,7 +4547,7 @@
           "rows": [
             [
               "Racine",
-              "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7"
+              "<repo>"
             ],
             [
               "GreenSkill",

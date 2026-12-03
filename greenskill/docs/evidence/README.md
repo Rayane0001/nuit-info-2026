@@ -3,12 +3,24 @@
 The raw evidence in this folder was produced at commit **`4c01ed2`**, before GreenSkill moved
 into `greenskill/`, and moved with `git mv`.
 
-- **Byte-identical to `4c01ed2` (24 data files):** every file under `demos/`, `logs/`
+- **Identical to `4c01ed2` after redaction (24 data files):** every file under `demos/`, `logs/`
   (except `skill-discovery.txt`) and `national/` (except `national/README.md`), plus
   `scan-demos.json`, `scan-src.json` and `rapport-greenskill.{html,json}`. Paths written inside
   them (`commands.reproduce`, `invokedFrom`, `root`, log headers) record the **pre-move layout**
-  on purpose and were not rewritten. Check: `git hash-object <new path>` equals
-  `git rev-parse 4c01ed2:docs/greenskill/evidence/<same relative path>` for all 24.
+  on purpose and were not rewritten, except for the redaction below.
+- **Redaction of personal paths (2026-12-04):** absolute paths that named the local user were
+  replaced mechanically in 17 files (the 12 raw files above that contained them, and the 5
+  `perf/bench-*.json`). Rule, applied in this order (`greenskill/tools/redact-evidence.mjs`):
+  1. `(/home/<seg>|<home>)/.ao/data/worktrees/<seg>/<seg>` → `<repo>` (a checkout of this repository);
+  2. any other `/home/<seg>` → `<home>`;
+
+  where `<seg>` = `[^/"'<\s,)]+`. In `.html` files the placeholders are written `&lt;repo&gt;` and
+  `&lt;home&gt;` so the markup stays valid. `/tmp/…` paths were kept: they name no user. Only path
+  strings changed: every removed line contained `/home/` (or the earlier `<home>/.ao` form), and
+  all numbers, output hashes and verdicts are unchanged. Byte-identity to `4c01ed2` is therefore
+  replaced by **identity after redaction**, provable with
+  `node greenskill/tools/redact-evidence.mjs --check`: it redacts each `4c01ed2` blob with the
+  same rule and compares → `24/24 evidence files from 4c01ed2 identical after redaction`.
 - **`national/README.md`:** documentation, path-only fix. Its reproduction command
   (`E=$R/greenskill/docs/evidence/national`), detector command and rapport link now use the new
   layout. Nothing else changed.
@@ -25,7 +37,8 @@ into `greenskill/`, and moved with `git mv`.
 - **`logs/skill-discovery.txt`:** one edit after the move: a partial user name in a truncated
   `ls` line (line 20) was redacted to `<user>`. Nothing else changed.
 - **`perf/` (scanner efficiency, from the gs/perf work):** `bench-*.json` had the local home
-  directory in path metadata (`cwd`, `commands`, `invokedFrom`); it was redacted to `<home>`.
+  directory in path metadata (`cwd`, `commands`, `invokedFrom`); redacted with the rule above
+  (`<repo>` for the checkout, `<home>` otherwise).
   Measurements are unchanged.
 - **`logs/skill-discovery-v2.txt`:** live check after renaming the entry point
   `.claude/skills/greenskill-analyser`: `init.slash_commands` lists `greenskill-analyser`.

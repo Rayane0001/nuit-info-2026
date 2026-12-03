@@ -12,25 +12,25 @@
     "date": "2026-12-03T22:44:51.891Z"
   },
   "commands": {
-    "cwd": "<home>/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-2",
+    "cwd": "<repo>",
     "before": [
       "<home>/.nvm/versions/node/v26.13.0/bin/node",
-      "<home>/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-2/greenskill/skill/scripts/lib/bench.mjs",
+      "<repo>/greenskill/skill/scripts/lib/bench.mjs",
       "--sample",
-      "<home>/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-2/greenskill/docs/evidence/perf/before.mjs",
+      "<repo>/greenskill/docs/evidence/perf/before.mjs",
       "{\"baseline\":\"/tmp/greenskill-perf.OEsAA2/old\",\"root\":\"/tmp/greenskill-perf.OEsAA2/representative\",\"paths\":[\"src\",\"greenskill/demos\"]}"
     ],
     "after": [
       "<home>/.nvm/versions/node/v26.13.0/bin/node",
-      "<home>/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-2/greenskill/skill/scripts/lib/bench.mjs",
+      "<repo>/greenskill/skill/scripts/lib/bench.mjs",
       "--sample",
-      "<home>/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-2/greenskill/docs/evidence/perf/after.mjs",
+      "<repo>/greenskill/docs/evidence/perf/after.mjs",
       "{\"baseline\":\"/tmp/greenskill-perf.OEsAA2/old\",\"root\":\"/tmp/greenskill-perf.OEsAA2/representative\",\"paths\":[\"src\",\"greenskill/demos\"]}"
     ],
     "build": [],
     "reproduce": [
       "<home>/.nvm/versions/node/v26.13.0/bin/node",
-      "<home>/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-2/greenskill/skill/scripts/gs.mjs",
+      "<repo>/greenskill/skill/scripts/gs.mjs",
       "bench",
       "--before",
       "greenskill/docs/evidence/perf/before.mjs",
@@ -45,7 +45,7 @@
       "--out",
       "greenskill/docs/evidence/perf/bench-representative.json"
     ],
-    "invokedFrom": "<home>/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-2"
+    "invokedFrom": "<repo>"
   },
   "runs": 21,
   "warmup": 3,

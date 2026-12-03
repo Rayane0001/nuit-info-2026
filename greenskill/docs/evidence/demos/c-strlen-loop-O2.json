@@ -12,7 +12,7 @@
     "date": "2026-12-03T19:12:56.496Z"
   },
   "commands": {
-    "cwd": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/tools/greenskill/demos/c-strlen-loop",
+    "cwd": "<repo>/tools/greenskill/demos/c-strlen-loop",
     "before": [
       "./before_O2"
     ],
@@ -36,15 +36,15 @@
       ]
     ],
     "reproduce": [
-      "/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node",
-      "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs",
+      "<home>/.nvm/versions/node/v26.13.0/bin/node",
+      "<repo>/.claude/skills/greenskill/scripts/gs.mjs",
       "bench",
       "--manifest",
       "tools/greenskill/demos/c-strlen-loop/demo-O2.json",
       "--out",
       "docs/greenskill/evidence/demos/c-strlen-loop-O2.json"
     ],
-    "invokedFrom": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7"
+    "invokedFrom": "<repo>"
   },
   "runs": 15,
   "warmup": 3,
