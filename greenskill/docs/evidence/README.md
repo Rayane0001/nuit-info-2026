@@ -17,6 +17,15 @@ into `greenskill/`, and moved with `git mv`.
   `.claude/skills/greenskill-analyser` since; see `logs/skill-discovery-v2.txt`) and
   `logs/node22-ci-verification.txt` (Node 22.23.5 / 20 / 26 runs: the old `node --test <dir>/`
   form fails on Node 22, test-file globs pass). Raw logs at `4c01ed2` keep the old command form.
+- **`verification/` (independent verification, added after the move):** `README-national.md`
+  (summary), `national-residual.md` + `residual-results.json` + `bench/` (residual national
+  findings measured), `bench-rerun/` (all 8 demo benches re-run, verdicts compared in
+  `comparison.md`), `skill-discovery/` (slash-command check that found the directory-id gap).
+  Copied from the verifier's output with only the user name redacted (`<user>`).
+- **`logs/skill-discovery.txt`:** one edit after the move: a partial user name in a truncated
+  `ls` line (line 20) was redacted to `<user>`. Nothing else changed.
+- **`logs/skill-discovery-v2.txt`:** live check after renaming the entry point
+  `.claude/skills/greenskill-analyser`: `init.slash_commands` lists `greenskill-analyser`.
 - **`verification/sources.md`:** independent check (2026-12-03) of the energy factors and
   creedengo mappings; provenance of the corrections to `energy-factors.json` and `prior-art.json`.
 
