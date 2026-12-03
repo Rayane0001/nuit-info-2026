@@ -82,7 +82,7 @@ $GS report --scan scan.json --bench /tmp/bench.json --format html --lang fr --ou
 
 ```sh
 cd greenskill && npm test          # both suites, offline, < 60 s
-npm run test:skill                 # skill/scripts/ (also: node --test .claude/skills/greenskill/scripts/ from the repo root)
+npm run test:skill                 # skill/scripts/test/*.test.mjs (also: node --test .claude/skills/greenskill/scripts/test/*.test.mjs from the repo root)
 npm run test:tools                 # demos flagged/fixed, packaged zip works in a foreign repo
 ```
 

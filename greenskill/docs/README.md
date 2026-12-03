@@ -87,7 +87,7 @@ fier au temps mur.
 ## Tests
 
 ```sh
-node --test greenskill/skill/scripts/   # moteur + mesure (ou .claude/skills/greenskill/scripts/, lien symbolique)
-node --test greenskill/tools/test/     # démos signalées/propres, archive portable
+node --test greenskill/skill/scripts/test/*.test.mjs   # moteur + mesure (ou .claude/skills/greenskill/scripts/test/*.test.mjs, lien symbolique)
+node --test greenskill/tools/test/*.test.mjs           # démos signalées/propres, archive portable
 cd greenskill && npm test             # les deux suites
 ```

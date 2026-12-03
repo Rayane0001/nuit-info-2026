@@ -77,7 +77,7 @@ limité par la latence réseau et non par le calcul (`--primary wallMs`).
 Équivalence : sorties identiques (empreinte SHA-256 de stdout) pour toutes les démos. Le scan
 des démos (`evidence/scan-demos.json`, 8 constats) signale la règle de chaque démo sur son
 fichier « avant » et jamais sur le fichier « après » ; un test le vérifie
-(`node --test greenskill/tools/test/`). Seul constat sur un « après » : `sql.unbounded-select`
+(`node --test greenskill/tools/test/*.test.mjs`). Seul constat sur un « après » : `sql.unbounded-select`
 sur `py-sqlite-n-plus-one/after.py`, une lecture complète **voulue** (le programme a besoin de
 toutes les lignes) : exemple de tri honnête, justifié et non corrigé.
 Rapport HTML : [`evidence/rapport-greenskill.html`](evidence/rapport-greenskill.html).

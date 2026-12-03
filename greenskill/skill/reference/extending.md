@@ -11,7 +11,8 @@ All code is Node ≥ 20 built-ins; no dependency may be added.
    and `.../negative/...` (must stay clean, include the tricky near-misses).
 3. Regenerate the catalogue: `node scripts/gs.mjs rules --md > catalogue.md`.
 4. If a creedengo rule matches, add `"<rule-id>": "GCIxx"` to `scripts/prior-art.json`.
-5. `node --test scripts/` must stay green and under 60 s.
+5. `node --test scripts/test/*.test.mjs` must stay green and under 60 s (list test files or use a
+   glob: a bare directory argument fails on Node 22).
 
 ## Add a language
 1. Register extensions in `scripts/lib/langs.mjs` (`languages`). `support` marks the first

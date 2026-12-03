@@ -8,8 +8,8 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "test": "npm run test:skill && npm run test:tools",
-    "test:skill": "node --test skill/scripts/",
-    "test:tools": "node --test tools/test/",
+    "test:skill": "node --test skill/scripts/test/*.test.mjs",
+    "test:tools": "node --test tools/test/*.test.mjs",
     "scan": "node skill/scripts/gs.mjs scan",
     "package": "bash tools/package.sh"
   }
