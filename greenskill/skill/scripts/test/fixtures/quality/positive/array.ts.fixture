@@ -1,0 +1,9 @@
+const permissions = ["read", "write"];
+
+export function filterUsers(rows: User[], permissions: readonly string[]) {
+  const result = [];
+  for (const row of rows) {
+    if (permissions.includes(row.permission)) result.push(row);
+  }
+  return result;
+}

@@ -1,4 +1,4 @@
-import { concatInLoop, loop, matches, pack } from './shared.mjs';
+import { concatInLoop, inLoop, loop, matches, pack } from './shared.mjs';
 
 export default pack('cs', ['csharp'], [
   ['string-concat-loop', ['cpu', 'memory'], 'medium', 'high', 'Concaténation de chaînes dans une boucle',
@@ -20,5 +20,20 @@ export default pack('cs', ['csharp'], [
   ['request-in-loop', ['network', 'db'], 'high', 'medium', 'Requête asynchrone dans une boucle',
     'Chaque itération peut déclencher un nouvel aller-retour.',
     'Examiner les possibilités de requêtes groupées et préserver l’ordre requis.',
-    loop(/\.(?:GetAsync|PostAsync|SendAsync|ExecuteReader(?:Async)?|FindAsync)\s*\(|\b(?:db|context|_context|_db)\.\w+(?:\.Where\([^;\n]*?\))?\.FirstOrDefault(?:Async)?\s*\(/g)],
+    matches(/\.(?:GetAsync|PostAsync|SendAsync|ExecuteReader(?:Async)?|FindAsync)\s*\(|\b(?:db|context|_context|_db)\.\w+(?:\.Where\([^;\n]*?\))?\.FirstOrDefault(?:Async)?\s*\(/g, (ctx, match) => {
+      if (!inLoop(ctx, match)) return false;
+      if (!match[0].startsWith('.GetAsync')) return true;
+      const prefix = ctx.code.slice(0, match.index);
+      const receiver = /\b(\w+)\s*$/.exec(prefix)?.[1];
+      if (!receiver) return true;
+      const type = [...prefix.matchAll(new RegExp(`\\b(\\w*Cache)\\s+${receiver}\\b`, 'g'))].at(-1)?.[1];
+      if (!type) return true;
+      const local = new RegExp(`\\bclass\\s+${type}\\b[^{}]*\\{`).exec(ctx.code);
+      if (!local) return true;
+      const open = local.index + local[0].length - 1;
+      const end = ctx.pairs.get(open);
+      if (end === undefined) return true;
+      const body = ctx.code.slice(open + 1, end);
+      return !(/\bDictionary\s*</.test(body) && /\bGetAsync\s*\([^)]*\)\s*=>\s*Task\.FromResult\s*\(/.test(body));
+    })],
 ]);

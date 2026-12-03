@@ -1,5 +1,19 @@
 import { concatInLoop, constantArgument, inLoop, loop, matches, pack } from './shared.mjs';
 
+function databaseCall(ctx, match) {
+  if (!inLoop(ctx, match)) return false;
+  if (!match[0].startsWith('session.') || /\bsqlalchemy\b/.test(ctx.code)) return true;
+  const prefix = ctx.code.slice(0, match.index);
+  const binding = [...prefix.matchAll(/\bsession\s*=\s*(\w+)\s*\(/g)].at(-1);
+  if (!binding) return true;
+  const declaration = new RegExp(`^([ \\t]*)class\\s+${binding[1]}\\b[^\\n]*:\\s*$`, 'm').exec(ctx.code);
+  if (!declaration) return true;
+  const lines = ctx.code.slice(declaration.index + declaration[0].length).split('\n');
+  const end = lines.findIndex(line => line.trim() && (line.match(/^[ \t]*/)[0].length <= declaration[1].length));
+  const body = lines.slice(0, end < 0 ? undefined : end).join('\n');
+  return !/\bdef\s+execute\s*\(\s*self,\s*(\w+)\s*\)\s*:\s*return\s+\1\.render\s*\(/.test(body);
+}
+
 export default pack('py', ['python'], [
   ['concat-loop', ['cpu', 'memory'], 'medium', 'medium', 'Concaténation de chaînes dans une boucle',
     'L’accumulation peut recopier plusieurs fois le préfixe.',
@@ -19,7 +33,7 @@ export default pack('py', ['python'], [
   ['query-in-loop', ['db', 'io'], 'high', 'medium', 'Requête de base de données dans une boucle',
     'Une requête par élément multiplie les échanges avec la base.',
     'Regrouper les accès avec une jointure ou un filtre IN et respecter les limites de paramètres.',
-    loop(/\b(?:conn(?:ection)?|cur(?:sor)?|db|session)\.(?:execute|query)\s*\(|\b\w+\.objects\.(?:get|filter)\s*\(/g)],
+    matches(/\b(?:conn(?:ection)?|cur(?:sor)?|db|session)\.(?:execute|query)\s*\(|\b\w+\.objects\.(?:get|filter)\s*\(/g, databaseCall)],
   ['iterrows', ['cpu'], 'medium', 'medium', 'Parcours ligne par ligne avec iterrows',
     'Chaque ligne est matérialisée en Series.',
     'Évaluer une opération vectorisée ou itertuples si le parcours est nécessaire.',

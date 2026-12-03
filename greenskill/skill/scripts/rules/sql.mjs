@@ -77,7 +77,9 @@ function* unboundedSelects(ctx, start, stop, identifiers) {
     }
     const table = /\bFROM\s+(\w+(?:\s*\.\s*\w+)*)\b/i.exec(top);
     if (!table || (table[1] === 'cte_reference' || names.has(table[1].toLowerCase())) || /^\s*\(/.test(top.slice(table.index + table[0].length))) continue;
-    if (/\b(?:WHERE|LIMIT|FETCH|TOP|GROUP\s+BY|INTO|UNION|EXCEPT|INTERSECT)\b/i.test(top)) continue;
+    if (/\b(?:LIMIT|FETCH|TOP|GROUP\s+BY|INTO|UNION|EXCEPT|INTERSECT)\b/i.test(top)) continue;
+    const predicate = /\bWHERE\b([\s\S]*?)(?=\bORDER\s+BY\b|$)/i.exec(top);
+    if (predicate && !/^\s*1\s*=\s*1\s*$/.test(predicate[1])) continue;
     if (/\b(?:COUNT|SUM|AVG|MIN|MAX|TOTAL|STRING_AGG|GROUP_CONCAT|ARRAY_AGG)\s*\(/i.test(top)) continue;
     const confidence = /\bORDER\s+BY\b/i.test(top) ? 'high' : 'medium';
     yield { index, end: index + 6, confidence };

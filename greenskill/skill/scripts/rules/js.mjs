@@ -192,20 +192,56 @@ function* fullLodash(context) {
   }
 }
 
-function arrayLookup(code) {
-  const declarations = new Map();
-  for (const match of code.matchAll(/\bconst\s+(\w+)\s*=\s*\[/g)) {
-    const positions = declarations.get(match[1]) ?? [];
-    positions.push(match.index + match[0].length - 1);
-    declarations.set(match[1], positions);
+function arrayLookup(context) {
+  const { code, pairs } = context;
+  const blockAt = blockIndex(context);
+  const scopes = new Map();
+  function record(scope, name, binding) {
+    const names = scopes.get(scope) ?? new Map();
+    const positions = names.get(name) ?? [];
+    positions.push(binding);
+    names.set(name, positions);
+    scopes.set(scope, names);
   }
-  const mutations = new Set(Array.from(
-    code.matchAll(/\b(\w+)(?:\[|\.(?:push|unshift|splice|concat|fill)\s*\()/g), match => match[1],
-  ));
-  return (name, before) => {
-    const positions = declarations.get(name);
-    if (!positions || mutations.has(name)) return undefined;
-    return positions[firstIndex(positions, position => position >= before) - 1];
+
+  for (const match of code.matchAll(/\b(const|let|var)\s+(\w+)\b(?:[ \t]*:[^=;\n]+)?[ \t]*/g)) {
+    const end = match.index + match[0].length;
+    if (/^(?:of|in)\b/.test(code.slice(end))) continue;
+    const array = match[1] === 'const' && /^=\s*\[/.exec(code.slice(end));
+    record(blockAt(match.index), match[2], {
+      index: match.index, open: array ? end + array[0].length - 1 : undefined,
+    });
+  }
+  for (const [open, close] of pairs) {
+    if (code[open] !== '(') continue;
+    const body = /^\s*(=>\s*)?\{/.exec(code.slice(close + 1));
+    if (!body) continue;
+    const prefix = code.slice(Math.max(0, open - 120), open);
+    if (!body[1] && !/\bfunction(?:\s+\w+)?\s*$/.test(prefix)) continue;
+    const scope = close + body[0].length;
+    for (const param of code.slice(open + 1, close).matchAll(/(?:^|,)\s*(?:\.\.\.)?(\w+)/g)) {
+      record(scope, param[1], { index: -1 });
+    }
+  }
+  for (const names of scopes.values()) {
+    for (const positions of names.values()) positions.sort((left, right) => left.index - right.index);
+  }
+
+  function binding(name, at) {
+    for (let scope = blockAt(at);; scope = blockAt(scope)) {
+      const positions = scopes.get(scope)?.get(name);
+      const entry = positions?.[firstIndex(positions, position => position.index >= at) - 1];
+      if (entry || scope < 0) return entry;
+    }
+  }
+
+  for (const match of code.matchAll(/(?<![.\w$])\b(\w+)(?:\[|\.(?:push|unshift|splice|concat|fill)\s*\()/g)) {
+    const entry = binding(match[1], match.index);
+    if (entry) entry.mutated = true;
+  }
+  return (name, at, before) => {
+    const entry = binding(name, at);
+    return entry && !entry.mutated && entry.open < before ? entry.open : undefined;
   };
 }
 
@@ -221,8 +257,8 @@ function* findInLoop(context) {
     const binding = new RegExp(`(?:\\b${root}\\s+(?:of|in)\\b|\\b${root}\\s*\\)?\\s*=>|\\{#each[^}]+\\bas\\s+${root}\\b)`);
     if (binding.test(header)) return false;
     if (receiver !== root) return true;
-    arrayAt ??= arrayLookup(ctx.code);
-    const open = arrayAt(root, range.head);
+    arrayAt ??= arrayLookup(ctx);
+    const open = arrayAt(root, match.index, range.head);
     const close = ctx.pairs.get(open);
     if (close === undefined) return true;
     const start = firstIndex(ctx.tokens, token => token.start > open);

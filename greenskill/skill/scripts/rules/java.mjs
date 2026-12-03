@@ -24,7 +24,22 @@ export default pack('java', ['java'], [
   ['query-in-loop', ['db', 'io'], 'high', 'medium', 'Requête JDBC ou dépôt dans une boucle',
     'Chaque élément peut déclencher une requête supplémentaire.',
     'Rechercher une requête groupée ou précharger les données nécessaires.',
-    loop(/\.executeQuery\s*\(|\b\w*(?:[Rr]epository|[Rr]epo)\.find\w*\s*\(/g)],
+    matches(/\.executeQuery\s*\(|\b\w*(?:[Rr]epository|[Rr]epo)\.find\w*\s*\(/g, (ctx, match) => {
+      if (!inLoop(ctx, match)) return false;
+      if (!match[0].startsWith('.executeQuery') || /\b(?:java\.sql|PreparedStatement|ResultSet|JdbcTemplate)\b/.test(ctx.code)) return true;
+      const prefix = ctx.code.slice(0, match.index);
+      const receiver = /\b(\w+)\s*$/.exec(prefix)?.[1];
+      if (!receiver) return true;
+      const type = [...prefix.matchAll(new RegExp(`\\b(\\w+)\\s+${receiver}\\s*(?=[,)=;])`, 'g'))].at(-1)?.[1];
+      if (!type) return true;
+      const local = new RegExp(`\\b(?:class|record)\\s+${type}\\b[^{}]*\\{`).exec(ctx.code);
+      if (!local) return true;
+      const open = local.index + local[0].length - 1;
+      const end = ctx.pairs.get(open);
+      if (end === undefined) return true;
+      const body = ctx.code.slice(open + 1, end);
+      return !/\bexecuteQuery\s*\([^)]*\)\s*\{\s*return\s+\w+\.stream\s*\(/.test(body);
+    })],
   ['logger-concat', ['cpu', 'memory'], 'low', 'medium', 'Concaténation dans un appel de journalisation',
     'La chaîne est construite même lorsque le niveau est désactivé.',
     'Employer le format paramétré du logger ou garder l’appel derrière un test de niveau.',
