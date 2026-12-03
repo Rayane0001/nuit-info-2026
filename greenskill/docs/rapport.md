@@ -196,8 +196,8 @@ journaux [`logs/self-cost.txt`](evidence/logs/self-cost.txt) et
   résumé, plus de second scan) ; catalogue lu 2 fois sur 2 → 0 ; même verdict (*réel*) dans les 6
   essais ; compteurs d'usage de Claude Code, n = 2, bruités
   ([`logs/skill-token-efficiency.txt`](evidence/logs/skill-token-efficiency.txt)).
-- Tests hors ligne (mesuré le 2026-12-04, Node 26) : 115 tests du skill en 7,4 s, plus 8 tests
-  d'intégration (démos, archive) en 0,23 s ; aussi verts sous Node 20 et 22.23.5
+- Tests hors ligne (mesuré le 2026-12-04, Node 26) : 118 tests du skill en 7,3 s, plus 9 tests
+  d'intégration (démos, archive, preuve de caviardage) en 0,24 s ; aussi verts sous Node 20 et 22.23.5
   ([`logs/test-suite-timing-2026-12-04.txt`](evidence/logs/test-suite-timing-2026-12-04.txt)).
 
 ### Efficacité du scanner (le skill appliqué à lui-même)

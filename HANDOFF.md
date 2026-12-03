@@ -7,7 +7,7 @@
 ## Current State
 - Concept « Inventaire avant oubli » locked in `docs/spec.md` (rev 18:00).
 - Playable end to end locally: corridor, ledger on D1, ending with registry, `/mcp`, `/hasards`, themed 404. `/recolement`, `/boutique` (Decathlon data in `src/data/decathlon/`).
-- GreenSkill (Salvia): `/greenskill-analyser`, self-contained in `greenskill/` (start at `greenskill/README.md`; jury: `greenskill/docs/rapport.md`). Resume: `cd greenskill && npm test` (115 + 8, Node 20/22/26), `node greenskill/tools/redact-evidence.mjs --check` before committing evidence. Open: national patch (`greenskill/docs/evidence/national/`) proposed, not applied to `src/` (museum owners decide); Go/PHP/Rust/C++ static only; FP precision measured on 8 fixture pairs written with the fix; skill token use n=2.
+- GreenSkill (Salvia): `/greenskill-analyser`, self-contained in `greenskill/` (start at `greenskill/README.md`; jury: `greenskill/docs/rapport.md`). Resume: `cd greenskill && npm test` (118 + 9, Node 20/22/26), `node greenskill/tools/redact-evidence.mjs --check` before committing evidence. Open: national patch (`greenskill/docs/evidence/national/`) proposed, not applied to `src/` (museum owners decide); Go/PHP/Rust/C++ static only; FP precision measured on 8 fixture pairs written with the fix; skill token use n=2.
 
 ## Active Branches & Ownership
 | Branch | Owner | Scope | Status |
