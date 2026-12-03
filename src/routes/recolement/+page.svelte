@@ -1,0 +1,385 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { memoryById, memoryIds } from '#lib/collection.ts';
+	import { COTE_MIN, countsOf, firstBroken, formatCote, formatShare, tally, type JournalEntry, type Mise } from '#lib/ledger.ts';
+	import {
+		DECISION_LABELS,
+		MOTIFS,
+		MOTIF_LABELS,
+		countAVerifier,
+		replayDoubleCount,
+		shortMiseRef,
+		type Motif,
+		type StoredJournalEntry
+	} from '#lib/recolement.ts';
+
+	const SOURCE_LIMIT = 30;
+	const fmtDate = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'medium' });
+
+	let loading = $state(true);
+	let loadError = $state<string | null>(null);
+	let mises = $state<Mise[]>([]);
+	let journal = $state<StoredJournalEntry[]>([]);
+
+	let replayed = $state(false);
+	let replayCount = $state(0);
+	let motif = $state<Motif>(MOTIFS[0]);
+	let submitting = $state(false);
+	let submitError = $state<string | null>(null);
+	let recordedDecision = $state<JournalEntry['decision'] | null>(null);
+	let broken = $state<number | null>(null);
+
+	const rawTally = $derived(tally(countsOf(mises), memoryIds));
+	const leader = $derived(rawTally.leading ? memoryById(rawTally.leading) : null);
+	const leaderLine = $derived(rawTally.leading ? rawTally.lines[rawTally.leading] : null);
+	const toVerify = $derived(countAVerifier(journal));
+	const latestMises = $derived(mises.slice(-SOURCE_LIMIT).reverse());
+	const replay = $derived(replayed ? replayDoubleCount(mises, memoryIds) : null);
+
+	onMount(async () => {
+		try {
+			const res = await fetch('/api/registre');
+			const data = (await res.json().catch(() => ({ message: `Réponse illisible (${res.status}).` }))) as {
+				mises?: Mise[];
+				journal?: StoredJournalEntry[];
+				message?: string;
+			};
+			if (!res.ok || !Array.isArray(data.mises) || !Array.isArray(data.journal)) {
+				throw new Error(data.message ?? `Erreur ${res.status}.`);
+			}
+			mises = data.mises;
+			journal = data.journal;
+		} catch (e) {
+			loadError = (e as Error).message;
+		} finally {
+			loading = false;
+		}
+	});
+
+	$effect(() => {
+		const snap = journal;
+		let cancelled = false;
+		firstBroken(snap).then((idx) => {
+			if (!cancelled) broken = idx;
+		});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	function runReplay() {
+		replayed = true;
+		replayCount++;
+		submitError = null;
+		recordedDecision = null;
+	}
+
+	async function recordDecision(decision: JournalEntry['decision']) {
+		if (!replay || submitting) return;
+		submitting = true;
+		submitError = null;
+		recordedDecision = null;
+		try {
+			const res = await fetch('/api/registre', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ mise_ref: replay.miseRef, decision, motif })
+			});
+			const data = (await res.json().catch(() => ({ message: `Réponse illisible (${res.status}).` }))) as StoredJournalEntry[] & {
+				message?: string;
+			};
+			if (!res.ok || !Array.isArray(data)) throw new Error(data.message ?? `Erreur ${res.status}.`);
+			journal = data;
+			recordedDecision = decision;
+		} catch (e) {
+			submitError = (e as Error).message;
+		} finally {
+			submitting = false;
+		}
+	}
+</script>
+
+<svelte:head>
+	<title>Récolement — Inventaire avant oubli</title>
+</svelte:head>
+
+<main class="recolement">
+	<header class="hero">
+		<p class="mono muted">Récolement · l'audit du musée par lui-même</p>
+		<h1>D'où vient ce chiffre ?</h1>
+		<p class="lead">Ici, rien ne s'efface : une correction est une contre-écriture, jamais une suppression.</p>
+	</header>
+
+	{#if loadError}
+		<p class="alert" role="alert">Registre injoignable : {loadError}</p>
+	{/if}
+
+	<section class="block result" aria-labelledby="res-title" aria-live="polite">
+		<p class="mono muted">Résultat audité · souvenir en tête du registre brut</p>
+		<h2 id="res-title" class="sr-only">Le résultat audité</h2>
+		{#if loading}
+			<p class="mono">Lecture du registre…</p>
+		{:else if leader && leaderLine}
+			<p class="big-figure">{formatShare(leaderLine.share)}</p>
+			<p class="leader-title"><span class="mono">{leader.inv} ·</span> {leader.title}</p>
+			<p class="mono muted">
+				{leaderLine.count} mise{leaderLine.count > 1 ? 's' : ''} sur {rawTally.total} · dont {toVerify} mise{toVerify > 1 ? 's' : ''} à vérifier
+			</p>
+		{:else}
+			<p class="empty">Registre vide : aucun résultat à auditer pour l'instant.</p>
+			<p class="mono muted">dont {toVerify} mise{toVerify > 1 ? 's' : ''} à vérifier</p>
+		{/if}
+	</section>
+
+	<section class="block" aria-labelledby="regle-title">
+		<h2 id="regle-title">La règle de calcul</h2>
+		{#if leader && leaderLine}
+			<p class="prose">
+				part = mises sur ce souvenir ÷ total des mises = <span class="mono">{leaderLine.count} ÷ {rawTally.total} = {formatShare(leaderLine.share)}</span>
+			</p>
+			<p class="prose">
+				cote (pari mutuel, sans prélèvement) = total des mises ÷ mises sur ce souvenir{#if rawTally.established}
+					= <span class="mono">{rawTally.total} ÷ {leaderLine.count}</span>{/if}, établie à partir de <span class="mono">{COTE_MIN}</span> mises au registre :
+				<strong class="mono">{formatCote(leaderLine.cote)}</strong>.
+			</p>
+		{:else}
+			<p class="prose">part = mises sur ce souvenir ÷ total des mises (division établie dès la première mise enregistrée).</p>
+			<p class="prose">
+				cote (pari mutuel, sans prélèvement) = total des mises ÷ mises sur ce souvenir, établie à partir de <span class="mono">{COTE_MIN}</span> mises au registre :
+				<strong class="mono">{formatCote(null)}</strong>.
+			</p>
+		{/if}
+	</section>
+
+	<section class="block" aria-labelledby="sources-title">
+		<h2 id="sources-title">Les données sources</h2>
+		<p class="mono muted">
+			{#if mises.length > SOURCE_LIMIT}
+				{latestMises.length} dernières mises affichées sur {mises.length} au total.
+			{:else}
+				{mises.length} mise{mises.length > 1 ? 's' : ''} au total au registre.
+			{/if}
+		</p>
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<div class="table-wrap" tabindex="0" role="region" aria-label="Données sources des mises enregistrées">
+			<table>
+				<caption>Registre brut des mises ({latestMises.length} affichée{latestMises.length > 1 ? 's' : ''} sur {mises.length} au total)</caption>
+				<thead>
+					<tr>
+						<th scope="col">Billet</th>
+						<th scope="col">Jeton</th>
+						<th scope="col">Souvenir</th>
+						<th scope="col">Source</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#if latestMises.length}
+						{#each latestMises as m, i (`${m.ticket}:${m.jeton}:${i}`)}
+							<tr>
+								<td class="mono">{m.ticket.slice(0, 8)}</td>
+								<td class="mono">{m.jeton}</td>
+								<td>{memoryById(m.memory).title}</td>
+								<td class="mono">{m.source === 'ia' ? 'IA' : 'Humain'}</td>
+							</tr>
+						{/each}
+					{:else}
+						<tr><td colspan="4" class="muted">Aucune mise enregistrée pour l'instant.</td></tr>
+					{/if}
+				</tbody>
+			</table>
+		</div>
+	</section>
+
+	<section class="block" aria-labelledby="rejouer-title">
+		<h2 id="rejouer-title">Rejouer une incohérence</h2>
+		<p class="prose">
+			Simule sur une copie locale du registre — sans jamais l'envoyer au serveur — un renvoi ayant compté deux fois la première mise du souvenir en tête, puis la correction par dédoublonnage (une seule mise par couple billet et jeton).
+		</p>
+		<button type="button" class="label-btn" disabled={!leader} onclick={runReplay}>Rejouer un double comptage</button>
+		{#if !loading && !leader}
+			<p class="mono muted">Aucune mise à dupliquer tant que le registre est vide.</p>
+		{/if}
+
+		{#if replay}
+			<div class="replay-box" aria-live="polite">
+				<p class="mono muted">
+					Simulation n° {replayCount} sur copie locale · mise dupliquée : {shortMiseRef(replay.miseRef)} · total : {replay.avant.total} → {replay.double.total} → {replay.corrige.total}
+				</p>
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+				<div class="table-wrap" tabindex="0" role="region" aria-label="Comparaison avant et après correction du double comptage">
+					<table>
+						<caption>Souvenirs dont le décompte ou la part a varié entre l'état initial, le double comptage et la correction</caption>
+						<thead>
+							<tr>
+								<th scope="col">Souvenir</th>
+								<th scope="col">Avant (initial)</th>
+								<th scope="col">Après double comptage</th>
+								<th scope="col">Après correction</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each replay.moved as row (row.memory)}
+								<tr>
+									<th scope="row">{memoryById(row.memory).title}</th>
+									<td class="mono">{row.avant.count} · {formatShare(row.avant.share)}</td>
+									<td class="mono">{row.double.count} · {formatShare(row.double.share)}</td>
+									<td class="mono">{row.corrige.count} · {formatShare(row.corrige.share)}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</div>
+		{/if}
+	</section>
+
+	<section class="block" aria-labelledby="decision-title">
+		<h2 id="decision-title">Votre décision</h2>
+		{#if replay}
+			<fieldset class="decision-box" disabled={submitting}>
+				<legend class="mono">Consigner le contrôle de la mise {shortMiseRef(replay.miseRef)}</legend>
+				<div class="field">
+					<label for="motif-select">Motif constaté</label>
+					<select id="motif-select" bind:value={motif}>
+						{#each MOTIFS as m (m)}<option value={m}>{MOTIF_LABELS[m]}</option>{/each}
+					</select>
+				</div>
+				<div class="actions">
+					<button type="button" class="label-btn accent" onclick={() => recordDecision('acceptee')}>Accepter la correction</button>
+					<button type="button" class="label-btn" onclick={() => recordDecision('a_verifier')}>Laisser à vérifier</button>
+				</div>
+			</fieldset>
+		{:else}
+			<p class="mono muted">Lancez d'abord « Rejouer un double comptage » pour activer la consignation au journal.</p>
+		{/if}
+
+		{#if submitError}<p class="alert" role="alert">{submitError}</p>{/if}
+		{#if recordedDecision}
+			<p class="mono recorded" role="status">Écriture ajoutée au journal : {DECISION_LABELS[recordedDecision]} ({MOTIF_LABELS[motif]}).</p>
+		{/if}
+	</section>
+
+	<section class="block" aria-labelledby="journal-title">
+		<h2 id="journal-title">Journal</h2>
+		<p class="mono integrity" class:broken={broken !== null && broken >= 0} aria-live="polite">
+			{#if broken === null}
+				Vérification de l'intégrité du journal…
+			{:else if broken === -1}
+				Journal intègre : {journal.length} écriture{journal.length > 1 ? 's' : ''} chaînée{journal.length > 1 ? 's' : ''}
+			{:else}
+				Chaîne rompue à l'écriture n° {broken + 1}
+			{/if}
+		</p>
+
+		{#if journal.length}
+			<ol class="journal-list">
+				{#each journal as entry, i (entry.id)}
+					<li class:flagged={entry.decision === 'a_verifier'}>
+						<p class="journal-row">
+							<span class="mono">#{i + 1} · {fmtDate.format(entry.created_at)}</span>
+							<span class="mono">mise {shortMiseRef(entry.mise_ref)}</span>
+							<strong>{DECISION_LABELS[entry.decision]}</strong>
+						</p>
+						<p class="journal-row sub">
+							<span>Motif : {MOTIF_LABELS[entry.motif as Motif]}</span>
+							<span class="mono">empreinte {entry.hash.slice(0, 10)}</span>
+						</p>
+					</li>
+				{/each}
+			</ol>
+		{:else}
+			<p class="mono muted">Aucune écriture au journal pour l'instant.</p>
+		{/if}
+	</section>
+
+	<nav class="back" aria-label="Navigation musée">
+		<a href="/">← Retour au couloir</a>
+	</nav>
+</main>
+
+<style>
+	.recolement {
+		max-width: 58rem;
+		margin: 0 auto;
+		padding: 3rem clamp(1rem, 4vw, 3rem) 4rem;
+		display: flex;
+		flex-direction: column;
+		gap: 2.5rem;
+	}
+	.hero { border-bottom: 3px solid var(--ink); padding-bottom: 1.4rem; }
+	.muted { color: var(--ink-soft); }
+	h1 { font-size: clamp(2.2rem, 6vw, 3.8rem); font-weight: 400; margin: 0.35rem 0 0.6rem; }
+	.lead, .empty { font-style: italic; max-width: var(--measure); }
+	.block {
+		border-top: var(--rule);
+		padding-top: 1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		align-items: flex-start;
+	}
+	.block > * { max-width: 100%; }
+	.result { border-top: 3px solid var(--vermilion); }
+	h2 { font-size: clamp(1.4rem, 3.5vw, 2rem); font-weight: 500; }
+	.big-figure { font-size: clamp(3rem, 9vw, 5.2rem); line-height: 1; color: var(--vermilion); }
+	.leader-title { font-size: 1.35rem; }
+	.prose { max-width: 44rem; }
+	.table-wrap { width: 100%; overflow-x: auto; border-block: var(--rule); }
+	table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+	caption { text-align: left; padding: 0.45rem 0.25rem; font-style: italic; color: var(--ink-soft); }
+	th, td {
+		text-align: left;
+		padding: 0.5rem 0.7rem;
+		border-top: 1px solid color-mix(in srgb, var(--brass) 50%, transparent);
+		vertical-align: top;
+	}
+	thead th {
+		font-family: var(--mono);
+		font-size: 0.72rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		border-block: var(--rule);
+		white-space: nowrap;
+	}
+	tbody th { font-weight: 500; }
+	.replay-box { width: 100%; margin-top: 0.4rem; display: flex; flex-direction: column; gap: 0.6rem; }
+	.decision-box {
+		width: 100%;
+		min-width: 0;
+		margin: 0;
+		padding: 1.1rem;
+		border: var(--rule);
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+	.decision-box legend { padding: 0 0.4rem; max-width: 100%; }
+	.field { display: flex; flex-direction: column; gap: 0.35rem; max-width: 28rem; }
+	select {
+		background: var(--paper);
+		color: var(--ink);
+		border: var(--rule);
+		border-radius: 0;
+		padding: 0.5em 0.75em;
+		font: inherit;
+		min-height: 44px;
+		width: 100%;
+	}
+	.actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+	.alert { border-left: 3px solid var(--vermilion); padding-left: 0.75rem; color: var(--vermilion); }
+	.recorded { border-left: 3px solid var(--ink); padding-left: 0.75rem; }
+	.integrity { padding: 0.4rem 0.7rem; border: var(--rule); }
+	.integrity.broken { border-color: var(--vermilion); color: var(--vermilion); }
+	.journal-list { list-style: none; padding: 0; margin: 0; width: 100%; border-top: var(--rule); }
+	.journal-list li {
+		padding: 0.65rem 0;
+		border-bottom: 1px solid color-mix(in srgb, var(--brass) 55%, transparent);
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+	.journal-list li.flagged { border-left: 3px solid var(--vermilion); padding-left: 0.65rem; }
+	.journal-row { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; align-items: baseline; }
+	.journal-row.sub { font-size: 0.9rem; color: var(--ink-soft); }
+	.back { border-top: var(--rule); padding-top: 1.2rem; font-size: 1.1rem; }
+</style>
