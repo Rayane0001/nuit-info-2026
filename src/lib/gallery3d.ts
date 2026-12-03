@@ -128,7 +128,7 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 	let fontsReady = false;
 	const handTex = mkCanvasTex(HAND_UNITS, coarse ? 2 : 8 / 3, maxAniso), slotGhostTex = mkCanvasTex(GHOST_UNITS, texScale, maxAniso);
 
-	type FrameObj = { root: THREE.Group; plaq: THREE.Group; tex: THREE.CanvasTexture; cartelMat: THREE.MeshBasicMaterial; bleed: { value: number }; wallPoolMat: THREE.MeshBasicMaterial; floorPoolMat: THREE.MeshBasicMaterial; dustMat: THREE.PointsMaterial; key: string; angle: number; targetAngle: number; lit: number; flash: number; crookSign: number; hiddenForFlight: boolean };
+	type FrameObj = { root: THREE.Group; plaq: THREE.Group; tex: THREE.CanvasTexture; cartelMat: THREE.MeshBasicMaterial; bleed: { value: number }; wallPool: THREE.Mesh; floorPool: THREE.Mesh; wallPoolMat: THREE.MeshBasicMaterial; floorPoolMat: THREE.MeshBasicMaterial; dustMat: THREE.PointsMaterial; key: string; angle: number; targetAngle: number; lit: number; flash: number; crookSign: number; hiddenForFlight: boolean };
 	const frames = new Map<string, FrameObj>();
 	const darkTint = new THREE.Color(0x1e1a16), paperTint = new THREE.Color(0xf6f0e4), wrongTint = new THREE.Color(0xcfc2b8);
 	const ensureFrame = (item: GalleryState['timeline'][number], targetAngle: number): FrameObj => {
@@ -141,9 +141,10 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 			plaq.add(new THREE.Mesh(frameBoxGeo, frameBoxMat), at(new THREE.LineSegments(frameTrimGeo, frameTrimMat), 0, 0, 0.03), at(new THREE.Mesh(cartelGeo, cartelMat), 0, 0, 0.029));
 			const dustPts = new THREE.Points(coneDustGeo, dustMat), hash = [...item.id].reduce((a, ch) => a + ch.charCodeAt(0), 0);
 			dustPts.position.y = (hash % 5) * 0.06;
-			root.add(at(new THREE.Mesh(wallPoolGeo, wallPoolMat), 0, 0.15, 0), at(new THREE.Mesh(floorPoolGeo, floorPoolMat), 0, 0.008, -(WALL_R - 1.15), -Math.PI / 2), dustPts, plaq);
+			const wallPool = at(new THREE.Mesh(wallPoolGeo, wallPoolMat), 0, 0.15, 0), floorPool = at(new THREE.Mesh(floorPoolGeo, floorPoolMat), 0, 0.008, -(WALL_R - 1.15), -Math.PI / 2);
+			root.add(wallPool, floorPool, dustPts, plaq);
 			scene.add(root);
-			f = { root, plaq, tex, cartelMat, bleed, wallPoolMat, floorPoolMat, dustMat, key: '', angle: targetAngle, targetAngle, lit: 0, flash: 0, crookSign: hash % 2 ? 1 : -1, hiddenForFlight: false };
+			f = { root, plaq, tex, cartelMat, bleed, wallPool, floorPool, wallPoolMat, floorPoolMat, dustMat, key: '', angle: targetAngle, targetAngle, lit: 0, flash: 0, crookSign: hash % 2 ? 1 : -1, hiddenForFlight: false };
 			frames.set(item.id, f);
 		}
 		f.targetAngle = targetAngle;
@@ -177,6 +178,21 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 	let prevAlive = 7, prevLastId: string | null = null, prevCount = 0, hoveredGap: number | null = null;
 	type Flight = { id: string; ok: boolean; t: number; startPos: THREE.Vector3; startQuat: THREE.Quaternion; wrongAngle: number | null; trueIdx: number; count: number; settled: boolean };
 	let flight: Flight | null = null;
+	// « Passer la ligne »: an authored walk through the 2026 doorway, over the vermilion line, stopping where the 7 lamps of 2046 recede ahead.
+	const WALK_S = 3, walkLook = new THREE.Vector3();
+	let walk: { t0: number; t: number; path: THREE.CatmullRomCurve3; from: THREE.Vector3; to: THREE.Vector3; end: () => void; done: Promise<void> } | null = null;
+	const startWalk = (): Promise<void> => {
+		if (walk) return walk.done;
+		if (paused || disposed) return Promise.resolve();
+		corridor.updateMatrixWorld();
+		const w = (x: number, y: number, z: number) => corridor.localToWorld(new THREE.Vector3(x, y, z));
+		const path = new THREE.CatmullRomCurve3([camera.position.clone(), w(0, EYE_Y, -WALL_R + 3), w(0.1, EYE_Y - 0.03, -WALL_R + 0.8), w(0, EYE_Y - 0.08, -WALL_R - 0.9)]);
+		const from = camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(6).add(camera.position);
+		let end = () => {};
+		const done = new Promise<void>((r) => (end = r));
+		walk = { t0: performance.now(), t: 0, path, from, to: w(0, 2.7, -WALL_R - 12), end, done };
+		return done;
+	};
 	let camZ = -2.3, yaw = 0, yawVel = 0, autoYaw: number | null = 0, introT = 0, elapsed = 0, corrTheta = 0.36;
 
 	const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2(), tmpE = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -226,6 +242,8 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 	const syncState = (s: GalleryState) => {
 		const wasEmpty = curState.timeline.length === 0;
 		curState = s;
+		// A new round after the ending: back in the rotunda.
+		if (!s.done && walk) (walk.end(), (walk = null), (camera.fov = FOV_DEG), camera.updateProjectionMatrix());
 		if (s.alive > prevAlive) lamps.forEach((l, i) => i < s.alive && ((l.mode = 'lit'), (l.timer = l.burn.value = l.poolBurn.value = 0)));
 		else if (s.alive < prevAlive) lamps.forEach((l, i) => i >= s.alive && l.mode === 'lit' && ((l.mode = 'burn'), (l.timer = 0)));
 		prevAlive = s.alive;
@@ -294,6 +312,18 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 			at(camera, 0, EYE_Y, camZ + glideBack, 0, -yaw);
 			fog.near = WALL_R + camZ + glideBack + 1.8; fog.far = fog.near + 15;
 		}
+		if (walk) {
+			// Wall-clock, not frame time: a slow device still crosses in 3 s instead of crawling.
+			walk.t = clamp((now - walk.t0) / (WALK_S * 1000), 0, 1); // a rAF stamp can predate the click
+			const u = walk.t < 0.5 ? 4 * walk.t ** 3 : 1 - (2 - 2 * walk.t) ** 3 / 2;
+			walk.path.getPointAt(u, camera.position);
+			// The gaze leads the body: it turns to the corridor before the feet reach the doorway.
+			camera.lookAt(walkLook.lerpVectors(walk.from, walk.to, Math.min(1, u * 1.7)));
+			camera.rotateZ(Math.sin(u * Math.PI) * 0.03);
+			camera.fov = FOV_DEG + Math.sin(u * Math.PI) * 7; camera.updateProjectionMatrix();
+			fog.near = 2; fog.far = 17;
+			if (walk.t === 1) walk.end();
+		}
 		camera.updateMatrixWorld();
 
 		corrTheta = lerp(corrTheta, frameAngle(count - 1, count) + STEP_RAD * 1.05, Math.min(1, dt * 7));
@@ -326,6 +356,9 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 			f.bleed.value = item.verdict === false && !f.hiddenForFlight ? lerp(f.bleed.value, 0.045, Math.min(1, dt * 2.5)) : 0;
 			const wrong = item.verdict === false, col = wrong ? 0xc9332b : 0xf2e4ca;
 			f.plaq.rotation.z = lerp(f.plaq.rotation.z, wrong ? f.crookSign * ((4 * Math.PI) / 180) : 0, Math.min(1, dt * 8));
+			// A wrong frame's red light stays tight on it: neighbours keep their own warm pool.
+			const spread = lerp(f.wallPool.scale.x, wrong ? 0.58 : 1, Math.min(1, dt * 6));
+			f.wallPool.scale.x = spread; f.floorPool.scale.x = spread;
 			f.wallPoolMat.color.setHex(col); f.floorPoolMat.color.setHex(col); f.dustMat.color.setHex(col);
 			f.wallPoolMat.opacity = ((wrong ? 0.45 : 0.9) + f.flash * 0.35) * f.lit;
 			f.floorPoolMat.opacity = (wrong ? 0.22 : 0.28) * f.lit;
@@ -405,15 +438,19 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 
 	return {
 		update: syncState,
+		walk: startWalk,
 		setPaused(next: boolean) {
 			if (disposed || paused === next) return;
 			paused = next;
+			// Nobody sees a walk off-screen: land at its end at once so the page never waits on it.
+			if (paused && walk) ((walk.t0 = -Infinity), walk.end());
 			if (paused && raf) (cancelAnimationFrame(raf), (raf = 0));
 			else if (!paused && !raf) ((lastNow = performance.now()), (raf = requestAnimationFrame(loop)));
 		},
 		dispose() {
 			if (disposed) return;
 			disposed = true;
+			walk?.end();
 			if (raf) cancelAnimationFrame(raf);
 			ro.disconnect();
 			for (const [ev, fn] of events) canvas.removeEventListener(ev, fn as EventListener);

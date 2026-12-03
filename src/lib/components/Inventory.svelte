@@ -4,14 +4,13 @@
 	import { CARD_MS, ROUND, anchors, choices, deal, fits, insert, type Card } from '#lib/inventory.ts';
 	import type { GalleryState } from '#lib/gallery3d.ts';
 	import type { Visit } from '#lib/visit.svelte.ts';
-	import Cartel from './Cartel.svelte';
 	import Gallery3D from './Gallery3D.svelte';
+	import Registre from './Registre.svelte';
 
 	let { visit }: { visit: Visit } = $props();
 
 	type Outcome = { cardId: string; title: string; year: number; ok: boolean; erasedTitle: string | null };
 
-	const fmt = new Intl.NumberFormat('fr-FR');
 	const FEEDBACK_MS = 1200;
 
 	let dealId = $state(0);
@@ -145,6 +144,17 @@
 		}, FEEDBACK_MS);
 	}
 
+	let stage = $state<ReturnType<typeof Gallery3D> | null>(null);
+	let walking = $state(false);
+	async function passLine() {
+		if (walking) return;
+		walking = true;
+		if (active) await stage!.walk();
+		walking = false;
+		// The visitor may have scrolled past the line during the walk: never pull them back.
+		if (visit.phase === 'expo') scrollToLine();
+	}
+
 	function scrollToLine() {
 		const el = document.getElementById('ligne');
 		if (!el) throw new Error('Section #ligne introuvable.');
@@ -161,7 +171,7 @@
 			{#each memories as m (m.id)}<span class="mark" class:lost={!visit.alive.includes(m.id)} aria-hidden="true"></span>{/each}
 		</p>
 		<p class="mono">Série : {streak}</p>
-		<button type="button" class="label-btn compact-btn" aria-pressed={visit.frozen} onclick={() => (visit.frozen = !visit.frozen)}>Figer le temps</button>
+		<button type="button" class="label-btn compact-btn" aria-pressed={visit.frozen} aria-label="Figer le temps" onclick={() => (visit.frozen = !visit.frozen)}>Figer <span class="long">le temps</span></button>
 	</div>
 
 	<p class="sr-only" aria-live="polite">
@@ -172,10 +182,10 @@
 	</p>
 
 	<div class="arena" class:with-3d={active}>
-		<Gallery3D bind:active state={galleryState} ongap={place} />
+		<Gallery3D bind:this={stage} bind:active state={galleryState} ongap={place} />
 
 		<div class="workbench">
-			<div class="desk" class:is-done={visit.inventoryDone}>
+			<div class="desk" class:is-done={visit.inventoryDone} class:walking>
 			{#if visit.results.length === 0 && !visit.inventoryDone}
 				<div class="howto" aria-label="Règle de l'inventaire">
 					{#if active}
@@ -210,7 +220,7 @@
 				{/key}
 			{/if}
 
-			{#if lastOutcome && (!pending || active || (!lastOutcome.ok && lastOutcome.erasedTitle))}
+			{#if lastOutcome && !(active && visit.inventoryDone && !pending) && (!pending || active || (!lastOutcome.ok && lastOutcome.erasedTitle))}
 				{#key lastOutcome.cardId}
 					<div class="feedback">
 						{#if !pending || active}
@@ -236,61 +246,12 @@
 					<p class="mono kicker">Registre clôturé</p>
 					<h3 class="done-title">Inventaire terminé : {score} / {ROUND} bien placés</h3>
 					<p class="muted">Souvenirs du futur encore intacts : <strong>{visit.alive.length} sur {memories.length}</strong>.</p>
-					<button bind:this={passBtn} type="button" class="label-btn accent" onclick={scrollToLine}>Passer la ligne du 3 décembre 2026 ↓</button>
+					<button bind:this={passBtn} type="button" class="label-btn accent" aria-disabled={walking} onclick={passLine}>Passer la ligne du 3 décembre 2026 ↓</button>
 				</div>
 			{/if}
 		</div>
 
-			<details class="registre" bind:open={registreOpen}>
-				<summary class="mono">Registre écrit — jouer au clavier ou au lecteur d'écran</summary>
-				<ol class="timeline" class:done={visit.inventoryDone} bind:this={timelineEl} aria-label="Frise chronologique de l'inventaire">
-					{#each timeline as item, i (item.id)}
-						{@const verdict = outcomes[item.id]}
-						<li>
-							<div
-								class="placed"
-								class:tonight={item.year === 2026 && verdict === undefined}
-								class:flash-ok={lastOutcome?.ok === true && lastOutcome.cardId === item.id}
-								class:placed-ko={verdict === false}
-							>
-								<div class="placed-head">
-									<span class="year mono">{item.year}</span>
-									{#if verdict === true}
-										<span class="stamp ok mono">Bien inventorié</span>
-									{:else if verdict === false}
-										<span class="stamp ko mono">Mal inventorié — c'était en {item.year}</span>
-									{:else}
-										<span class="mono who">{item.year === 2026 ? 'Ce soir' : 'Première Nuit'}</span>
-									{/if}
-								</div>
-
-								{#if item.kind === 'reussite'}
-									<Cartel exhibit={item.exhibit} />
-								{:else}
-									<p class="nuit-title">{item.title}</p>
-									<p class="mono who">
-										{item.plaque.participants !== null && item.plaque.teams !== null
-											? `${fmt.format(item.plaque.participants)} participants, ${fmt.format(item.plaque.teams)} équipes`
-											: 'cette nuit'}
-									</p>
-								{/if}
-							</div>
-
-							{#if !visit.inventoryDone && open.includes(i + 1)}
-								<div class="gap">
-									<button
-										type="button"
-										class="label-btn compact-btn"
-										aria-disabled={pending}
-										aria-label="Placer entre {item.year} et {timeline[i + 1].year}"
-										onclick={() => place(i + 1)}
-									>Placer ici</button>
-								</div>
-							{/if}
-						</li>
-					{/each}
-				</ol>
-			</details>
+			<Registre bind:open={registreOpen} bind:list={timelineEl} {timeline} {outcomes} flashId={lastOutcome?.ok ? lastOutcome.cardId : null} gaps={open} {pending} done={visit.inventoryDone} onplace={place} />
 		</div>
 	</div>
 </div>
@@ -331,16 +292,17 @@
 		transform: rotate(-45deg);
 	}
 	.compact-btn { padding: 0.38em 0.8em; font-size: 0.72rem; }
-	.compact-btn[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
+	/* Phones: the HUD stays one row so the stage below keeps its height. */
+	@media (max-width: 599px) {
+		.hud { flex-wrap: nowrap; gap: 0.5rem; }
+		.hud .mono, .hud .compact-btn { font-size: 0.64rem; letter-spacing: 0.03em; }
+		.hud .compact-btn { padding: 0.3em 0.6em; }
+		.hud-memories { gap: 0.2rem; }
+		.mark { width: 0.55rem; height: 0.55rem; }
+		.long { display: none; }
+	}
 	.arena { display: grid; gap: 1rem; }
 	.workbench { display: grid; gap: 1.5rem; align-items: start; }
-	.registre > summary {
-		cursor: pointer;
-		padding: 0.65rem 0.85rem;
-		border: var(--rule);
-		background: var(--paper);
-	}
-	.registre[open] > summary { margin-bottom: 0.85rem; }
 	@media (min-width: 900px) {
 		.workbench { grid-template-columns: minmax(18rem, 23rem) minmax(0, 1fr); gap: 2.5rem; }
 		.desk { position: sticky; top: 4.2rem; }
@@ -366,6 +328,8 @@
 			max-width: 26rem;
 			margin: 0 0 0.85rem;
 		}
+		/* The walk is the shot: the bilan steps aside until it ends. */
+		.with-3d .desk.walking { opacity: 0; pointer-events: none; transition: opacity 0.35s; }
 		.with-3d .howto, .with-3d .feedback {
 			background: var(--paper);
 			border: var(--rule);
@@ -374,7 +338,7 @@
 		.with-3d .howto { border-left: 3px solid var(--brass); font-size: 0.78rem; }
 		.with-3d .feedback { font-size: 0.82rem; gap: 0.35rem; }
 		.with-3d .erased-line { padding: 0.38rem 0.55rem; font-size: 0.82rem; }
-		.with-3d .registre { grid-row: 2; }
+		.with-3d :global(.registre) { grid-row: 2; }
 	}
 	.desk { display: grid; gap: 0.85rem; }
 	.howto {
@@ -418,16 +382,6 @@
 	.paused .ink-bar { animation-play-state: paused; }
 	.feedback { display: grid; gap: 0.5rem; justify-items: start; }
 	.last-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.55rem; font-size: 0.9rem; }
-	.stamp {
-		display: inline-block;
-		padding: 0.1rem 0.45rem;
-		border: 3px double currentColor;
-		font-size: 0.68rem;
-		animation: stamp-in 0.38s cubic-bezier(0.2, 1.6, 0.4, 1) both;
-	}
-	.stamp.static { animation: none; }
-	.stamp.ok { color: var(--ink); transform: rotate(-1.5deg); }
-	.stamp.ko { color: var(--vermilion); transform: rotate(1.5deg); }
 	.erased-line {
 		position: relative;
 		overflow: hidden;
@@ -450,18 +404,6 @@
 	}
 	.done { border: 2px solid var(--ink); background: var(--paper); padding: 1rem; display: grid; gap: 0.6rem; justify-items: start; }
 	.done-title { font-size: clamp(1.25rem, 2.4vw, 1.55rem); }
-	.timeline { list-style: none; margin: 0; padding: 0 0 0 0.85rem; border-left: 2px solid var(--brass); display: grid; }
-	.timeline.done { gap: 0.5rem; }
-	.placed { border: var(--rule); padding: 0.65rem 0.85rem; background: var(--paper); display: grid; gap: 0.35rem; }
-	.placed.placed-ko { border-left: 3px solid var(--vermilion); }
-	.placed.flash-ok { animation: ink-to-paper 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
-	.placed-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; }
-	.year { font-size: 0.88rem; font-weight: 600; }
-	.who { color: var(--ink-soft); font-size: 0.66rem; }
-	.tonight .year, .tonight .who { color: var(--vermilion); }
-	.nuit-title { font-size: 1rem; line-height: 1.3; }
-	.gap { padding: 0.45rem 0; display: flex; align-items: center; gap: 0.5rem; }
-	.gap::before { content: ''; width: 0.85rem; margin-left: -0.85rem; border-top: 1px dashed var(--brass); }
 	@keyframes ink-drain {
 		0% { transform: scaleX(1); background: var(--ink); }
 		70% { background: var(--ink); }
@@ -475,18 +417,11 @@
 		60% { transform: translateX(-5px); }
 		80% { transform: translateX(4px); }
 	}
-	@keyframes stamp-in {
-		from { transform: scale(2) rotate(-8deg); opacity: 0; }
-	}
-	@keyframes ink-to-paper {
-		from { background: var(--ink); color: var(--paper); }
-		to { background: var(--paper); color: var(--ink); }
-	}
 	@keyframes blot {
 		from { transform: scale(0.12) rotate(-20deg); opacity: 0.8; }
 		to { transform: scale(2.2) rotate(10deg); opacity: 0.05; }
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.ink-bar, .blot, .stamp, .tag-card.wrong, .placed.flash-ok { animation: none; }
+		.ink-bar, .blot, .tag-card.wrong { animation: none; }
 	}
 </style>

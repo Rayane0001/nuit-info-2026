@@ -13,7 +13,7 @@
 	} = $props();
 
 	let canvas = $state<HTMLCanvasElement | null>(null);
-	let gallery = $state<{ update(s: GalleryState): void; setPaused(p: boolean): void; dispose(): void } | null>(null);
+	let gallery = $state<ReturnType<typeof import('#lib/gallery3d.ts').createGallery> | null>(null);
 	let showSwipeHint = $state(false);
 	let hintShown = false;
 	let hintTimer: ReturnType<typeof setTimeout> | null = null;
@@ -28,6 +28,15 @@
 	$effect(() => {
 		gallery?.update(galleryState);
 	});
+
+	/** Plays the walk across the line; resolves at once when there is no stage to play it on. */
+	export const walk = async () => {
+		if (!gallery || !canvas) return;
+		// On phones the button sits below the stage: bring the stage back so the walk is seen, not played under the HUD.
+		canvas.scrollIntoView({ block: 'center', behavior: 'smooth' });
+		gallery.setPaused(false);
+		await gallery.walk();
+	};
 
 	onMount(() => {
 		if (matchMedia('(prefers-reduced-motion: reduce)').matches || !document.createElement('canvas').getContext('webgl2')) {
@@ -59,8 +68,9 @@
 			gallery = createGallery(canvas, { onGap: (gap) => ongap(gap) });
 			if (typeof IntersectionObserver !== 'undefined') {
 				io = new IntersectionObserver(
-					([e]) => {
-						inView = e.isIntersecting;
+					// Under load entries batch up: only the newest says where the stage is now.
+					(entries) => {
+						inView = entries.at(-1)!.isIntersecting;
 						syncPause();
 					},
 					{ threshold: 0.2 }
