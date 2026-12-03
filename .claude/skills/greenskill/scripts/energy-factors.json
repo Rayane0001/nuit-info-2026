@@ -1,0 +1,4 @@
+{
+  "wattsPerCore": { "value": null, "unit": "W/core", "source": null, "retrievedAt": null },
+  "gCO2ePerKWh": { "value": null, "unit": "gCO2e/kWh", "source": null, "retrievedAt": null }
+}

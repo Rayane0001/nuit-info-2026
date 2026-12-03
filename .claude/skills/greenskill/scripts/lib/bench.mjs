@@ -1,0 +1,231 @@
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpus, release, tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { stats } from './stats.mjs';
+import { estimateEnergy, raplDelta, readRapl } from './energy.mjs';
+
+const metricNames = ['wallMs', 'cpuMs', 'maxRssKb'];
+const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const runner = fileURLToPath(import.meta.url);
+const python = `
+import json, resource, subprocess, sys
+result = subprocess.run(sys.argv[2:])
+usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+with open(sys.argv[1], 'w') as metrics:
+    json.dump([(usage.ru_utime + usage.ru_stime) * 1000,
+               usage.ru_maxrss / (1024 if sys.platform == 'darwin' else 1)], metrics)
+sys.exit(result.returncode if result.returncode >= 0 else 128 - result.returncode)
+`;
+
+function commandSampler() {
+  const probe = (cmd, argv) => spawnSync(cmd, argv, { timeout: 2000, stdio: 'pipe' });
+  if (process.platform === 'linux' &&
+      /GNU|^time \(GNU Time\)/i.test(probe('/usr/bin/time', ['--version']).stdout?.toString() ?? '')) {
+    return {
+      name: 'GNU time',
+      wrap: (argv, file) => ['/usr/bin/time', '-q', '-f', '%U %S %M', '-o', file, '--', ...argv],
+      read: (data) => {
+        const [user, system, rss] = data.trim().split(/\s+/).map(Number);
+        return [(user + system) * 1000, rss];
+      }
+    };
+  }
+  if (probe('python3', ['-c', 'import resource']).status === 0) {
+    return {
+      name: 'Python resource.getrusage',
+      wrap: (argv, file) => ['python3', '-c', python, file, ...argv],
+      read: JSON.parse
+    };
+  }
+  return { name: null };
+}
+
+function execute(argv, cwd, timeoutMs) {
+  return new Promise((complete, fail) => {
+    const group = process.platform !== 'win32';
+    const start = performance.now();
+    const child = spawn(argv[0], argv.slice(1), {
+      cwd, env: { ...process.env, LC_ALL: 'C' }, detached: group, stdio: ['ignore', 'pipe', 'pipe', 'pipe']
+    });
+    let expired = false;
+    const timer = setTimeout(() => {
+      expired = true;
+      if (!child.pid) return;
+      if (!group) child.kill('SIGKILL');
+      else {
+        try { process.kill(-child.pid, 'SIGKILL'); }
+        catch (error) { if (error.code !== 'ESRCH') child.kill('SIGKILL'); }
+      }
+      for (const stream of child.stdio) stream?.destroy();
+      fail(Error(`Timed out after ${timeoutMs} ms: ${argv[0]}`));
+    }, timeoutMs);
+    const output = createHash('sha256');
+    let stderr = '';
+    let payload = '';
+    child.stdout.on('data', (chunk) => output.update(chunk));
+    child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr = (stderr + chunk).slice(-4096); });
+    child.stdio[3].setEncoding('utf8').on('data', (chunk) => { payload += chunk; });
+    child.once('error', (error) => { clearTimeout(timer); fail(error); });
+    child.once('close', (code, signal) => {
+      clearTimeout(timer);
+      if (expired) return;
+      if (code !== 0) return fail(Error(`Command failed (${signal ?? code}): ${argv[0]}\n${stderr}`));
+      complete({ outputHash: output.digest('hex'), wallMs: performance.now() - start, payload });
+    });
+  });
+}
+
+function integer(value, name, min, max = 2147483647) {
+  const number = Number(value);
+  if (!/^\d+$/.test(String(value)) || !Number.isSafeInteger(number) || number < min || number > max) {
+    throw Error(`Invalid ${name}: ${value}`);
+  }
+  return number;
+}
+
+function argvArray(value) {
+  if (!Array.isArray(value) || !value[0] || value.some((arg) => typeof arg !== 'string' || arg.includes('\0'))) {
+    throw Error('Commands must be nonempty JSON arrays of strings');
+  }
+  return value;
+}
+
+function configuration(options) {
+  const manifestPath = options.manifest && resolve(options.manifest);
+  const manifest = manifestPath ? JSON.parse(readFileSync(manifestPath, 'utf8')) : {};
+  const moduleMode = options.before !== undefined || options.after !== undefined;
+  const commandMode = options['cmd-before'] !== undefined || options['cmd-after'] !== undefined;
+  if (Number(moduleMode) + Number(commandMode) + Number(Boolean(manifestPath)) !== 1) {
+    throw Error('Specify exactly one benchmark mode: --before/--after, --cmd-before/--cmd-after or --manifest');
+  }
+  const cwd = resolve(options.cwd ?? (manifestPath ? dirname(manifestPath) : process.cwd()));
+  const input = JSON.parse(options.input ?? 'null');
+  const moduleCommand = (path) => {
+    if (!path) throw Error('Both --before and --after are required');
+    return [process.execPath, runner, '--sample', resolve(cwd, path), ...(options.input === undefined ? [] : [JSON.stringify(input)])];
+  };
+  const args = (side) => {
+    if (moduleMode) return moduleCommand(options[side]);
+    if (manifestPath) return argvArray(manifest[side]?.cmd);
+    return argvArray(JSON.parse(options[`cmd-${side}`] ?? 'null'));
+  };
+  return {
+    manifest, moduleMode, commands: { cwd, before: args('before'), after: args('after'),
+      build: (manifest.build ?? []).map(argvArray) },
+    runs: integer(options.runs ?? manifest.runs ?? 15, 'runs', 1),
+    warmup: integer(options.warmup ?? manifest.warmup ?? 3, 'warmup', 0),
+    timeoutMs: integer(options['timeout-ms'] ?? manifest.timeoutMs ?? 30000, 'timeout', 1)
+  };
+}
+
+function compare(samples) {
+  const sides = ['before', 'after'];
+  const metrics = Object.fromEntries(sides.map((side) => [side, Object.fromEntries(
+    metricNames.map((name) => [name, stats(samples[side].map((sample) => sample[name]))])
+  )]));
+  const outputHash = Object.fromEntries(sides.map((side) => {
+    const hashes = [...new Set(samples[side].map((sample) => sample.outputHash))];
+    return [side, hashes.length === 1 ? hashes[0] : null];
+  }));
+  const equivalent = outputHash.before !== null && outputHash.before === outputHash.after;
+  const gainPct = {};
+  const significance = { method: 'IQR non-overlap', rule: 'Strict quartile separation and a lower median indicate improvement. Any significant regression takes precedence.', metrics: {} };
+  for (const name of metricNames) {
+    const { before, after } = { before: metrics.before[name], after: metrics.after[name] };
+    gainPct[name] = before.median > 0 && after.n ? 100 * (before.median - after.median) / before.median : null;
+    significance.metrics[name] = !before.n || !after.n ? 'unavailable'
+      : after.median < before.median && after.p75 < before.p25 ? 'improved'
+      : after.median > before.median && before.p75 < after.p25 ? 'regressed'
+      : 'no-gain';
+  }
+  const directions = Object.values(significance.metrics);
+  const verdict = !equivalent ? 'not-equivalent' : directions.includes('regressed') ? 'regressed'
+    : directions.includes('improved') ? 'improved' : 'no-gain';
+  return { metrics, outputHash, equivalent, gainPct, significance, verdict };
+}
+
+export async function benchmark(options) {
+  const { manifest, moduleMode, commands, runs, warmup, timeoutMs } = configuration(options);
+  const factors = Object.fromEntries([['watts-per-core', 'wattsPerCore'], ['gco2-per-kwh', 'gCO2ePerKWh']]
+    .filter(([flag]) => options[flag] !== undefined)
+    .map(([flag, key]) => [key, String(options[flag]).trim() ? Number(options[flag]) : NaN]));
+  estimateEnergy(null, factors);
+  const processor = cpus();
+  const env = { node: process.version, os: `${process.platform} ${release()}`, arch: process.arch,
+    cpuModel: processor[0]?.model ?? null, cpus: processor.length, date: new Date().toISOString() };
+  const sampler = moduleMode ? { name: 'Node process.resourceUsage' } : commandSampler();
+  const temp = mkdtempSync(join(tmpdir(), 'greenskill-bench-'));
+  const telemetry = join(temp, 'usage');
+  const samples = { before: [], after: [] };
+  try {
+    for (const command of commands.build) await execute(command, commands.cwd, timeoutMs);
+    for (let i = 0; i < warmup + runs; i++) {
+      for (const side of i % 2 ? ['after', 'before'] : ['before', 'after']) {
+        const counter = options.rapl ? readRapl() : null;
+        const argv = commands[side];
+        const measured = await execute(sampler.wrap ? sampler.wrap(argv, telemetry) : argv, commands.cwd, timeoutMs);
+        const rapl = raplDelta(counter, options.rapl ? readRapl() : null);
+        const [cpuMs, maxRssKb] = sampler.read ? sampler.read(readFileSync(telemetry, 'utf8')) : [null, null];
+        if (sampler.read && ![cpuMs, maxRssKb].every((value) => Number.isFinite(value) && value >= 0)) {
+          throw Error('Invalid command resource telemetry');
+        }
+        const sample = moduleMode ? JSON.parse(measured.payload) : { outputHash: measured.outputHash,
+          wallMs: measured.wallMs, cpuMs, maxRssKb };
+        if (i >= warmup) samples[side].push({ ...sample, rapl });
+      }
+    }
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+  const result = compare(samples);
+  const energy = Object.fromEntries(['before', 'after'].map((side) => {
+    const cpu = result.metrics[side].cpuMs.median;
+    const readings = samples[side].map((sample) => sample.rapl);
+    const rapl = readings.every(({ value }) => value !== null)
+      ? { ...readings[0], value: stats(readings.map(({ value }) => value)).median }
+      : options.rapl ? raplDelta(null, null)
+      : { category: 'unavailable', status: 'unavailable: RAPL not requested', value: null };
+    return [side, { ...estimateEnergy(cpu === null ? null : cpu / 1000, factors), rapl }];
+  }));
+  return { schema: 'greenskill.bench/1', name: manifest.name ?? null, lang: manifest.lang ?? (moduleMode ? 'javascript' : null),
+    rule: manifest.rule ?? null, env, commands, runs, warmup, timeoutMs, ...result,
+    resourceCategory: 'measured resource', sampler: sampler.name, mode: moduleMode ? 'module' : 'command',
+    scope: moduleMode ? 'Wall and CPU cover the exported function; peak RSS covers its Node process lifetime.'
+      : 'Wall includes process startup and sampler overhead; CPU and RSS are reported by the OS sampler for the command.',
+    unavailable: sampler.name ? {} : { cpuMs: 'GNU time and Python resource unavailable', maxRssKb: 'GNU time and Python resource unavailable' },
+    energy };
+}
+
+export const benchExitCode = (verdict) => ({ improved: 0, 'no-gain': 2, regressed: 2, 'not-equivalent': 3 })[verdict];
+
+function canonicalJson(value) {
+  const json = JSON.stringify(value);
+  if (json === undefined) throw Error('Benchmark default export must return a JSON value');
+  function canonical(item) {
+    if (item === null || typeof item !== 'object') return JSON.stringify(item);
+    if (Array.isArray(item)) return `[${item.map(canonical).join(',')}]`;
+    return `{${Object.keys(item).sort().map((key) => `${JSON.stringify(key)}:${canonical(item[key])}`).join(',')}}`;
+  }
+  return canonical(JSON.parse(json));
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === runner && process.argv[2] === '--sample') {
+  const { default: run } = await import(pathToFileURL(process.argv[3]));
+  const args = process.argv[4] === undefined ? [] : [JSON.parse(process.argv[4])];
+  const cpu = process.cpuUsage();
+  const start = performance.now();
+  const result = await run(...args);
+  const wallMs = performance.now() - start;
+  const { user, system } = process.cpuUsage(cpu);
+  const sample = { outputHash: hash(canonicalJson(result)), wallMs, cpuMs: (user + system) / 1000,
+    maxRssKb: process.resourceUsage().maxRSS };
+  const { writeSync } = await import('node:fs');
+  try { writeSync(3, JSON.stringify(sample)); }
+  catch (error) {
+    if (error.code !== 'EBADF' && error.code !== 'EINVAL') throw error;
+    console.log(JSON.stringify(sample));
+  }
+}
