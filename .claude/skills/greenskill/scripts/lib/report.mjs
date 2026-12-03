@@ -5,8 +5,8 @@ const labels = {
   fr: {
     title: 'Rapport GreenSkill', summary: 'Résumé', findings: 'Constats par ressource et gravité',
     benchmarks: 'Comparatifs', energy: 'Énergie et émissions', self: 'Coût de l’analyse',
-    reproduction: 'Reproduction', environment: 'Environnement', resource: 'Ressource', root: 'Racine', sampler: 'Collecteur', scope: 'Périmètre',
-    moduleScope: 'Temps écoulé et CPU pour la fonction exportée. Pic RSS sur toute la durée du processus Node.',
+    reproduction: 'Reproduction', environment: 'Environnement', resource: 'Ressource', root: 'Racine', selfReportedScope: 'Temps écoulé du lancement à la sortie. Le processus fournit son temps CPU et son pic RSS après sérialisation du résultat.', sampler: 'Collecteur', scope: 'Périmètre',
+    moduleScope: 'Temps écoulé du lancement à la sortie. CPU et pic RSS sur la durée du processus enfant.',
     commandScope: 'Le temps écoulé inclut le démarrage et le collecteur. Le système mesure le CPU et le RSS de la commande.',
     severity: 'Gravité', location: 'Emplacement', rule: 'Règle', message: 'Constat', fix: 'Correction',
     metric: 'Mesure', before: 'Avant', after: 'Après', gain: 'Gain (%)', verdict: 'Verdict',
@@ -18,7 +18,7 @@ const labels = {
     source: 'Source', date: 'Date de consultation', runs: 'Échantillons', warmup: 'Échauffements',
     unavailable: 'Indisponible', wallMs: 'Temps écoulé (ms)', cpuMs: 'Temps CPU (ms)',
     maxRssKb: 'Pic RSS (Kio)', high: 'Élevée', medium: 'Moyenne', low: 'Faible',
-    improved: 'Amélioration', unchanged: 'Écart non démontré', 'trade-off': 'Compromis',
+    improved: 'Amélioration', 'insufficient-samples': 'Échantillons insuffisants', unchanged: 'Écart non démontré', 'trade-off': 'Compromis',
     tradeOffs: 'Compromis', primary: 'Mesure principale', tolerance: 'Tolérance secondaire (%)',
     deltaAbs: 'Hausse absolue', deltaPct: 'Hausse (%)', scaled: 'Projection pour 1 000 000 d’exécutions',
     energyScope: 'Estimation pour un processus sur un seul vCPU, calculée à partir des médianes de temps CPU et de temps écoulé.', 'no-gain': 'Gain non démontré', regressed: 'Régression',
@@ -28,8 +28,8 @@ const labels = {
   en: {
     title: 'GreenSkill report', summary: 'Summary', findings: 'Findings by resource and severity',
     benchmarks: 'Benchmarks', energy: 'Energy and emissions', self: 'Analysis self-cost',
-    reproduction: 'Reproduction', environment: 'Environment', resource: 'Resource', root: 'Root', sampler: 'Sampler', scope: 'Scope',
-    moduleScope: 'Wall and CPU time cover the exported function. Peak RSS covers the full Node process lifetime.',
+    reproduction: 'Reproduction', environment: 'Environment', resource: 'Resource', root: 'Root', selfReportedScope: 'Wall time covers parent spawn to exit. The module runner reports CPU time and peak RSS after result serialization.', sampler: 'Sampler', scope: 'Scope',
+    moduleScope: 'Wall time covers parent spawn to exit. CPU time and peak RSS cover the child process lifetime.',
     commandScope: 'Wall time includes process startup and sampler overhead. The OS measures command CPU and RSS.',
     severity: 'Severity', location: 'Location', rule: 'Rule', message: 'Finding', fix: 'Fix',
     metric: 'Metric', before: 'Before', after: 'After', gain: 'Gain (%)', verdict: 'Verdict',
@@ -41,7 +41,7 @@ const labels = {
     source: 'Source', date: 'Retrieval date', runs: 'Samples', warmup: 'Warmups',
     unavailable: 'Unavailable', wallMs: 'Elapsed time (ms)', cpuMs: 'CPU time (ms)',
     maxRssKb: 'Peak RSS (KiB)', high: 'High', medium: 'Medium', low: 'Low',
-    improved: 'Improved', unchanged: 'No demonstrated change', 'trade-off': 'Trade-off',
+    improved: 'Improved', 'insufficient-samples': 'Insufficient samples', unchanged: 'No demonstrated change', 'trade-off': 'Trade-off',
     tradeOffs: 'Trade-offs', primary: 'Primary metric', tolerance: 'Secondary tolerance (%)',
     deltaAbs: 'Absolute increase', deltaPct: 'Increase (%)', scaled: 'Scaled to 1,000,000 runs',
     energyScope: 'Estimate for one process on a single vCPU, using median CPU and elapsed times.', 'no-gain': 'No demonstrated gain', regressed: 'Regressed',
@@ -67,10 +67,10 @@ function sections(scan, benches, lang, invocation) {
     || a.file.localeCompare(b.file) || a.line - b.line);
   const benchmarkTables = benches.flatMap((b, i) => [
     pairs([[t.verdict, t[b.verdict] ?? b.verdict], [t.equivalent, b.equivalent ? t.yes : t.no],
-      [t.primary, t[b.primary] ?? b.primary], [t.tolerance, b.tolerancePct], [t.method, b.significance?.method], [t.scope, b.mode ? t[`${b.mode}Scope`] : b.scope], [t.runs, b.runs], [t.warmup, b.warmup]], title(b, i)),
-    table([t.metric, t.before, t.after, t.gain, t.verdict, t.category],
+      [t.primary, t[b.primary] ?? b.primary], [t.tolerance, b.tolerancePct], [t.method, b.significance?.method], ['Source CPU / RSS', b.source], [t.scope, b.source === 'self-reported' ? t.selfReportedScope : t[`${b.mode}Scope`] ?? b.scope], [t.runs, b.runs], [t.warmup, b.warmup]], title(b, i)),
+    table([t.metric, t.before, t.after, t.gain, 'p', t.verdict, t.category],
       ['wallMs', 'cpuMs', 'maxRssKb'].map((m) =>
-        [t[m], spread(b.metrics.before[m]), spread(b.metrics.after[m]), val(b.gainPct[m]),
+        [t[m], spread(b.metrics.before[m]), spread(b.metrics.after[m]), val(b.gainPct[m]), val(b.significance?.tests?.[m]?.pValue),
           b.unavailable?.[m] ?? t[b.perMetric?.[m] ?? b.significance?.metrics?.[m]] ?? t.unavailable,
           b.metrics.before[m]?.n && b.metrics.after[m]?.n ? 'measured resource' : 'unavailable']), title(b, i)),
     ...(b.tradeOffs?.length ? [table([t.metric, t.deltaAbs, t.deltaPct],

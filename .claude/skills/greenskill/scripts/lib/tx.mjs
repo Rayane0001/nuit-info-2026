@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { constants, lstatSync, mkdirSync, openSync, closeSync, fchmodSync, fstatSync,
-  readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+  readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { unifiedDiff } from './diff.mjs';
 
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const equal = (a, b) => a.sha256 === b.sha256 && a.mode === b.mode;
 const idPattern = /^[a-f0-9-]{36}$/;
 
 function inspect(path, directory) {
@@ -22,7 +23,7 @@ function readFile(path) {
     const stat = fstatSync(fd);
     if (!stat.isFile()) throw Error(`Expected a regular file: ${path}`);
     const bytes = readFileSync(fd);
-    return { bytes, sha256: hash(bytes), mode: stat.mode & 0o777 };
+    return { bytes, sha256: hash(bytes), mode: stat.mode & 0o7777 };
   } finally {
     closeSync(fd);
   }
@@ -82,9 +83,28 @@ export function begin(files, { root = process.cwd(), label = null } = {}) {
   if (!files.length) throw Error('Specify at least one transaction file');
   const absolute = realpathSync(root);
   const paths = [...new Set(files.map((file) => relative(resolve(root), resolve(root, file))))];
-  const originals = paths.map((path) => ({ path, ...readFile(fileWithin(absolute, path)) }));
+  for (const path of paths) inspect(fileWithin(absolute, path), false);
+  const base = store(absolute, true);
+  const lock = join(base, 'begin-lock');
+  mkdirSync(lock, { mode: 0o700 });
+  try {
+    const pathKey = (path) => process.platform === 'win32' || process.platform === 'darwin' ? path.toLowerCase() : path;
+    const requested = new Set(paths.map(pathKey));
+    for (const id of readdirSync(base).filter((entry) => idPattern.test(entry))) {
+      const existing = join(base, id);
+      inspect(existing, true);
+      const metadata = JSON.parse(readFile(join(existing, 'metadata.json')).bytes);
+      if (metadata.state !== 'open') continue;
+      const held = metadata.files.find(({ path }) => requested.has(pathKey(path)));
+      if (held) throw Error(`File already held by open transaction ${id}: ${held.path}`);
+    }
+    return snapshot(paths.map((path) => ({ path, ...readFile(fileWithin(absolute, path)) })), base, label);
+  } finally { rmSync(lock, { recursive: true, force: true }); }
+}
+
+function snapshot(originals, base, label) {
   const id = randomUUID();
-  const directory = join(store(absolute, true), id);
+  const directory = join(base, id);
   mkdirSync(directory, { mode: 0o700 });
   try {
     const metadata = { id, label, state: 'open', files: originals.map(({ path, sha256, mode }, index) => {
@@ -99,7 +119,7 @@ export function begin(files, { root = process.cwd(), label = null } = {}) {
   }
 }
 
-function restore(path, original, currentHash, root, relativePath) {
+function restore(path, original, current, root, relativePath) {
   const temp = join(dirname(path), `.greenskill-${randomUUID()}.tmp`);
   try {
     const fd = openSync(temp, 'wx', 0o600);
@@ -107,7 +127,7 @@ function restore(path, original, currentHash, root, relativePath) {
       writeFileSync(fd, original.bytes);
       fchmodSync(fd, original.mode);
     } finally { closeSync(fd); }
-    if (readFile(fileWithin(root, relativePath)).sha256 !== currentHash) {
+    if (!equal(readFile(fileWithin(root, relativePath)), current)) {
       throw Error(`File changed during rollback: ${relativePath}`);
     }
     renameSync(temp, path);
@@ -135,24 +155,37 @@ export function transaction(action, id, { root = process.cwd() } = {}) {
       const saved = readFile(join(directory, `original-${index}`));
       if (saved.sha256 !== original.sha256) throw Error(`Invalid snapshot: ${original.path}`);
       return { path, original: { ...original, bytes: saved.bytes }, current, index,
-        changed: current.sha256 !== original.sha256 };
+        changed: !equal(current, original) };
     });
+    if (metadata.state === 'open' && ['status', 'diff'].includes(action)) {
+      metadata.checkpoint = files.map(({ current: { sha256, mode } }) => ({ sha256, mode }));
+      saveMetadata(directory, metadata);
+    }
     if (action === 'status') return { id, state: metadata.state, files: files.map(({ original, changed }) =>
       ({ path: original.path, status: changed ? 'changed' : 'unchanged' })) };
     const changed = files.filter((file) => file.changed);
-    const patch = changed.map(({ original, current }) =>
-      unifiedDiff(original.path.split(sep).join('/'), original.bytes, current.bytes)).join('');
+    const patch = changed.map(({ original, current }) => {
+      const path = original.path.split(sep).join('/');
+      const mode = (item) => (0o100000 | item.mode).toString(8);
+      const modeChange = original.mode === current.mode ? ''
+        : `diff --git ${JSON.stringify('a/' + path)} ${JSON.stringify('b/' + path)}\nold mode ${mode(original)}\nnew mode ${mode(current)}\n`;
+      return modeChange + unifiedDiff(path, original.bytes, current.bytes);
+    }).join('');
     if (action === 'diff') return patch;
     if (action === 'rollback') {
+      const stale = metadata.checkpoint && files.find(({ index, current }) => !equal(current, metadata.checkpoint[index]));
+      if (stale) throw Error(`File changed since the last checkpoint: ${stale.original.path}`);
       const attempt = join(directory, `rejected-${randomUUID()}`);
       mkdirSync(attempt, { mode: 0o700 });
       for (const { index, current } of changed) {
         writeFileSync(join(attempt, `current-${index}`), current.bytes, { flag: 'wx', mode: 0o600 });
       }
+      writeFileSync(join(attempt, 'modes.json'), JSON.stringify(changed.map(({ index, current }) =>
+        ({ index, mode: current.mode }))), { flag: 'wx', mode: 0o600 });
       writeFileSync(join(attempt, '.rejected.patch'), patch, { flag: 'wx', mode: 0o600 });
       const patchPath = join(directory, '.rejected.patch');
       atomicWrite(patchPath, patch);
-      for (const { path, original, current } of changed) restore(path, original, current.sha256, absolute, original.path);
+      for (const { path, original, current } of changed) restore(path, original, current, absolute, original.path);
       metadata.state = 'rolled-back';
       saveMetadata(directory, metadata);
       return { id, state: metadata.state, patch: patchPath };

@@ -28,15 +28,15 @@ export const commands = {
   bench: safe(async (argv) => {
     const { values } = parse(argv, {
       ...strings('before', 'after', 'cmd-before', 'cmd-after', 'manifest', 'runs', 'warmup',
-        'input', 'cwd', 'timeout-ms', 'watts-per-core', 'gco2-per-kwh', 'out', 'primary', 'tolerance', 'region'),
+        'input', 'cwd', 'timeout-ms', 'watts-per-core', 'gco2-per-kwh', 'out', 'primary', 'tolerance', 'min-effect', 'region'),
       rapl: boolean, help: boolean
     });
     if (values.help) {
       console.log(`Usage: gs bench --before A.mjs --after B.mjs | --cmd-before '[...]' --cmd-after '[...]' | --manifest demo.json
 Options: --primary cpuMs|wallMs|maxRssKb (cpuMs, falls back to wallMs)
-         --tolerance PCT (default 5), --runs N, --warmup N, --timeout-ms N, --cwd DIR, --input JSON
+         --tolerance PCT (default 5), --min-effect PCT (default 3), --runs N, --warmup N, --timeout-ms N, --cwd DIR, --input JSON
          --region fr|world (fr), --watts-per-core W (fixed), --gco2-per-kwh G, --rapl, --json, --out FILE
-Exit codes: 0 improved, 1 error, 2 no-gain or regressed, 3 not-equivalent, 4 trade-off`);
+Exit codes: 0 improved, 1 error, 2 no-gain, regressed or insufficient-samples, 3 not-equivalent, 4 trade-off`);
       return 0;
     }
     const data = await benchmark(values);
