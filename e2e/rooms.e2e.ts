@@ -22,12 +22,28 @@ test('Récolement: result, rule, replay on a copy, decision written to an intact
 	await expect(page.getByText(/^part = mises sur ce souvenir ÷ total des mises = \d+ ÷ \d+ =/)).toBeVisible();
 
 	await page.getByRole('button', { name: 'Rejouer un double comptage' }).click();
+	await expect(page.getByText('Enquête : une mise a été comptée deux fois. Trouvez-la.')).toBeVisible();
+
+	const suspectButtons = page.getByRole('button', { name: /^Ligne \d+ :/ });
+	await expect(suspectButtons.first()).toBeVisible();
+	const count = await suspectButtons.count();
+	const bySignature = new Map<string, number[]>();
+	for (let i = 0; i < count; i++) {
+		const name = (await suspectButtons.nth(i).getAttribute('aria-label')) ?? '';
+		const afterColon = name.slice(name.indexOf(':') + 1).trim();
+		bySignature.set(afterColon, [...(bySignature.get(afterColon) ?? []), i]);
+	}
+	const copies = [...bySignature.values()].find((indices) => indices.length === 2);
+	expect(copies).toBeDefined();
+	await suspectButtons.nth(copies![0]).click();
+	await expect(page.getByText(/^Incohérence trouvée en \d+ s, 0 fausse piste\.$/)).toBeVisible();
+
 	const compare = page.getByRole('region', { name: /Comparaison avant et après/ });
 	await expect(compare.getByRole('columnheader', { name: 'Après correction' })).toBeVisible();
 
 	await page.getByLabel('Motif constaté').selectOption('double-clic');
 	await page.getByRole('button', { name: 'Laisser à vérifier' }).click();
-	await expect(page.getByRole('status')).toContainText('Laissée à vérifier');
+	await expect(page.getByRole('main').getByRole('status')).toContainText('Laissée à vérifier');
 	await expect(page.getByText(/^Journal intègre : \d+ écritures? chaînées?/)).toBeVisible();
 	noErrors();
 });

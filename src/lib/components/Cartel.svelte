@@ -9,8 +9,8 @@
 	<h3 id="c-{exhibit.id}">{exhibit.title}</h3>
 	<p class="place">{exhibit.place}</p>
 	<dl class="bet">
-		<div><dt class="mono">Pari pris</dt><dd>{exhibit.betPlaced}</dd></div>
-		<div><dt class="mono">Pari tenu</dt><dd>{exhibit.betWon}</dd></div>
+		<div><dt class="mono">Défi lancé</dt><dd>{exhibit.betPlaced}</dd></div>
+		<div><dt class="mono">Réussi</dt><dd>{exhibit.betWon}</dd></div>
 	</dl>
 	<p class="text">{exhibit.text}</p>
 	{#if exhibit.source.startsWith('https://')}

@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { exhibits, line, memories } from '#lib/collection.ts';
-	import { TICK_MS } from '#lib/clock.ts';
 	import type { Visit } from '#lib/visit.svelte.ts';
 	import { sound } from '#lib/sound.svelte.ts';
 
@@ -8,6 +7,8 @@
 
 	const mirrorTitle = (id?: string) => (id === 'line' ? line.title : exhibits.find((e) => e.id === id)?.title);
 	const choosing = $derived(visit.phase === 'souvenirs');
+	/** The rules show at the line until the visitor has read them or placed a jeton. */
+	let coached = $state(false);
 
 	let heard: { placed: number; alive: number; fin: boolean } | null = null;
 	$effect(() => {
@@ -29,13 +30,14 @@
 
 	<p class="sr-only" aria-live="polite">Souvenirs restants : {visit.alive.length}</p>
 
-	<ul class="frames" style="--tick: {TICK_MS}ms">
+	<ul class="frames">
 		{#each memories as m (m.id)}
 			{@const alive = visit.alive.includes(m.id)}
 			{@const n = visit.jetons[m.id] ?? 0}
-			<li class={m.wall} class:fading={visit.nextOut === m.id} class:frozen={visit.frozen} class:staked={n > 0}>
+			<li class={m.wall} class:staked={n > 0}>
 				{#if alive}
 					<article aria-labelledby="m-{m.id}">
+						{#if n}<p class="protege mono" aria-hidden="true">Protégé{n > 1 ? ` × ${n}` : ''}</p>{/if}
 						<p class="mono inv">{m.inv} · souvenir · {m.wall === 'premiere' ? 'Première fois' : 'Dernière fois'}</p>
 						<h3 id="m-{m.id}">{m.title}</h3>
 						<p class="year mono">{m.year} · plaque de la Nuit {m.year}</p>
@@ -65,14 +67,24 @@
 
 	{#if choosing}
 		<div class="tray" role="group" aria-label="Vos jetons">
+			{#if !coached && !visit.placed}
+				<div class="coach appear" role="region" aria-label="Comment jouer">
+					<p class="mono">Votre inventaire a sauvé {visit.alive.length} souvenirs du futur sur {memories.length}</p>
+					<ol>
+						<li><strong>Un jeton grave un futur</strong> : vous en avez trois, à poser sur les souvenirs qui restent.</li>
+						<li><strong>Les trois sur le même</strong>, c'est « tapis » : vous ouvrez son dossier complet.</li>
+						<li><strong>« Rien ne va plus »</strong> : vos futurs sont gravés sur les plaques des Nuits 2027 — 2046, à côté des mises des autres visiteurs, humains ou IA.</li>
+					</ol>
+					<button class="label-btn accent" onclick={() => (coached = true)}>Compris</button>
+				</div>
+			{/if}
 			<p class="mono">
 				Vos jetons
 				{#each { length: 3 }, i (i)}<span class="dot" class:empty={i >= visit.unplaced}></span>{/each}
 			</p>
-			<button class="label-btn" aria-pressed={sound.on} onclick={() => sound.toggle()}>Son</button>
-			<button class="label-btn" aria-pressed={visit.frozen} onclick={() => (visit.frozen = !visit.frozen)}>{visit.frozen ? 'Le temps est figé' : 'Figer le temps'}</button>
-			<button class="label-btn" onclick={() => visit.mainDuHasard()}>Main du hasard</button>
-			<button class="label-btn accent" onclick={() => visit.rienNeVaPlus()}>Rien ne va plus</button>
+			<button class="label-btn" aria-pressed={sound.on} onclick={() => sound.toggle()}>Son<span class="hint">{sound.on ? 'Activé · cliquer pour couper' : 'Coupé · bruitages des jetons'}</span></button>
+			<button class="label-btn" disabled={!visit.unplaced} onclick={() => visit.mainDuHasard()}>Main du hasard<span class="hint">Le hasard pose vos jetons restants</span></button>
+			<button class="label-btn accent" onclick={() => visit.rienNeVaPlus()}>Rien ne va plus<span class="hint">Valider mes mises et finir</span></button>
 		</div>
 	{/if}
 </section>
@@ -156,21 +168,52 @@
 		cursor: pointer;
 		font-size: 1.4rem;
 	}
+	/* Instant payoff of a jeton: the frame is stamped safe from the clock. */
+	.protege {
+		position: absolute;
+		bottom: 0.9rem;
+		right: 0.7rem;
+		color: var(--vermilion);
+		border: 3px double var(--vermilion);
+		padding: 0.1rem 0.5rem;
+		transform: rotate(6deg);
+		animation: stamp-in 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+	}
 	.kept {
 		color: var(--vermilion);
 		margin-top: 0.9rem;
 	}
-	/* The ink leaves the next memory over one tick; « Figer le temps » holds it. */
-	.fading article {
-		animation: ink-out var(--tick) linear forwards;
+	/* An ink blot spreads where the memory was, then dries. */
+	.erased::before {
+		content: '';
+		position: absolute;
+		inset: 50% auto auto 50%;
+		width: 9rem;
+		aspect-ratio: 1;
+		margin: -4.5rem 0 0 -4.5rem;
+		border-radius: 46% 54% 41% 59% / 55% 43% 57% 45%;
+		background: var(--ink);
+		animation: blot 1.4s ease-out forwards;
+		pointer-events: none;
 	}
-	.frozen article {
-		animation-play-state: paused;
-	}
-	@keyframes ink-out {
+	@keyframes blot {
+		from {
+			transform: scale(0.1) rotate(-20deg);
+			opacity: 0.85;
+		}
 		to {
-			opacity: 0.12;
-			filter: blur(1.5px);
+			transform: scale(1.6) rotate(8deg);
+			opacity: 0.04;
+		}
+	}
+	.erased span {
+		display: inline-block;
+		animation: stamp-in 0.5s 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+	}
+	@keyframes stamp-in {
+		from {
+			transform: scale(2.2) rotate(-8deg);
+			opacity: 0;
 		}
 	}
 	.erased {
@@ -198,6 +241,38 @@
 		align-items: center;
 		gap: 0.6rem;
 	}
+	.tray > .label-btn {
+		flex: 1 1 9.5rem;
+		max-width: 15rem;
+		text-align: left;
+	}
+	/* Each control says what it does, in plain words, under its casino name. */
+	.hint {
+		display: block;
+		margin-top: 0.15rem;
+		font-size: 0.68rem;
+		letter-spacing: 0;
+		text-transform: none;
+		opacity: 0.85;
+	}
+	.coach {
+		flex-basis: 100%;
+		border: 2px solid var(--vermilion);
+		padding: 0.8rem 1rem;
+		display: grid;
+		gap: 0.5rem;
+		justify-items: start;
+	}
+	.coach > .mono {
+		color: var(--vermilion);
+	}
+	.coach ol {
+		margin: 0;
+		padding-left: 1.3rem;
+		display: grid;
+		gap: 0.3rem;
+		max-width: 48rem;
+	}
 	.tray p {
 		margin-right: auto;
 		display: flex;
@@ -205,10 +280,9 @@
 		align-items: center;
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.fading article {
+		.erased::before,
+		.erased span {
 			animation: none;
-			outline: 1px dashed var(--vermilion);
-			outline-offset: -6px;
 		}
 	}
 </style>

@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Mise } from '#lib/ledger.ts';
-import { MOTIFS, MOTIF_LABELS, countAVerifier, replayDoubleCount, shortMiseRef } from '#lib/recolement.ts';
+import { MOTIFS, MOTIF_LABELS, countAVerifier, replayDoubleCount, shortMiseRef, suspects } from '#lib/recolement.ts';
 
 const ids = ['glacier', 'plastique', 'toit'];
 const t1 = '11111111-1111-1111-1111-111111111111';
 const t2 = '22222222-2222-2222-2222-222222222222';
 const mise = (ticket: string, jeton: number, memory: string, source: Mise['source'] = 'humain'): Mise => ({ ticket, jeton, memory, source });
+const seeded = (seed: number) => () => {
+	seed = (seed * 1664525 + 1013904223) >>> 0;
+	return seed / 0x100000000;
+};
 
 describe('countAVerifier', () => {
 	it('counts mise_refs whose latest decision is a_verifier', () => {
@@ -53,5 +57,46 @@ describe('labels and formatting', () => {
 	it('maps every fixed motif to a French label and shortens mise_ref', () => {
 		for (const m of MOTIFS) expect(MOTIF_LABELS[m].length).toBeGreaterThan(5);
 		expect(shortMiseRef(`${t1}:2`)).toBe('11111111:2');
+	});
+});
+
+describe('suspects', () => {
+	const ledger = Array.from({ length: 12 }, (_, i) =>
+		mise(`${String(i + 1).padStart(8, '0')}-0000-0000-0000-000000000000`, (i % 3) + 1, ids[i % ids.length], i % 2 ? 'ia' : 'humain')
+	);
+	const ref = `${ledger[2].ticket}:${ledger[2].jeton}`;
+
+	it('includes both copies of the replayed mise without duplicating any other row or mutating input', () => {
+		const input = [...ledger, { ...ledger[5] }];
+		const snap = structuredClone(input);
+		const rows = suspects(input, ref, 8, seeded(7));
+		expect(input).toEqual(snap);
+		expect(rows).toHaveLength(8);
+		const counts = new Map<string, number>();
+		for (const r of rows) {
+			const k = `${r.ticket}:${r.jeton}`;
+			counts.set(k, (counts.get(k) ?? 0) + 1);
+		}
+		expect(counts.get(ref)).toBe(2);
+		for (const [k, c] of counts) if (k !== ref) expect(c).toBe(1);
+		const copies = rows.filter((r) => `${r.ticket}:${r.jeton}` === ref);
+		expect(copies[0]).toEqual(ledger[2]);
+		expect(copies[0]).not.toBe(copies[1]);
+	});
+
+	it('returns fewer rows when the ledger is small and respects custom n', () => {
+		expect(suspects([ledger[2]], ref, 8, seeded(1))).toHaveLength(2);
+		expect(suspects(ledger.slice(0, 3), ref, 8, seeded(1))).toHaveLength(4);
+		expect(suspects(ledger, ref, 5, seeded(1))).toHaveLength(5);
+	});
+
+	it('is deterministic with a seeded random and varies across seeds', () => {
+		expect(suspects(ledger, ref, 8, seeded(42))).toEqual(suspects(ledger, ref, 8, seeded(42)));
+		expect(suspects(ledger, ref, 8, seeded(42))).not.toEqual(suspects(ledger, ref, 8, seeded(99)));
+	});
+
+	it('fails loudly on an unknown miseRef or n < 2', () => {
+		expect(() => suspects(ledger, `${t1}:9`, 8)).toThrow(/Unknown mise_ref/);
+		expect(() => suspects(ledger, ref, 1)).toThrow(/n >= 2/);
 	});
 });

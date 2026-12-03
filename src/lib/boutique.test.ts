@@ -4,6 +4,11 @@ import { catalogue } from '#lib/server/catalogue.ts';
 
 const bySlug = (slug: string) => catalogue.find((p) => p.slug === slug)!;
 
+it('reads the beginner brief as a sentence, without Decathlon’s capitals', () => {
+	expect(brief(bySlug('chaussettes'), 'debutant')).toMatch(/^Conçu pour le joueur de tennis débutant souhaitant/);
+	expect(brief(bySlug('velo-gravel'), 'debutant')).toMatch(/^Notre nouvelle gamme/);
+});
+
 describe('every product file', () => {
 	it('loads both défi products', () => expect(catalogue.map((p) => p.slug).sort()).toEqual(['chaussettes', 'velo-gravel']));
 

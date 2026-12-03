@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { api } from '#lib/api.ts';
+	import { passport } from '#lib/passport.svelte.ts';
 	import { LEVELS, euros, levelGap, picture, type Level } from '#lib/boutique.ts';
 	import ProductModule from '#lib/components/ProductModule.svelte';
 
@@ -71,7 +72,7 @@
 		<fieldset>
 			<legend class="mono">Votre niveau</legend>
 			{#each Object.entries(LEVELS) as [id, label] (id)}
-				<label class="choice"><input type="radio" name="niveau" value={id} bind:group={level} /> {label}</label>
+				<label class="choice"><input type="radio" name="niveau" value={id} bind:group={level} onchange={() => passport.stamp('boutique')} /> {label}</label>
 			{/each}
 		</fieldset>
 		<div class="modes" role="group" aria-label="Mode de lecture">
@@ -87,7 +88,7 @@
 			<p role="alert">{summaryError}</p>
 		{:else if summary}
 			<p class="brief-text">{summary.text}</p>
-			<p class="mono by">{summary.by === 'ia' ? 'Reformulé par une IA à partir de la fiche, sans chiffre ajouté' : `Extrait de la fiche — IA indisponible (${summary.reason})`}</p>
+			<p class="mono by">{summary.by === 'ia' ? 'Reformulé par une IA à partir de la fiche, sans chiffre ajouté' : 'Texte repris tel quel de la fiche Decathlon : la reformulation par IA n’a pas répondu.'}</p>
 		{:else}
 			<p class="mono">Le vendeur relit la fiche…</p>
 		{/if}

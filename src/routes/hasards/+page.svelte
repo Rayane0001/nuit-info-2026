@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api } from '#lib/api.ts';
 	import { bluff } from '#lib/collection.ts';
+	import { passport } from '#lib/passport.svelte.ts';
 	import { PASTILLE_KEY, bluffRate, deal, wins, type Call, type Round } from '#lib/bluff.ts';
 
 	const ROUNDS = 3;
@@ -30,6 +31,7 @@
 
 	$effect(() => {
 		if (won) localStorage.setItem(PASTILLE_KEY, '1');
+		if (over) passport.stamp('hasards');
 	});
 
 	function play(call: Call) {

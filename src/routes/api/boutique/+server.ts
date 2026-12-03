@@ -39,6 +39,7 @@ export async function GET(event) {
 		cache.set(key, text);
 		return json({ text, by: 'ia' });
 	} catch (e) {
+		console.warn(`Boutique ${key}: résumé de secours —`, (e as Error).message);
 		return json({ text: brief(p, level), by: 'secours', reason: (e as Error).message });
 	}
 }
