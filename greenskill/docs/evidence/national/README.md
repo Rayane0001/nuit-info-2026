@@ -2,7 +2,7 @@
 
 - **Commit analysé :** `e5e31e3` (`feat(cameleon): Boutique du musée…`), l'application « Inventaire avant oubli » (SvelteKit + Cloudflare D1).
 - **Isolement :** toutes les expériences ont tourné dans une copie `git archive e5e31e3` sous `/tmp`. **`src/` n'est modifié dans aucune branche** : la correction est livrée sous forme de patch (`01-registre-lectures-bornees.patch`), à appliquer ou non par l'équipe.
-- **Méthode de détection :** le détecteur v1 (`node .claude/skills/greenskill/scripts/detect.mjs src`, 8 signalements) puis une lecture manuelle des routes serveur, des requêtes D1, du polling et des données envoyées au navigateur. Le correctif déjà retenu dans `docs/greenskill-rapport.md` (hachage du journal en `Promise.all`) est exclu.
+- **Méthode de détection :** le détecteur v1 (`node greenskill/skill/scripts/detect.mjs src`, 8 signalements) puis une lecture manuelle des routes serveur, des requêtes D1, du polling et des données envoyées au navigateur. Le correctif déjà retenu dans `greenskill/docs/rapport.md` (hachage du journal en `Promise.all`) est exclu.
 
 ## Constat retenu : `GET /api/registre` relit tout le registre à chaque audit
 
@@ -85,7 +85,7 @@ Contrôle par mutation : si l'on remplace le résultat corrigé du rejeu par le 
 Prérequis : Node ≥ 23.5 (retrait natif des types et `node:sqlite` avec `stat`), mesuré avec v26.13.0. Les commandes se lancent depuis la racine du dépôt.
 
 ```sh
-R=$PWD; E=$R/docs/greenskill/evidence/national
+R=$PWD; E=$R/greenskill/docs/evidence/national
 mkdir -p /tmp/gs/avant /tmp/gs/apres
 git archive e5e31e3 | tar -x -C /tmp/gs/avant
 git archive e5e31e3 | tar -x -C /tmp/gs/apres

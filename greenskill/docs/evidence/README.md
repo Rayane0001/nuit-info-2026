@@ -1,16 +1,19 @@
 # Evidence — provenance and paths
 
-Every raw file in this folder (JSON, logs, patch, HTML/JSON report, national bench harness) was
-produced at commit **`4c01ed2`**, before GreenSkill moved into `greenskill/`. The files were moved
-**byte-identical** with `git mv`; paths written inside them (`commands.reproduce`,
-`invokedFrom`, `root`, log headers, the national README) record that **pre-move layout** on
-purpose and were not rewritten.
+The raw evidence in this folder was produced at commit **`4c01ed2`**, before GreenSkill moved
+into `greenskill/`, and moved with `git mv`.
 
-`logs/skill-discovery.txt` is newer (written after the move): it records the headless Claude Code runs
-that check the skill is discovered through the `.claude/skills/greenskill` symlink.
-
-Check it: for each file here except `README.md` and `logs/skill-discovery.txt`, `git hash-object <new path>` equals
-`git rev-parse 4c01ed2:docs/greenskill/evidence/<same relative path>` (25/25 identical).
+- **Byte-identical to `4c01ed2` (24 data files):** every file under `demos/`, `logs/`
+  (except `skill-discovery.txt`) and `national/` (except `national/README.md`), plus
+  `scan-demos.json`, `scan-src.json` and `rapport-greenskill.{html,json}`. Paths written inside
+  them (`commands.reproduce`, `invokedFrom`, `root`, log headers) record the **pre-move layout**
+  on purpose and were not rewritten. Check: `git hash-object <new path>` equals
+  `git rev-parse 4c01ed2:docs/greenskill/evidence/<same relative path>` for all 24.
+- **`national/README.md`:** documentation, path-only fix. Its reproduction command
+  (`E=$R/greenskill/docs/evidence/national`), detector command and rapport link now use the new
+  layout. Nothing else changed.
+- **Added after the move:** this `README.md` and `logs/skill-discovery.txt` (headless Claude Code
+  runs that check the skill is discovered through the `.claude/skills/greenskill` symlink).
 
 ## Old → new paths
 
@@ -37,6 +40,5 @@ $GS scan src --format json --out /tmp/scan-src.json
 $GS report --scan /tmp/scan-demos.json --bench /tmp/py-list-membership.json --format html --lang fr --out /tmp/rapport.html
 ```
 
-National bench (`national/README.md`, section « Reproduire »): run the same commands with
-`E=$R/greenskill/docs/evidence/national` instead of `E=$R/docs/greenskill/evidence/national`.
-The harness takes every path as an argument, so nothing else changes.
+National bench: follow `national/README.md`, section « Reproduire » (already uses the new
+paths; the harness takes every path as an argument).
