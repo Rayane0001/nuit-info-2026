@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { onNavigate } from '$app/navigation';
 	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import { STAMPS, passport } from '#lib/passport.svelte.ts';
@@ -7,6 +8,11 @@
 	let { children } = $props();
 
 	onMount(() => passport.load(localStorage));
+	// Rooms turn like the pages of a catalogue (View Transitions API; browsers without it just cut).
+	onNavigate((nav) => {
+		if (!document.startViewTransition || nav.from?.url.pathname === nav.to?.url.pathname) return;
+		return new Promise((resolve) => document.startViewTransition(async () => (resolve(), await nav.complete)));
+	});
 	$effect(() => {
 		if (!passport.fresh) return;
 		const t = setTimeout(() => (passport.fresh = null), 4000);

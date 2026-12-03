@@ -138,6 +138,29 @@ a:hover {
 	box-shadow: inset 0 0 0 1.5px var(--vermilion);
 }
 
+/* Between rooms: the old page slides off like a turned catalogue leaf, the new one settles in. */
+@media (prefers-reduced-motion: no-preference) {
+	::view-transition-old(root) {
+		animation: leaf-out 0.45s cubic-bezier(0.6, 0, 0.8, 0.4) both;
+		transform-origin: left center;
+	}
+	::view-transition-new(root) {
+		animation: leaf-in 0.5s 0.1s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+	}
+}
+@keyframes leaf-out {
+	to {
+		transform: perspective(1600px) rotateY(-28deg) translateX(-8%);
+		opacity: 0;
+	}
+}
+@keyframes leaf-in {
+	from {
+		transform: translateX(6%);
+		opacity: 0;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,
