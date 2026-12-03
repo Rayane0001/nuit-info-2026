@@ -21,7 +21,7 @@
 - `src/lib/server/db.ts`: D1 access + rate limits; `migrations/`: schema.
 - API: `/api/billets`, `/api/mises`, `/api/bluff`, `/api/registre`; MCP: `src/lib/server/mcp.ts` at `/mcp`.
 - Rooms: `/hasards` (CGI), `/recolement` (BGH), `/boutique` (Decathlon: `src/lib/boutique.ts` normalize + layout, `src/lib/server/catalogue.ts` loads every JSON).
-- Tests: `src/**/*.test.ts` (Vitest), `e2e/` (Playwright jury path + MCP attacks), `.claude/skills/greenskill/scripts/*.test.mjs`.
+- Tests: `src/**/*.test.ts` (Vitest), `e2e/` (Playwright jury path + MCP attacks), `node --test .claude/skills/greenskill/scripts/` (skill) and `node --test tools/greenskill/test/` (GreenSkill demos + packaged zip).
 
 ## Next Priorities
 1. `wrangler login` → create D1, deploy from `main`, put the URL in README.

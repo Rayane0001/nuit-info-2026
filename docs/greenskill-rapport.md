@@ -1,38 +1,160 @@
-# GreenSkill — rapport sur notre propre code
+# GreenSkill — rapport pour le jury (défi Salvia)
 
-Skill : [`.claude/skills/greenskill/`](../.claude/skills/greenskill/SKILL.md) · invocation : `/greenskill-analyser` ou « réduis la consommation de src ».
-Règle : **pas de gain mesuré et de tests verts, pas de correctif conservé.**
+Skill : [`.claude/skills/greenskill/`](../.claude/skills/greenskill/SKILL.md) · invocation :
+`/greenskill-analyser` ou « réduis la consommation de … » · mode d'emploi :
+[`docs/greenskill/README.md`](greenskill/README.md).
 
-## Passe du 3 décembre 2026 sur `src/`
+Règle du skill : **pas de gain mesuré, d'équivalence prouvée et de tests verts, pas de correctif
+gardé.** Tous les chiffres ci-dessous viennent de fichiers JSON bruts versionnés ; aucun n'est
+retapé à la main.
 
-`node .claude/skills/greenskill/scripts/detect.mjs src` : 8 signalements.
+## 1. Le problème
 
-### 1. Correctif conservé — `src/lib/ledger.ts`, `firstBroken` (règle `ts-await-in-loop`)
+Un assistant de code qui « optimise » sans mesurer produit des changements plausibles, parfois
+plus lents, parfois faux. Les analyseurs verts existants signalent des motifs mais ne prouvent
+pas le gain et ne savent pas si le motif compte vraiment pour la charge réelle.
 
-La vérification d'intégrité du journal du Récolement calculait l'empreinte SHA-256 de chaque écriture l'une après l'autre (`await` dans la boucle), alors que ces empreintes sont indépendantes : seul le chaînage `prev_hash` dépend de l'ordre, et il se vérifie sur les valeurs stockées.
+## 2. L'approche : détecter par script, trier par Claude, décider par la mesure
 
-Correctif : `Promise.all(rows.map(entryHash))`, puis un parcours synchrone de la chaîne.
+1. **Détection hors contexte LLM.** `gs scan` (Node, zéro dépendance) lexe le code (commentaires
+   et chaînes masqués), repère les boucles et applique 44 règles sur 12 langages. Lecture seule,
+   jamais d'exécution du code cible, ne suit pas les liens symboliques hors de la racine.
+2. **Tri sémantique par Claude.** Chaque constat reçoit un verdict : *réel*, *faux positif* ou
+   *pas rentable*, avec la charge qui le justifie (ce qui grandit, combien).
+3. **Correctif transactionnel.** `gs tx begin` sauvegarde les fichiers, Claude fait l'édition
+   minimale, les tests du projet tournent (commande validée par l'utilisateur).
+4. **Mesure protégée par l'équivalence.** `gs bench` : un processus neuf par essai, avant/après
+   alternés, 15 essais + 3 de chauffe, médiane et IQR sur temps mur, CPU et RSS max. Si les
+   sorties diffèrent, verdict `not-equivalent`. Amélioration seulement si les IQR ne se
+   recouvrent pas.
+5. **Décision.** `improved` → gardé ; `trade-off` (une autre ressource se dégrade de plus de 5 %)
+   → présenté à l'utilisateur, gardé seulement s'il l'accepte ; sinon `gs tx rollback`.
 
-| Mesure (`measure.mjs`, 30 exécutions, 3 d'échauffement, journal de 500 écritures) | Avant | Après |
+### Architecture
+
+```
+SKILL.md (≈5 Ko, 4 modes)  ──►  reference/*.md, catalogue.md   (chargés à la demande)
+scripts/gs.mjs scan|rules|langs ─ lib/{lexer,walk,scan,format} + rules/<langage>.mjs
+               bench|tx|report ── lib/cli-measure ─ {bench,stats,tx,diff,energy,report}
+                                                   energy-factors.json, prior-art.json
+```
+
+### Travaux antérieurs
+
+[creedengo](https://github.com/green-code-initiative/creedengo-rules-specifications) (ex-ecoCode,
+GPL-3.0) est la référence des règles d'éco-conception (plugins SonarQube). Nos règles indiquent
+l'équivalent creedengo quand il existe (ex. `cs.string-concat-loop` ↔ GCI75,
+`py.query-in-loop` ↔ GCI72, `sql.select-star` ↔ GCI74, `java.regex-in-loop` ↔ GCI77,
+`py.concat-loop` ↔ GCI105). **Ce que GreenSkill ajoute :** aucune infrastructure (pas de
+SonarQube, zéro dépendance), le tri par Claude selon la charge réelle, la correction elle-même,
+la mesure protégée par l'équivalence, et le retour arrière automatique.
+
+## 3. Preuves sur des démos contrôlées
+
+Sept démos (`tools/greenskill/demos/`), chacune avec un avant et un après qui produisent une
+sortie identique. Commande : `gs bench --manifest <demo>/demo.json` (15 essais, 3 de chauffe).
+JSON bruts : [`docs/greenskill/evidence/demos/`](greenskill/evidence/demos/). Machine : Intel
+i5-1135G7, Linux 7.2, Node 26.13, 2026-12-03. Valeurs : médiane [p25–p75]. Le CPU est lu par
+GNU `time` au pas de 10 ms.
+
+| Démo (règle) | Temps mur ms | CPU ms | RSS max Kio | Verdict |
+|---|---|---|---|---|
+| `cs-string-concat` (`cs.string-concat-loop`, exemple du sujet) | 394,3 [389,4–399,7] → 29,6 [29,3–30,3] | 380 → 20 | 35 284 → 29 648 | **improved** |
+| `java-string-concat-loop` | 263,1 [261,1–270,4] → 23,7 [22,9–24,9] | 290 → 30 | 303 720 → 39 576 | **improved** |
+| `py-sqlite-n-plus-one` (`py.query-in-loop`) | 332,1 [310,3–339,0] → 158,9 [155,0–165,7] | 320 → 150 | 31 896 → 31 896 | **improved** |
+| `js-await-in-loop` (HTTP local, `Promise.all`) | 385,1 [383,6–389,3] → 128,5 [123,7–130,5] | 190 → 140 | 81 196 → 83 720 (+3,1 %, sous la tolérance) | **improved** |
+| `c-strlen-loop` compilé `-O0` | 277,0 [273,1–283,7] → 2,4 [2,2–2,5] | 270 → 0 | 1 816 → 1 816 | **improved** |
+| `c-strlen-loop` compilé `-O2` | 2,4 [2,2–2,6] → 2,2 [2,0–2,4] | 0 → 0 | 1 816 → 1 816 | **no-gain** (le compilateur sort déjà `strlen` de la boucle) |
+| `py-list-membership` (`set`) | 530,9 [489,6–534,5] → 17,8 [17,5–18,0] | 520 → 10 | 10 756 → 13 444 (**+25,0 %**) | **trade-off** |
+| `js-json-deep-clone` (clone récursif) | 106,9 [105,3–110,6] → 66,2 [64,9–67,2] | 100 → 70 | 68 564 → 75 588 (**+10,2 %**) | **trade-off** |
+
+Équivalence : sorties identiques (empreinte SHA-256 de stdout) pour toutes les démos. Le scan
+des démos (`evidence/scan-demos.json`) signale exactement un constat par fichier « avant » et
+aucun sur les fichiers « après » ; un test le vérifie (`node --test tools/greenskill/test/`).
+Rapport HTML : [`evidence/rapport-greenskill.html`](greenskill/evidence/rapport-greenskill.html).
+
+## 4. Sur le projet national (« Inventaire avant oubli »)
+
+Détail et reproduction : [`evidence/national/README.md`](greenskill/evidence/national/README.md).
+Constat retenu : `GET /api/registre` relisait **toutes** les mises (balayage complet + tri) et
+les envoyait au navigateur, qui n'en affiche que 10. Le correctif (fourni en patch, `src/` non
+modifié) lit les totaux, les 10 dernières mises et la première mise du souvenir en tête. Mesure
+sur le vrai code et le vrai schéma (`node:sqlite`, 31 essais, 5 de chauffe), équivalence de ce
+qu'affiche la page vérifiée à chaque essai :
+
+| Visites / mises | Octets de la réponse | Lignes balayées par SQLite | Serveur ms (médiane) |
+|---|---|---|---|
+| 100 / 300 | 35 365 → 7 546 | 318 → 41 | 0,51 → 0,25 |
+| 1 000 / 3 000 | 300 582 → 7 570 | 3 018 → 42 | 4,24 → 0,30 |
+| 10 000 / 30 000 | 2 951 132 → 7 577 | 30 018 → 46 | 41,53 → 0,37 |
+
+Tests de l'appli sur la copie patchée : 36/36 (dont un test oracle sur 200 registres aléatoires),
+`svelte-check` 0 erreur. Le nombre de lignes facturées par D1 en production **n'a pas été
+mesuré** (le D1 local ne le renvoie pas). Neuf autres pistes ont été examinées et écartées avec
+leur raison (même document).
+
+### Tri du scan v2 de `src/`
+
+`gs scan src` (`evidence/scan-src.json`) : 46 fichiers analysés, 6 non pris en charge, 4 constats,
+35 ms.
+
+| Constat | Règle | Verdict | Raison |
+|---|---|---|---|
+| `src/lib/clock.ts:27` `alive.splice(alive.indexOf(id), 1)` | `js.find-in-loop` | **pas rentable** | `alive` ≤ 7 souvenirs (`collection.json`) ; l'ordre du tableau compte, un `Set` compliquerait sans gain mesurable. |
+| `src/lib/clock.test.ts:8` | `js.find-in-loop` | **pas rentable** | Fichier de test, même tableau de 7. |
+| `src/lib/components/Memories.svelte:34` `visit.alive.includes(m.id)` | `js.find-in-loop` | **pas rentable** | 7 × 7 = 49 comparaisons par rendu, taille fixée par la collection. |
+| `src/lib/server/catalogue.ts:6` regex dans `map` | `js.regex-in-loop` | **faux positif en pratique** | Exécuté une seule fois, au chargement du module, sur 2 fichiers produits : 2 évaluations de la regex au total. |
+
+Historique (v1, déjà sur `main`) : le hachage du journal du Récolement (`src/lib/ledger.ts`)
+est passé en `Promise.all` ; mesuré alors avec l'outil v1 (`measure.mjs`, 30 essais, journal de
+500 écritures) : médiane 15,08 → 7,09 ms, tests 24/24.
+
+## 5. Énergie et carbone : des estimations, pas des mesures
+
+GreenSkill **mesure** temps, CPU et mémoire. L'énergie et le CO₂e sont **estimés** à partir de
+ces mesures (modèle d'un vCPU) avec des facteurs sourcés (`scripts/energy-factors.json`,
+consultés le 2026-12-03) :
+
+- puissance par vCPU = 0,74 W + utilisation × (3,5 − 0,74) W, utilisation = CPU / temps mur
+  plafonnée à 1 — constantes AWS de [Cloud Carbon Footprint](https://www.cloudcarbonfootprint.org/docs/methodology/) ;
+- France : **51,9 gCO₂e/kWh** (ADEME Base Empreinte, mix moyen 2024, cycle de vie) ; monde
+  (`--region world`) : **445 gCO₂/kWh** (AIE, Electricity 2025, données 2024, émissions directes).
+
+Par exécution, les écarts sont de l'ordre du microgramme. Pour donner un ordre de grandeur, le
+tableau les **extrapole à 1 million d'exécutions** (estimation mise à l'échelle, pas une prévision) :
+
+| Démo | kWh / 1 M exécutions (avant → après) | gCO₂e / 1 M exécutions, France |
 |---|---|---|
-| Médiane | 15,079 ms | 7,089 ms |
-| Delta tas (`heapUsed`) | −113 968 octets | −160 octets |
-| **Gain** | | **52,99 %** |
+| `cs-string-concat` | 0,372 → 0,021 | 19,3 → 1,1 |
+| `java-string-concat-loop` | 0,256 → 0,023 | 13,3 → 1,2 |
+| `py-list-membership` (compromis mémoire) | 0,508 → 0,011 | 26,4 → 0,6 |
+| `py-sqlite-n-plus-one` | 0,314 → 0,148 | 16,3 → 7,7 |
+| `js-await-in-loop` | 0,225 → 0,125 | 11,7 → 6,5 |
+| `js-json-deep-clone` (compromis mémoire) | 0,099 → 0,064 | 5,1 → 3,3 |
+| `c-strlen-loop` `-O0` | 0,264 → 0,000 | 13,7 → 0,0 |
 
-Non-régression : `detect.mjs` ne signale plus `ledger.ts` ; `npx vitest run` 24/24 (dont la détection d'une chaîne rompue), `node --test .claude/skills/greenskill/scripts/` vert.
+Statut : **estimation (facteurs sourcés)**. RAPL (compteurs d'énergie du processeur) :
+**non disponible** pour ces mesures (option `--rapl`, nécessite l'accès à
+`/sys/class/powercap`). Le modèle ignore mémoire, réseau, disque et fabrication du matériel.
+Pour la démo réseau, l'essentiel de l'économie (allers-retours) se fait sur d'autres machines et
+n'est pas estimé.
 
-### 2. Faux positif corrigé dans le détecteur — `svelte-effect-write-read` (4 signalements sur `src/routes/hasards/+page.svelte`)
+## 6. Coût du skill lui-même
 
-L'effet qui charge la réplique du croupier **écrit** `patter` et `failure` sans jamais les lire ; le détecteur prenait chaque affectation pour une lecture de l'autre. Le détecteur ne retient désormais comme lecture qu'une mention qui n'est pas une affectation. Un cas propre « écriture seule, y compris dans un `.then` » a été ajouté au test : il échouait avant la correction, il passe après. Les fixtures de la règle déclenchent toujours.
+- Le scan tourne dans un script : 35 ms pour `src/` (121 Ko lus), 15 ms pour les démos.
+- Ce qui entre dans le contexte de Claude, estimé à octets / 4 : `SKILL.md` 5,2 Ko ≈ 1 300
+  tokens ; sortie texte du scan de `src/` 738 o ≈ 185 tokens (JSON : 3,4 Ko ≈ 840 tokens) ;
+  plus les extraits ouverts (±15 lignes par constat). Les références (≈ 8 Ko) et le catalogue
+  (16 Ko) ne sont lus qu'au besoin.
+- Suite de tests du skill hors ligne : 78 tests en ≈ 7 s.
 
-### 3. Signalements examinés et laissés en l'état (justifiés)
+## 7. Limites
 
-| Fichier | Règle | Pourquoi on ne corrige pas |
-|---|---|---|
-| `src/lib/visit.svelte.ts:89` | `ts-await-in-loop` | Trois mises au plus, envoyées dans l'ordre exprès : la dernière réponse contient alors le registre avec toutes les mises du visiteur, et l'on ne sollicite pas trois fois la limite de débit à la même milliseconde. |
-| `src/lib/server/mcp.ts:59` | `ts-find-in-loop` | `includes` sur 7 souvenirs pour 7 souvenirs : 49 comparaisons, taille fixée par la collection. Un `Set` ajouterait du code sans gain mesurable. |
-| `src/lib/ledger.test.ts:49` | `ts-await-in-loop` | Le test construit une chaîne : chaque empreinte dépend de la précédente, l'ordre est obligatoire. |
-
-## Coût du skill lui-même
-
-`tokens ≈ octets lus et produits dans le contexte / 4` : `SKILL.md` (2 456 o) + sortie JSON de `detect.mjs` (≈ 1 600 o) + extraits inspectés (≈ 3 500 o) + modules de mesure (≈ 1 500 o) + diff émis (823 o) ≈ 9 900 o, soit **≈ 2 500 tokens** pour cette passe. La détection elle-même tourne dans un script, hors contexte.
+- Détection par lexème et motifs, pas par analyse de types : des faux positifs restent possibles,
+  d'où le tri obligatoire par Claude.
+- Go, PHP, Rust et C++ : fixtures statiques seulement, aucune démo exécutée.
+- Les démos sont des programmes courts : le démarrage du processus pèse dans le temps mur.
+- Une démo à `-O2` montre que le compilateur peut annuler le gain : il faut mesurer le binaire
+  réellement livré.
+- Les volumes du projet national (100 à 10 000 visites) sont des scénarios, pas une fréquentation
+  observée.

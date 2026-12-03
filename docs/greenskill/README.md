@@ -1,0 +1,80 @@
+# GreenSkill — `/greenskill-analyser`
+
+Skill Claude Code qui **détecte**, **corrige** et **mesure** le code gaspilleur de ressources
+(CPU, mémoire, E/S, réseau, base de données, rendu) dans n'importe quel dépôt. Un correctif n'est
+gardé que si un banc avant/après, protégé par une vérification d'équivalence, prouve un gain
+et que les tests restent verts.
+
+- Skill : [`.claude/skills/greenskill/`](../../.claude/skills/greenskill/SKILL.md) (Node ≥ 20, **zéro dépendance**)
+- Rapport jury : [`docs/greenskill-rapport.md`](../greenskill-rapport.md)
+- Rapport HTML généré : [`evidence/rapport-greenskill.html`](evidence/rapport-greenskill.html)
+- Démonstration sur le projet national : [`evidence/national/README.md`](evidence/national/README.md)
+
+## Installation
+
+**Copie du dossier** (par projet ou pour tous vos projets) :
+
+```sh
+cp -R .claude/skills/greenskill  <autre-dépôt>/.claude/skills/greenskill-analyser
+cp -R .claude/skills/greenskill  ~/.claude/skills/greenskill-analyser
+```
+
+**Archive** : `tools/greenskill/package.sh [DOSSIER]` produit `greenskill-analyser.zip`
+(dans `/tmp` par défaut, jamais dans le dépôt). Le dossier y est renommé `greenskill-analyser/`
+pour respecter la spécification agentskills.io (nom = dossier). Décompresser dans
+`.claude/skills/` ou `~/.claude/skills/`.
+
+## Utilisation
+
+Dans Claude Code : `/greenskill-analyser audit src` ou simplement
+« réduis la consommation de `src/lib` ». Sans mode, le skill fait un **audit**.
+
+| Mode | Ce qu'il fait | Modifie le code ? |
+|---|---|---|
+| `audit` | `gs scan` (script, hors contexte LLM) puis tri par Claude : **réel / faux positif / pas rentable**, avec la charge qui justifie le verdict | non |
+| `fix` | sur autorisation explicite et périmètre donné : transaction `gs tx`, correctif minimal, tests du projet, `gs bench` avant/après ; gardé si **amélioré**, compromis présenté à l'utilisateur, sinon **rollback** | oui, réversible |
+| `bench` | mesure seule : processus neuf par essai, avant/après alternés, 15 essais + 3 de chauffe, médiane et IQR, CPU / mur / RSS max | non |
+| `report` | rapport HTML/JSON/Markdown, FR ou EN, à partir des JSON de scan et de banc | non |
+
+Les scripts s'utilisent aussi sans Claude :
+
+```sh
+GS="node .claude/skills/greenskill/scripts/gs.mjs"
+$GS scan src                     # texte ; --json ou --format sarif
+$GS bench --manifest tools/greenskill/demos/py-list-membership/demo.json
+$GS report --scan scan.json --bench b.json --format html --lang fr --out rapport.html
+```
+
+## Langages
+
+| Langage | Règles | Statut |
+|---|---|---|
+| JavaScript, TypeScript, Svelte | 10 (+1 Svelte) | **vérifié à l'exécution** (démos JS mesurées) + fixtures |
+| Python | 7 | **vérifié à l'exécution** (2 démos) + fixtures |
+| C# | 5 | **vérifié à l'exécution** (démo .NET 10) + fixtures |
+| Java | 6 | **vérifié à l'exécution** (démo) + fixtures |
+| C | 3 | **vérifié à l'exécution** (démo `-O0` et `-O2`) + fixtures |
+| SQL | 5 | testé statiquement (fixtures) ; mesuré sur le projet national |
+| Go, PHP, Rust, C++ | 2 chacun | **expérimental** : fixtures statiques seulement |
+
+Catalogue complet (avec l'équivalent creedengo quand il existe) :
+[`catalogue.md`](../../.claude/skills/greenskill/catalogue.md).
+
+## Scénario de démo (≤ 2 min)
+
+1. `/greenskill-analyser audit tools/greenskill/demos` → 7 constats, un par démo, triés par Claude.
+2. `$GS bench --manifest tools/greenskill/demos/cs-string-concat/demo.json` → l'exemple du sujet
+   (concaténation C# en boucle → `StringBuilder`) : CPU médian 380 → 20 ms, verdict `improved`.
+3. Même chose sur `py-list-membership` → verdict **`trade-off`** : CPU −98 % mais RSS +25 % ;
+   le skill montre le compromis et demande avant de garder.
+4. `c-strlen-loop/demo-O2.json` → **`no-gain`** : à `-O2` le compilateur fait déjà le travail.
+   Le skill le dit au lieu d'inventer un gain.
+5. Ouvrir `evidence/rapport-greenskill.html`, puis `evidence/national/README.md` : sur le projet
+   national, `/api/registre` passe de 2,95 Mo à 7,6 Ko à 10 000 visites.
+
+## Tests
+
+```sh
+node --test .claude/skills/greenskill/scripts/   # moteur + mesure (npm run test:skill)
+node --test tools/greenskill/test/               # démos signalées/propres, archive portable
+```
