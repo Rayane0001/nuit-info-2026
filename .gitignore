@@ -1,0 +1,21 @@
+# Local notes & tool config
+notes-*.md
+.impeccable/
+
+# Dependencies & build
+node_modules/
+dist/
+build/
+.next/
+.vite/
+
+# Secrets & deploy metadata
+.env
+.env.*
+!.env.example
+.vercel/
+.wrangler/
+
+# OS / editor
+.DS_Store
+Thumbs.db
