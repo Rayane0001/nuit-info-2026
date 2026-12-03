@@ -237,3 +237,51 @@ test('database calls distinguish a repeated execution from iterating one query',
     assert.deepEqual(scanSource(once, lang, 'fixture').findings, [], lang);
   }
 });
+
+for (const [lang, extension, line] of [
+  ['typescript', 'ts.fixture', 3], ['python', 'py', 3], ['java', 'java', 3], ['csharp', 'cs', 3],
+]) {
+  test(`embedded SQL in ${lang} preserves locations and excludes bounded statements`, () => {
+    const file = `embedded-sql.${extension}`;
+    const fixture = kind => readFileSync(join(here, 'fixtures', lang, kind, file), 'utf8');
+    const source = fixture('positive');
+    const { findings } = scanSource(source, lang, file, 'high');
+    assert.equal(findings.length, 1);
+    const [hit] = findings;
+    assert.equal(hit.rule, 'sql.unbounded-select');
+    assert.equal(hit.lang, lang);
+    assert.equal(hit.line, line);
+    assert.equal(hit.column, source.split('\n')[line - 1].indexOf('SELECT') + 1);
+    assert.equal(hit.confidence, 'high');
+    assert.equal(hit.context.embeddedSql, true);
+    assert.deepEqual(scanSource(fixture('negative'), lang, file).findings, []);
+  });
+}
+
+test('SQL tagged templates reuse SQL rules without evaluating interpolation', () => {
+  const sources = [
+    'const note = `SELECT * FROM items`;',
+    'const dynamic = sql`SELECT id FROM items ${clause}`;',
+    'const query = sql`SELECT * FROM items ORDER BY id`;',
+    'const bounded = sql`SELECT id FROM items WHERE id = ?`;',
+  ].join('\n');
+  const hits = scanSource(sources, 'javascript', 'file.mjs').findings;
+  assert.deepEqual(hits.map(hit => [hit.rule, hit.line]), [
+    ['sql.select-star', 3], ['sql.unbounded-select', 3],
+  ]);
+});
+
+test('embedded findings retain host loop context and honor host suppression', () => {
+  const source = [
+    'for (const db of connections) {',
+    '  await db.exec("SELECT id FROM items");',
+    '  // greenskill-ignore: sql.unbounded-select',
+    '  await db.raw("SELECT id FROM items ORDER BY id");',
+    '}',
+  ].join('\n');
+  const { findings, suppressed } = scanSource(source, 'typescript', 'db.ts');
+  assert.equal(suppressed, 1);
+  assert.deepEqual(findings.map(hit => [hit.line, hit.confidence, hit.context]), [
+    [2, 'medium', { inLoop: true, loopLine: 1, loopKind: 'for', embeddedSql: true }],
+  ]);
+});

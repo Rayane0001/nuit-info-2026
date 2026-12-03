@@ -402,7 +402,7 @@ Lecture de table sans filtre ni limite
 - Ressources — db, network
 - Sévérité / confiance — medium / medium
 - Support — verified
-- Impact — Le résultat peut croître avec la table.
+- Impact — Le résultat peut croître avec la table et un tri peut être nécessaire selon le plan.
 - Correction — Paginer les lectures interactives ou traiter les exports par flux.
 - Équivalent creedengo — GCI24
 
