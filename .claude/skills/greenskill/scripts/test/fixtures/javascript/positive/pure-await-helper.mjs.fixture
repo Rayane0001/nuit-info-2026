@@ -1,0 +1,10 @@
+async function fetchValue(id) {
+  const values = [];
+  const response = await fetch(url + id);
+  values.push(await response.json());
+  let count = 0;
+  count++;
+  return { values, count };
+}
+
+for (const id of ids) await fetchValue(id);

@@ -15,6 +15,87 @@ function* requestInLoop(context) {
   })(context);
 }
 
+const assignment = String.raw`(?:(?:\*\*|>>[>]?|<<|&&|\|\||\?\?|[+*/%&|^-])?=(?!=|>)|\+\+|--)`;
+const orderingCheck = "Effets de bord : vérifier l'ordre avant de paralléliser.";
+
+function enclosingBlock(context, index) {
+  let nearest = -1;
+  for (const [open, close] of context.pairs) {
+    if (context.code[open] === '{' && open < index && index < close) nearest = Math.max(nearest, open);
+  }
+  return nearest;
+}
+
+function localHelper(context, callee, call) {
+  const { code, pairs } = context;
+  const method = callee.startsWith('this.');
+  const name = method ? callee.slice(5) : callee;
+  if (!/^\w+$/.test(name)) return null;
+  let classBody = -1;
+  if (method) {
+    for (const match of code.matchAll(/\bclass\b[^{};]*\{/g)) {
+      const open = match.index + match[0].length - 1;
+      if (open < call && call < pairs.get(open)) classBody = open;
+    }
+    if (classBody < 0) return null;
+  }
+
+  const declarations = method
+    ? new RegExp(`(?:^|[;{}\\n])\\s*(?:(?:public|private|protected|static|async)\\s+)*${name}\\s*(?=\\()`, 'g')
+    : new RegExp(`\\b(?:function\\s+${name}\\s*(?=\\()|(?:const|let|var)\\s+${name}\\s*=\\s*(?:async\\s+)?(?:function\\s*\\w*\\s*(?=\\()|(?=\\(|\\w+\\s*=>)))`, 'g');
+
+  let nearest = null;
+  for (const declaration of code.matchAll(declarations)) {
+    const start = declaration.index + declaration[0].length;
+    const scope = enclosingBlock(context, start);
+    if (method ? scope !== classBody : scope >= call || (scope >= 0 && pairs.get(scope) < call)) continue;
+    if (nearest && nearest.scope > scope) continue;
+    const close = pairs.get(start);
+    const bare = close === undefined ? /^\w+/.exec(code.slice(start))?.[0] : null;
+    if (close === undefined && !bare) continue;
+    const params = bare ?? code.slice(start + 1, close);
+    const tail = close === undefined ? start + bare.length : close + 1;
+    const suffix = /^\s*(=>\s*|(?=\{))/.exec(code.slice(tail));
+    if (!suffix) continue;
+    const body = tail + suffix[0].length;
+    const stop = pairs.get(body);
+    if (code[body] === '{' && stop !== undefined) {
+      nearest = { scope, params, start: body + 1, end: stop };
+    } else if (suffix[1]) {
+      const expression = /[;\n]/.exec(code.slice(body));
+      nearest = { scope, params, start: body, end: stop ?? (expression ? body + expression.index : code.length) };
+    }
+  }
+  return nearest;
+}
+
+function mutatesSharedState(context, helper) {
+  const body = context.code.slice(helper.start, helper.end);
+  const local = new Map();
+  for (const declaration of body.matchAll(/\b(let|const|var)\s+(\w+)\b/g)) {
+    const scope = declaration[1] === 'var' ? -1 : enclosingBlock(context, helper.start + declaration.index);
+    const scopes = local.get(declaration[2]) ?? [];
+    scopes.push(scope);
+    local.set(declaration[2], scopes);
+  }
+
+  const params = new Set([...helper.params.matchAll(/(?:^|,)\s*(?:\.\.\.)?(\w+)/g)].map(match => match[1]));
+  const member = String.raw`(?:\s*\.\s*[\w$]+|\s*\[[^\]\n]+\])`;
+  const target = `(?<![.\\w$])([a-zA-Z_]\\w*)((?:${member})*)`;
+  const mutator = String.raw`\.\s*(?:push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin|add|set|delete|clear)\s*\(`;
+  const writes = body.matchAll(new RegExp(`${target}\\s*(?=${assignment}|${mutator})`, 'g'));
+  const increments = body.matchAll(new RegExp(`(?:\\+\\+|--)\\s*${target}`, 'g'));
+  for (const match of [...writes, ...increments]) {
+    const [, name, access] = match;
+    const following = body[match.index + match[0].length];
+    if (name === 'this') return true;
+    const offset = helper.start + match.index;
+    const declaredHere = local.get(name)?.some(scope => scope < 0 || (scope < offset && offset < context.pairs.get(scope)));
+    if (!declaredHere && !(params.has(name) && !access && following !== '.')) return true;
+  }
+  return false;
+}
+
 function awaitConfidence(context, match) {
   const current = context.loopsAt(match.index).at(-1);
   if (!current || current.kind !== 'for') return false;
@@ -24,7 +105,6 @@ function awaitConfidence(context, match) {
   if (!header) return false;
   const statements = body.slice(header[0].length);
   const prefix = statements.slice(0, match.index - current.head - header[0].length);
-  const assignment = String.raw`(?:(?:\*\*|>>[>]?|<<|&&|\|\||\?\?|[+*/%&|^-])?=(?!=|>)|\+\+|--)`;
   if (new RegExp(`(?:^|[\\n;{}])[^\\n;{}]*\\b\\w+\\s*${assignment}`).test(prefix)) return false;
 
   const start = match.index + match[0].length;
@@ -45,32 +125,19 @@ function awaitConfidence(context, match) {
 
   const name = match[1];
   if (name === 'fetch' || name === 'axios.get') return 'medium';
-  if (!/^\w+$/.test(name)) return false;
-  const writeLike = /^(?:save|update|insert|delete|put|post|write|send)/i.test(name);
-  if (writeLike && new RegExp(
-    `\\b(?:(?:const|let|var)\\s+${name}\\s*=\\s*(?:async\\s+)?(?:function\\b|\\([^)]*\\)\\s*=>|\\w+\\s*=>)|function\\s+${name}\\s*\\()`,
-  ).test(context.code)) return 'low';
-  const helper = new RegExp(`\\basync\\s+function\\s+${name}\\s*\\(`, 'g');
-  for (const declaration of context.code.matchAll(helper)) {
-    const close = context.pairs.get(declaration.index + declaration[0].length - 1);
-    if (close === undefined) continue;
-    const block = /^\s*\{/.exec(context.code.slice(close + 1));
-    if (!block) continue;
-    const open = close + block[0].length;
-    const stop = context.pairs.get(open);
-    if (stop !== undefined && /\b(?:fetch|axios\.get)\s*\(/.test(context.code.slice(open + 1, stop))) return 'medium';
-  }
-  return false;
+  const helper = localHelper(context, name, match.index);
+  if (!helper) return false;
+  const writeLike = /^(?:this\.)?(?:save|update|insert|delete|put|post|write|send)/i.test(name);
+  if (writeLike || mutatesSharedState(context, helper)) return 'low';
+  return /\b(?:fetch|axios\.get)\s*\(/.test(context.code.slice(helper.start, helper.end)) ? 'medium' : false;
 }
 
 function* awaitInLoop(context) {
-  for (const match of context.code.matchAll(/\bawait\s+([\w$]+(?:\.get)?)\s*\(/g)) {
+  for (const match of context.code.matchAll(/\bawait\s+([\w$]+(?:\.[\w$]+)?)\s*\(/g)) {
     const confidence = awaitConfidence(context, match);
     if (!confidence) continue;
-    const message = confidence === 'low'
-      ? "Appel d’écriture attendu à chaque itération : vérifier l'ordre avant tout changement."
-      : undefined;
-    yield { index: match.index, end: match.index + match[0].length, confidence, message };
+    const warning = confidence === 'low' ? { message: orderingCheck, fix: orderingCheck } : {};
+    yield { index: match.index, end: match.index + match[0].length, confidence, ...warning };
   }
 }
 
