@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+*.class
+before_O0
+after_O0
+before_O2
+after_O2
+*.dll
+*.pdb
+*.exe

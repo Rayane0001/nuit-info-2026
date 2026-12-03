@@ -1,0 +1,10 @@
+{
+  "name": "js-json-deep-clone",
+  "lang": "js",
+  "rule": "js.json-deep-clone",
+  "before": { "cmd": ["node", "before.mjs"] },
+  "after": { "cmd": ["node", "after.mjs"] },
+  "runs": 15,
+  "warmup": 3,
+  "timeoutMs": 30000
+}
