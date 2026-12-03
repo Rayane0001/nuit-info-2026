@@ -7,7 +7,9 @@ export default defineConfig({
 	webServer: { command: 'npm run build && npm run preview', port: 4173, reuseExistingServer: !process.env.CI },
 	use: { baseURL: 'http://localhost:4173' },
 	projects: [
-		{ name: 'mobile', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
-		{ name: 'desktop', use: { ...devices['Desktop Chrome'] } }
+		{ name: 'mobile', testIgnore: /mcp/, use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
+		{ name: 'desktop', testIgnore: /mcp/, use: { ...devices['Desktop Chrome'] } },
+		// After the visitors: the flood test exhausts the shared localhost rate limit.
+		{ name: 'mcp-attacks', testMatch: /mcp\.e2e\.ts/, dependencies: ['mobile', 'desktop'], fullyParallel: false }
 	]
 });
