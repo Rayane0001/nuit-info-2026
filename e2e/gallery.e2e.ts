@@ -58,16 +58,16 @@ test('3D rotunda renders non-blank inside #exposition and DOM gap placement work
 
 	const canvas = page.locator('#exposition canvas');
 	await expect(canvas).toBeVisible();
-	await page.waitForTimeout(350);
+	await page.waitForTimeout(800);
 
 	const box = await canvas.boundingBox();
 	expect(box).not.toBeNull();
 	const shot = await page.screenshot({
 		clip: {
-			x: Math.round(box!.x + 16),
-			y: Math.round(box!.y + 16),
-			width: Math.max(40, Math.round(box!.width - 32)),
-			height: Math.max(40, Math.round(box!.height * 0.42))
+			x: Math.round(box!.x + box!.width * 0.28),
+			y: Math.round(box!.y + box!.height * 0.18),
+			width: Math.max(40, Math.round(box!.width * 0.62)),
+			height: Math.max(40, Math.round(box!.height * 0.5))
 		}
 	});
 	expect(pngColors(shot).size).toBeGreaterThan(4);

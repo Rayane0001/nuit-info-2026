@@ -14,6 +14,16 @@
 
 	let canvas = $state<HTMLCanvasElement | null>(null);
 	let gallery = $state<{ update(s: GalleryState): void; setPaused(p: boolean): void; dispose(): void } | null>(null);
+	let showSwipeHint = $state(false);
+	let hintShown = false;
+	let hintTimer: ReturnType<typeof setTimeout> | null = null;
+	let hintHideTimer: ReturnType<typeof setTimeout> | null = null;
+
+	const dismissHint = () => {
+		showSwipeHint = false;
+		if (hintTimer) clearTimeout(hintTimer);
+		if (hintHideTimer) clearTimeout(hintHideTimer);
+	};
 
 	$effect(() => {
 		gallery?.update(galleryState);
@@ -25,10 +35,20 @@
 			return;
 		}
 		active = true;
+		const coarse = matchMedia('(pointer: coarse)').matches;
 		let disposed = false;
 		let io: IntersectionObserver | null = null;
-		let inView = true;
-		const syncPause = () => gallery?.setPaused(!inView || document.hidden);
+		let inView = false;
+		const syncPause = () => {
+			gallery?.setPaused(!inView || document.hidden);
+			if (inView && coarse && !hintShown) {
+				hintShown = true;
+				hintTimer = setTimeout(() => {
+					showSwipeHint = true;
+					hintHideTimer = setTimeout(() => (showSwipeHint = false), 3000);
+				}, 1300);
+			}
+		};
 
 		(async () => {
 			const [{ createGallery }] = await Promise.all([import('#lib/gallery3d.ts'), tick()]);
@@ -38,11 +58,16 @@
 			}
 			gallery = createGallery(canvas, { onGap: (gap) => ongap(gap) });
 			if (typeof IntersectionObserver !== 'undefined') {
-				io = new IntersectionObserver(([e]) => {
-					inView = e.isIntersecting;
-					syncPause();
-				});
+				io = new IntersectionObserver(
+					([e]) => {
+						inView = e.isIntersecting;
+						syncPause();
+					},
+					{ threshold: 0.2 }
+				);
 				io.observe(canvas);
+			} else {
+				inView = true;
 			}
 			document.addEventListener('visibilitychange', syncPause);
 			syncPause();
@@ -50,6 +75,7 @@
 
 		return () => {
 			disposed = true;
+			dismissHint();
 			io?.disconnect();
 			document.removeEventListener('visibilitychange', syncPause);
 			gallery?.dispose();
@@ -60,22 +86,26 @@
 
 {#if active}
 	<div class="stage">
-		<canvas bind:this={canvas} aria-hidden="true"></canvas>
+		<canvas bind:this={canvas} aria-hidden="true" onpointerdown={dismissHint}></canvas>
+		{#if showSwipeHint}
+			<p class="swipe-hint mono" aria-hidden="true">← Glissez pour parcourir la frise →</p>
+		{/if}
 	</div>
 {/if}
 
 <style>
 	.stage {
+		position: relative;
 		grid-area: 1 / 1;
 		margin-inline: calc(-1 * clamp(1rem, 4vw, 3rem));
-		height: min(72vh, 680px);
-		background: #090908;
+		height: min(68svh, 640px);
+		background: #0c0a08;
 		border-block: var(--rule);
 		overflow: hidden;
 	}
-	@media (max-width: 520px) {
+	@media (max-width: 600px) {
 		.stage {
-			height: 60vh;
+			height: 56svh;
 			min-height: 320px;
 		}
 	}
@@ -84,5 +114,18 @@
 		width: 100%;
 		height: 100%;
 		touch-action: pan-y;
+	}
+	.swipe-hint {
+		position: absolute;
+		top: 0.65rem;
+		left: 50%;
+		transform: translateX(-50%);
+		background: rgba(18, 16, 13, 0.9);
+		color: var(--paper);
+		border: 1px solid var(--brass);
+		padding: 0.32rem 0.65rem;
+		font-size: 0.66rem;
+		white-space: nowrap;
+		pointer-events: none;
 	}
 </style>

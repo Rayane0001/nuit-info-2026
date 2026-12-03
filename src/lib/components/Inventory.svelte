@@ -171,18 +171,22 @@
 		<Gallery3D bind:active state={galleryState} ongap={place} />
 
 		<div class="workbench">
-			<div class="desk">
-			{#if visit.results.length === 0}
+			<div class="desk" class:is-done={visit.inventoryDone}>
+			{#if visit.results.length === 0 && !visit.inventoryDone}
 				<div class="howto" aria-label="Règle de l'inventaire">
-					<p>Placez chaque objet à sa date sur la frise avant que son encre ne s'épuise.</p>
-					<p>Mauvaise date ou encre vide : un souvenir de 2046 s'efface.</p>
-					<p>Vos souvenirs survivants seront ceux que vous sauverez après la ligne.</p>
+					{#if active}
+						<p>Placez chaque objet à sa date avant la fin de l'encre — une erreur efface un souvenir de 2046.</p>
+					{:else}
+						<p>Placez chaque objet à sa date sur la frise avant que son encre ne s'épuise.</p>
+						<p>Mauvaise date ou encre vide : un souvenir de 2046 s'efface.</p>
+						<p>Vos souvenirs survivants seront ceux que vous sauverez après la ligne.</p>
+					{/if}
 				</div>
 			{/if}
 
 			{#if currentCard && (!visit.inventoryDone || pending)}
 				{#key `${dealId}-${step}`}
-					<article class="tag-card appear" class:paused class:wrong={pending && lastOutcome !== null && !lastOutcome.ok} aria-label="Objet à inventorier">
+					<article class="tag-card appear" class:sr-only={active} class:paused class:wrong={pending && lastOutcome !== null && !lastOutcome.ok} aria-label="Objet à inventorier">
 						<div class="tag-meta mono">
 							<span>{currentCard.kind === 'reussite' ? "Réussite de l'Humanité" : "Sujet d'une Nuit de l'Info"}</span>
 							<span>{pending && lastOutcome ? lastOutcome.year : 'À dater'}</span>
@@ -202,10 +206,10 @@
 				{/key}
 			{/if}
 
-			{#if lastOutcome && (!pending || (!lastOutcome.ok && lastOutcome.erasedTitle))}
+			{#if lastOutcome && (!pending || active || (!lastOutcome.ok && lastOutcome.erasedTitle))}
 				{#key lastOutcome.cardId}
 					<div class="feedback">
-						{#if !pending}
+						{#if !pending || active}
 							<p class="last-verdict">
 								<span class="stamp static mono" class:ok={lastOutcome.ok} class:ko={!lastOutcome.ok}>
 									{lastOutcome.ok ? 'Bien inventorié' : `Mal inventorié — c'était en ${lastOutcome.year}`}
@@ -340,23 +344,31 @@
 		.with-3d .workbench { display: contents; }
 		.with-3d .desk {
 			grid-area: 1 / 1;
+			position: sticky;
+			top: 3.4rem;
+			z-index: 2;
+			align-self: start;
+			justify-self: start;
+			max-width: 22rem;
+			margin: 0.65rem 0;
+			gap: 0.4rem;
+		}
+		.with-3d .desk.is-done {
 			position: relative;
 			top: auto;
-			z-index: 2;
 			align-self: end;
-			justify-self: start;
-			width: min(20.5rem, 38vw);
-			margin: 0.75rem 0;
-			gap: 0.45rem;
+			justify-self: center;
+			max-width: 26rem;
+			margin: 0 0 0.85rem;
 		}
-		.with-3d .tag-card { padding: 0.65rem 0.85rem 0.75rem; gap: 0.5rem; }
-		.with-3d .tag-title { font-size: clamp(1.08rem, 1.8vw, 1.32rem); }
 		.with-3d .howto, .with-3d .feedback {
 			background: var(--paper);
 			border: var(--rule);
-			padding: 0.45rem 0.65rem;
+			padding: 0.4rem 0.65rem;
 		}
-		.with-3d .howto { border-left: 3px solid var(--brass); font-size: 0.78rem; gap: 0.12rem; }
+		.with-3d .howto { border-left: 3px solid var(--brass); font-size: 0.78rem; }
+		.with-3d .feedback { font-size: 0.82rem; gap: 0.35rem; }
+		.with-3d .erased-line { padding: 0.38rem 0.55rem; font-size: 0.82rem; }
 		.with-3d .registre { grid-row: 2; }
 	}
 	.desk { display: grid; gap: 0.85rem; }
