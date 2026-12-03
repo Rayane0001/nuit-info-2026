@@ -108,6 +108,20 @@ test('a host-root scan skips the whole GreenSkill project, explicit targets stil
   assert.deepEqual(gs('greenskill/demos').findings.map(f => f.file), ['greenskill/demos/before.py']);
 });
 
+test('CLIs run when invoked through a symlinked skill directory', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gs-link-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  symlinkSync(skill, join(dir, 'greenskill'), 'dir');
+  const run = (script, ...args) => spawnSync(process.execPath, [join(dir, 'greenskill/scripts', script), ...args],
+    { cwd: skill, encoding: 'utf8' });
+  const rules = run('gs.mjs', 'rules', '--json');
+  assert.equal(rules.status, 0, rules.stderr);
+  assert.equal(JSON.parse(rules.stdout).length, 45);
+  const detect = run('detect.mjs', 'scripts/test/fixtures/python/positive');
+  assert.equal(detect.status, 0, detect.stderr);
+  assert.ok(JSON.parse(detect.stdout).findings.length > 0);
+});
+
 test('extension detection handles uppercase and unsupported files', () => {
   for (const [lang, extensions] of Object.entries(languages)) {
     for (const ext of extensions) assert.equal(languageFor(`test.${ext.toUpperCase()}`), lang);
