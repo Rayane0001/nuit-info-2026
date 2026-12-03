@@ -86,6 +86,14 @@ npm run test:skill                 # skill/scripts/test/*.test.mjs (also: node -
 npm run test:tools                 # demos flagged/fixed, packaged zip works in a foreign repo
 ```
 
+## National project
+
+One real finding in the national app (`GET /api/registre` reads every *mise* to show 10) comes
+with a fix as a patch, `docs/evidence/national/01-registre-lectures-bornees.patch`: **proposed,
+measured and tested in isolation** (a `git archive` copy under `/tmp`). Applying it to `src/` is a
+decision for the team that owns the museum code, **deliberately not taken in this branch**.
+Details: [`docs/evidence/national/README.md`](docs/evidence/national/README.md).
+
 ## Support levels
 
 | Languages | Rules | Status |

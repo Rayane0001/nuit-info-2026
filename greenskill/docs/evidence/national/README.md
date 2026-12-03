@@ -1,7 +1,7 @@
 # GreenSkill sur le projet national : preuve d'applicabilité
 
 - **Commit analysé :** `e5e31e3` (`feat(cameleon): Boutique du musée…`), l'application « Inventaire avant oubli » (SvelteKit + Cloudflare D1).
-- **Isolement :** toutes les expériences ont tourné dans une copie `git archive e5e31e3` sous `/tmp`. **`src/` n'est modifié dans aucune branche** : la correction est livrée sous forme de patch (`01-registre-lectures-bornees.patch`), à appliquer ou non par l'équipe.
+- **Isolement :** toutes les expériences ont tourné dans une copie `git archive e5e31e3` sous `/tmp`. **`src/` n'est modifié dans aucune branche** : la correction est livrée sous forme de patch (`01-registre-lectures-bornees.patch`), proposée, mesurée et testée isolément. L'appliquer à `src/` est une décision de l'équipe propriétaire du code du musée, volontairement non prise dans cette branche.
 - **Méthode de détection :** le détecteur v1 (`node greenskill/skill/scripts/detect.mjs src`, 8 signalements) puis une lecture manuelle des routes serveur, des requêtes D1, du polling et des données envoyées au navigateur. Le correctif déjà retenu dans `greenskill/docs/rapport.md` (hachage du journal en `Promise.all`) est exclu.
 
 ## Constat retenu : `GET /api/registre` relit tout le registre à chaque audit

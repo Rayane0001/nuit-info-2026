@@ -95,6 +95,7 @@ Rapport HTML : [`evidence/rapport-greenskill.html`](evidence/rapport-greenskill.
 ## 4. Sur le projet national (« Inventaire avant oubli »)
 
 Détail et reproduction : [`evidence/national/README.md`](evidence/national/README.md).
+**Le correctif est proposé, mesuré et testé isolément** (copie `git archive` sous `/tmp`) ; l'appliquer à `src/` est une décision de l'équipe propriétaire du code du musée, **volontairement non prise dans cette branche**.
 Constat retenu : `GET /api/registre` relisait **toutes** les mises (balayage complet + tri) et
 les envoyait au navigateur, qui n'en affiche que 10. Le correctif (fourni en patch, `src/` non
 modifié) lit les totaux, les 10 dernières mises et la première mise du souvenir en tête. Mesure
