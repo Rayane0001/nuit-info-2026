@@ -1,0 +1,17 @@
+{
+  "source": "https://raw.githubusercontent.com/green-code-initiative/creedengo-rules-specifications/main/RULES.md",
+  "retrievedAt": "2026-12-03",
+  "note": "Closest creedengo (GPL-3.0, ex-ecoCode) rule for the same anti-pattern; scope may differ.",
+  "rules": {
+    "cs.string-concat-loop": "GCI75",
+    "py.concat-loop": "GCI105",
+    "py.query-in-loop": "GCI72",
+    "php.query-in-loop": "GCI72",
+    "java.query-in-loop": "GCI1",
+    "java.regex-in-loop": "GCI77",
+    "sql.select-star": "GCI74",
+    "sql.unbounded-select": "GCI24",
+    "php.count-in-condition": "GCI3",
+    "js.full-lodash-import": "GCI9"
+  }
+}

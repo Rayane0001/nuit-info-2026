@@ -78,6 +78,7 @@ Import global de Lodash
 - Support — verified
 - Impact — Un import global peut inclure des fonctions inutilisées dans le bundle.
 - Correction — Vérifier le bundle et importer les fonctions effectivement utilisées.
+- Équivalent creedengo — GCI9
 
 ### `js.layout-in-loop`
 
@@ -133,6 +134,7 @@ Concaténation de chaînes dans une boucle
 - Support — verified
 - Impact — L’accumulation peut recopier plusieurs fois le préfixe.
 - Correction — Accumuler les fragments dans une liste et joindre avec str.join.
+- Équivalent creedengo — GCI105
 
 ### `py.list-membership-loop`
 
@@ -166,6 +168,7 @@ Requête de base de données dans une boucle
 - Support — verified
 - Impact — Une requête par élément multiplie les échanges avec la base.
 - Correction — Regrouper les accès avec une jointure ou un filtre IN et respecter les limites de paramètres.
+- Équivalent creedengo — GCI72
 
 ### `py.iterrows`
 
@@ -210,6 +213,7 @@ Concaténation de chaînes dans une boucle
 - Support — verified
 - Impact — Les chaînes immuables recopient le préfixe à chaque ajout.
 - Correction — Employer StringBuilder puis appeler ToString une fois.
+- Équivalent creedengo — GCI75
 
 ### `cs.count-gt-zero`
 
@@ -276,6 +280,7 @@ Motif constant compilé dans une boucle
 - Support — verified
 - Impact — La compilation peut être répétée à chaque itération.
 - Correction — Compiler un Pattern avant la boucle et réutiliser son matcher.
+- Équivalent creedengo — GCI77
 
 ### `java.list-membership`
 
@@ -309,6 +314,7 @@ Requête JDBC ou dépôt dans une boucle
 - Support — verified
 - Impact — Chaque élément peut déclencher une requête supplémentaire.
 - Correction — Rechercher une requête groupée ou précharger les données nécessaires.
+- Équivalent creedengo — GCI1
 
 ### `java.logger-concat`
 
@@ -364,6 +370,7 @@ Projection SELECT *
 - Support — verified
 - Impact — La projection peut transférer des colonnes inutilisées.
 - Correction — Nommer les colonnes requises par le consommateur.
+- Équivalent creedengo — GCI74
 
 ### `sql.write-without-where`
 
@@ -397,6 +404,7 @@ Lecture de table sans filtre ni limite
 - Support — verified
 - Impact — Le résultat peut croître avec la table.
 - Correction — Paginer les lectures interactives ou traiter les exports par flux.
+- Équivalent creedengo — GCI24
 
 ### `sql.function-in-where`
 
@@ -441,6 +449,7 @@ count répété dans une condition for
 - Support — static
 - Impact — Un objet Countable peut recalculer la taille à chaque appel.
 - Correction — Calculer la taille avant la boucle si la collection est stable et le comptage coûteux.
+- Équivalent creedengo — GCI3
 
 ### `php.query-in-loop`
 
@@ -452,6 +461,7 @@ Requête de base de données dans une boucle
 - Support — static
 - Impact — Les requêtes peuvent générer un aller-retour par élément.
 - Correction — Examiner les jointures ou les requêtes groupées.
+- Équivalent creedengo — GCI72
 
 ### `rust.clone-in-loop`
 

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { markdown } from '../lib/format.mjs';
+import { markdown, priorArt } from '../lib/format.mjs';
 import { languages, languageFor, support } from '../lib/langs.mjs';
 import { lex } from '../lib/lexer.mjs';
 import { rules, scanSource } from '../lib/scan.mjs';
@@ -40,6 +40,8 @@ for (const rule of rules) {
 test('catalogue is generated from current metadata', () => {
   assert.equal(readFileSync(join(skill, 'catalogue.md'), 'utf8'), markdown());
   assert.equal(new Set(rules.map(rule => rule.id)).size, rules.length);
+  const ids = new Set(rules.map(rule => rule.id));
+  for (const [id, gci] of Object.entries(priorArt.rules)) assert.ok(ids.has(id) && /^GCI\d+$/.test(gci), id);
 });
 
 test('extension detection handles uppercase and unsupported files', () => {

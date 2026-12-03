@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { rules, tool } from './scan.mjs';
 
 export const json = value => JSON.stringify(value, null, 2) + '\n';
-export const catalogue = rules.map(({ detect, ...metadata }) => metadata);
+export const priorArt = JSON.parse(readFileSync(new URL('../prior-art.json', import.meta.url), 'utf8'));
+export const catalogue = rules.map(({ detect, ...metadata }) =>
+  ({ ...metadata, ...(priorArt.rules[metadata.id] && { creedengo: priorArt.rules[metadata.id] }) }));
 
 export function markdown() {
   const sections = catalogue.map(rule => [
@@ -15,6 +18,7 @@ export function markdown() {
     `- Support — ${rule.verified ? 'verified' : 'static'}`,
     `- Impact — ${rule.why}`,
     `- Correction — ${rule.fix}`,
+    ...(rule.creedengo ? [`- Équivalent creedengo — ${rule.creedengo}`] : []),
   ].join('\n'));
   return '# Catalogue GreenSkill\n\nGénéré par `gs.mjs rules --md`.\n\n' + sections.join('\n\n') + '\n';
 }
