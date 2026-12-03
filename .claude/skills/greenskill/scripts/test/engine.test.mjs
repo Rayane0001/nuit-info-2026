@@ -376,3 +376,17 @@ for (const item of items) {
   assert.match(hits[0].message, /vérifier l'ordre/i);
   assert.deepEqual(scanSource(source, 'javascript', 'file.js', 'medium').findings, []);
 });
+
+test('awaited local helpers distinguish local writes from closure and instance side effects', () => {
+  const fixture = name => readFileSync(join(here, 'fixtures', 'javascript', 'positive', name + '.mjs.fixture'), 'utf8');
+  const hits = (source, confidence = 'low') =>
+    scanSource(source, 'javascript', 'file.mjs', confidence).findings.filter(hit => hit.rule === 'js.await-in-loop');
+  assert.deepEqual(hits(fixture('pure-await-helper')).map(hit => hit.confidence), ['medium']);
+  const source = fixture('mutating-await-helper');
+  assert.deepEqual(hits(source).map(hit => hit.confidence), ['low', 'low', 'low']);
+  assert.deepEqual(hits(source, 'medium'), []);
+  for (const hit of hits(source)) {
+    assert.match(hit.message, /effets de bord : vérifier l'ordre avant de paralléliser/i);
+    assert.match(hit.fix, /effets de bord : vérifier l'ordre avant de paralléliser/i);
+  }
+});
