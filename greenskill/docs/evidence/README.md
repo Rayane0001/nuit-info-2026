@@ -34,6 +34,8 @@ into `greenskill/`, and moved with `git mv`.
   findings measured), `bench-rerun/` (all 8 demo benches re-run, verdicts compared in
   `comparison.md`), `skill-discovery/` (slash-command check that found the directory-id gap).
   Copied from the verifier's output with only the user name redacted (`<user>`).
+  One later edit: `bench-rerun/comparison.md` writes c-strlen-loop's sub-resolution CPU gain as
+  `≥ 96` (report convention) instead of `100.0`; the raw JSON is unchanged.
 - **`logs/skill-discovery.txt`:** one edit after the move: a partial user name in a truncated
   `ls` line (line 20) was redacted to `<user>`. Nothing else changed.
 - **`perf/` (scanner efficiency, from the gs/perf work):** `bench-*.json` had the local home
