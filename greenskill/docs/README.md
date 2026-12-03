@@ -5,6 +5,13 @@ Skill Claude Code qui **détecte**, **corrige** et **mesure** le code gaspilleur
 gardé que si un banc avant/après, protégé par une vérification d'équivalence, prouve un gain
 et que les tests restent verts.
 
+> **Sur le projet national, mesuré :** le scan signale `src/lib/server/db.ts:55` (lecture de
+> toutes les mises pour en afficher 10) → Claude le trie *réel* → correctif proposé en patch →
+> réponse de `GET /api/registre` à 10 000 visites : **2 951 132 → 7 577 octets**, serveur
+> 41,5 → 0,37 ms, tests de l'appli **36/36**. Patch mesuré et testé isolément ; l'appliquer à
+> `src/` est une décision de l'équipe propriétaire du code du musée
+> ([preuves](evidence/national/README.md)).
+
 - Skill : [`greenskill/skill/`](../skill/SKILL.md) (Node ≥ 20, **zéro dépendance**)
 - Rapport jury : [`greenskill/docs/rapport.md`](rapport.md)
 - Rapport HTML généré : [`evidence/rapport-greenskill.html`](evidence/rapport-greenskill.html)
@@ -72,17 +79,20 @@ fier au temps mur.
 
 ## Scénario de démo (≤ 2 min)
 
-1. `/greenskill-analyser audit greenskill/demos` → 8 constats triés par Claude : un par démo,
-   plus une lecture SQL complète volontaire dans `py-sqlite-n-plus-one/after.py`, jugée justifiée.
-2. `$GS bench --manifest greenskill/demos/cs-string-concat/demo.json` → l'exemple du sujet
-   (concaténation C# en boucle → `StringBuilder`) : CPU médian 390 → 20 ms, *p* = 6,7·10⁻⁷, verdict `improved`.
-3. Même chose sur `py-list-membership` → verdict **`trade-off`** : temps mur −97 % mais RSS +25 % ;
-   le skill montre le compromis et demande avant de garder.
-4. `c-strlen-loop/demo-O2.json` → **`no-gain`** : à `-O2` le compilateur fait déjà le travail.
-   Le skill le dit au lieu d'inventer un gain.
-5. Ouvrir `evidence/rapport-greenskill.html`, puis `evidence/national/README.md` : sur le projet
-   national, le scan signale `db.ts:55` ; corrigé, `/api/registre` passe de 2,95 Mo à 7,6 Ko à
-   10 000 visites.
+1. **Le résultat national (30 s)** : [`evidence/national/README.md`](evidence/national/README.md),
+   tableau « Mesure » — 100, 1 000 puis 10 000 visites, octets et lignes lues avant/après,
+   équivalence de ce qu'affiche la page vérifiée à chaque essai.
+2. **Une commande en direct (10 s)**, depuis la racine du dépôt :
+   `node greenskill/skill/scripts/gs.mjs scan src` → 7 signalements dont
+   `db.ts:55 [sql.unbounded-select/high]`, en < 0,1 s, sans LLM. Le tri des 7 est au §4 du
+   [rapport](rapport.md).
+3. **Les démos (1 min)** :
+   - `cs-string-concat` : l'exemple du sujet (concaténation C# en boucle → `StringBuilder`),
+     CPU médian 390 → 20 ms, *p* = 6,7·10⁻⁷, verdict `improved` ;
+   - `py-list-membership` : verdict **`trade-off`** (temps mur −97 %, RSS +25 %) : le skill
+     montre le compromis et demande avant de garder ;
+   - `c-strlen-loop/demo-O2.json` : **`no-gain`**, à `-O2` le compilateur fait déjà le travail ;
+   - rapport généré : [`evidence/rapport-greenskill.html`](evidence/rapport-greenskill.html).
 
 ## Tests
 

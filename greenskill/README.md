@@ -7,6 +7,22 @@ Built for the Salvia "GreenSkill" challenge of the Nuit de l'Info 2026. Node ≥
 dependencies, GPL-3.0 (`LICENSE`). This folder is self-contained: it uses no code from the rest
 of the repository.
 
+## National result first (measured)
+
+On the national app, `gs scan src` flags `src/lib/server/db.ts:55`
+(`sql.unbounded-select`: `GET /api/registre` reads every *mise* to show 10) → Claude triages it
+*real* → fix proposed as a patch → at 10 000 visits the response drops from **2 951 132 to 7 577
+bytes** (server 41.5 → 0.37 ms), app tests **36/36**. The patch
+(`docs/evidence/national/01-registre-lectures-bornees.patch`) is **proposed, measured and tested
+in isolation** (a `git archive` copy under `/tmp`); applying it to `src/` is a decision for the
+team that owns the museum code, **deliberately not taken in this branch**. Evidence:
+[`docs/evidence/national/README.md`](docs/evidence/national/README.md).
+
+One live command, from the repository root, no LLM, < 0.1 s:
+`node greenskill/skill/scripts/gs.mjs scan src` → 7 findings, including `db.ts:55`. Then the
+controlled demos (C# string concat `improved`, Python `trade-off`, C `-O2` `no-gain`):
+[`docs/README.md`](docs/README.md#scénario-de-démo--2-min).
+
 French jury documents: [`docs/README.md`](docs/README.md) (usage guide),
 [`docs/rapport.md`](docs/rapport.md) (report), [`docs/evidence/`](docs/evidence/README.md)
 (raw measurements).
@@ -85,14 +101,6 @@ cd greenskill && npm test          # both suites, offline, < 60 s
 npm run test:skill                 # skill/scripts/test/*.test.mjs (also: node --test .claude/skills/greenskill-analyser/scripts/test/*.test.mjs from the repo root)
 npm run test:tools                 # demos flagged/fixed, packaged zip works in a foreign repo
 ```
-
-## National project
-
-One real finding in the national app (`GET /api/registre` reads every *mise* to show 10) comes
-with a fix as a patch, `docs/evidence/national/01-registre-lectures-bornees.patch`: **proposed,
-measured and tested in isolation** (a `git archive` copy under `/tmp`). Applying it to `src/` is a
-decision for the team that owns the museum code, **deliberately not taken in this branch**.
-Details: [`docs/evidence/national/README.md`](docs/evidence/national/README.md).
 
 ## Support levels
 
