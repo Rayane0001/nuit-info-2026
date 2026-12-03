@@ -14,7 +14,7 @@ export default pack('java', ['java'], [
     'contains peut effectuer un parcours par élément traité.',
     'Utiliser un HashSet auxiliaire si les clés sont stables.',
     matches(/\b(\w+)\.contains\s*\(/g, (ctx, match) => {
-      const range = ctx.loopsAt(match.index).at(-1);
+      const range = ctx.loopAt(match.index);
       return range && new RegExp(`\\bArrayList\\s*(?:<[^>]+>\\s*)?${match[1]}\\b`).test(ctx.code.slice(0, range.head));
     })],
   ['explicit-boxing', ['memory', 'cpu'], 'medium', 'high', 'Allocation explicite d’un nombre encapsulé',

@@ -14,7 +14,7 @@ export function matches(pattern, predicate = () => true) {
   };
 }
 
-export const inLoop = (context, match) => context.loopsAt(match.index).length > 0;
+export const inLoop = (context, match) => Boolean(context.loopAt(match.index));
 export const loop = pattern => matches(pattern, inLoop);
 
 export function constantArgument(context, match) {
@@ -26,7 +26,7 @@ export function constantArgument(context, match) {
 }
 
 export function stringAccumulator(context, match) {
-  const scope = context.loopsAt(match.index).at(-1);
+  const scope = context.loopAt(match.index);
   if (!scope) return false;
   const name = match[1];
   const prefix = context.code.slice(0, scope.head);
@@ -56,3 +56,15 @@ export const concatInLoop = matches(
   /(?<![.\w$])([a-zA-Z_]\w*)[ \t]*(?:\+=|=(?!=)[ \t]*\1[ \t]*\+(?![+=]))/g,
   stringAccumulator,
 );
+
+
+export function firstIndex(items, predicate) {
+  let left = 0;
+  let right = items.length;
+  while (left < right) {
+    const middle = Math.floor((left + right) / 2);
+    if (predicate(items[middle])) right = middle;
+    else left = middle + 1;
+  }
+  return left;
+}
