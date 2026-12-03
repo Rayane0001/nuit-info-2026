@@ -173,9 +173,10 @@ export function transaction(action, id, { root = process.cwd() } = {}) {
       return modeChange + unifiedDiff(path, original.bytes, current.bytes);
     }).join('');
     if (action === 'diff') return patch;
+    // Rollback and commit both act only on the reviewed (benchmarked) bytes.
+    const stale = metadata.checkpoint && files.find(({ index, current }) => !equal(current, metadata.checkpoint[index]));
+    if (stale) throw Error(`File changed since the last checkpoint: ${stale.original.path}`);
     if (action === 'rollback') {
-      const stale = metadata.checkpoint && files.find(({ index, current }) => !equal(current, metadata.checkpoint[index]));
-      if (stale) throw Error(`File changed since the last checkpoint: ${stale.original.path}`);
       const attempt = join(directory, `rejected-${randomUUID()}`);
       mkdirSync(attempt, { mode: 0o700 });
       for (const { index, current } of changed) {

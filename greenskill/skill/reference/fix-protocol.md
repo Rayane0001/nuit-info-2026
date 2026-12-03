@@ -18,7 +18,7 @@ Snapshots go to `<root>/.greenskill/` (a `*` `.gitignore` is written there). Fil
 Transaction limits: use the same repository root for all transactions. Open transactions
 reserve paths within that root (an overlapping `tx begin` is refused). Status and diff refresh
 the byte-and-mode checkpoint; after a later edit, explicitly review and refresh it before
-rollback. Without a checkpoint, rollback uses the current files. Coordinate with external
+rollback or commit (both refuse a file changed since the checkpoint). Without a checkpoint, rollback uses the current files. Coordinate with external
 editors: the reservation only applies to GreenSkill transactions. Rollback restores bytes and
 file modes.
 

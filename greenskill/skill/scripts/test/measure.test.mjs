@@ -274,6 +274,20 @@ test('CLI validates arguments and returns a usage error code', async (t) => {
   assert.equal(error.mock.callCount(), 3);
 });
 
+test('commit refuses a tracked file changed after the benchmarked checkpoint', (t) => {
+  const root = workspace(t);
+  const a = join(root, 'a.js');
+  writeFileSync(a, 'original');
+  const { id } = begin(['a.js'], { root });
+  writeFileSync(a, 'benchmarked');
+  transaction('diff', id, { root });
+  writeFileSync(a, 'untested later edit');
+  assert.throws(() => transaction('commit', id, { root }), /changed since the last checkpoint.*a.js/);
+  assert.equal(readFileSync(a, 'utf8'), 'untested later edit');
+  assert.equal(transaction('status', id, { root }).state, 'open');
+  assert.equal(transaction('commit', id, { root }).state, 'kept');
+});
+
 test('transaction holds paths, restores chmod-only edits and rejects stale checkpoints', (t) => {
   const root = workspace(t);
   const a = join(root, 'a.js');
