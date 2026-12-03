@@ -1,0 +1,9 @@
+async function fetchPage(id, cursor) {
+    return fetch(id, cursor);
+}
+async function list(ids) {
+    let cursor = start;
+    for (const id of ids) {
+        cursor = await fetchPage(id, cursor);
+    }
+}

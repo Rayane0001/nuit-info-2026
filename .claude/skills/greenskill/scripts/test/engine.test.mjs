@@ -37,6 +37,40 @@ for (const rule of rules) {
   });
 }
 
+const jsDialects = [
+  ['javascript', 'file.js', source => source],
+  ['javascript', 'file.mjs', source => source],
+  ['svelte', 'file.svelte', source => `<script>\n${source}\n</script>`],
+];
+
+for (const [lang, file, wrap] of jsDialects) {
+  test(`shared JS rule fixtures hold in ${file}`, () => {
+    assert.equal(languageFor(file), lang);
+    for (const rule of rules.filter(rule => rule.id.startsWith('js.'))) {
+      for (const kind of ['positive', 'negative']) {
+        const original = join(here, 'fixtures', 'typescript', kind, `${rule.id}.ts.fixture`);
+        const result = scanSource(wrap(readFileSync(original, 'utf8')), lang, file);
+        assert.equal(result.findings.some(hit => hit.rule === rule.id), kind === 'positive', `${rule.id} ${kind}`);
+      }
+    }
+  });
+}
+
+test('standalone JS, ESM and Svelte template fixtures exercise shared rules', () => {
+  const cases = [
+    ['javascript', 'await-in-loop.js.fixture', ['js.await-in-loop', 'js.request-in-loop']],
+    ['javascript', 'regex-in-loop.mjs.fixture', ['js.regex-in-loop']],
+    ['svelte', 'shared-rules.svelte', ['js.json-deep-clone', 'js.find-in-loop']],
+  ];
+  for (const [lang, file, expected] of cases) {
+    for (const kind of ['positive', 'negative']) {
+      const fixture = readFileSync(join(here, 'fixtures', lang, kind, file), 'utf8');
+      const { findings } = scanSource(fixture, lang, file.replace(/\.fixture$/, ''));
+      assert.deepEqual(findings.map(hit => hit.rule), kind === 'positive' ? expected : []);
+    }
+  }
+});
+
 test('catalogue is generated from current metadata', () => {
   assert.equal(readFileSync(join(skill, 'catalogue.md'), 'utf8'), markdown());
   assert.equal(new Set(rules.map(rule => rule.id)).size, rules.length);
@@ -284,4 +318,61 @@ test('embedded findings retain host loop context and honor host suppression', ()
   assert.deepEqual(findings.map(hit => [hit.line, hit.confidence, hit.context]), [
     [2, 'medium', { inLoop: true, loopLine: 1, loopKind: 'for', embeddedSql: true }],
   ]);
+});
+
+test('unbounded SQL reads are checked separately in WITH bodies and outer statements', () => {
+  const cases = [
+    ['WITH x AS (SELECT id FROM small WHERE id = ?)\nSELECT * FROM big ORDER BY id;', [2]],
+    ['WITH x AS (SELECT id FROM small ORDER BY id)\nSELECT id FROM big WHERE id = ?;', [1]],
+    ['WITH x(id) AS (SELECT id FROM small LIMIT 1),\n y AS NOT MATERIALIZED (SELECT id FROM big)\nSELECT id FROM other LIMIT 2;', [2]],
+    ['WITH x AS (SELECT id FROM small LIMIT 1)\nSELECT id FROM x;', []],
+    ['WITH x AS (SELECT id FROM small WHERE id = ?)\nSELECT id FROM big ORDER BY id LIMIT 2;', []],
+    ['WITH x AS (SELECT id FROM small WHERE id = ?)\nSELECT id FROM big WHERE id = ?;', []],
+  ];
+  for (const [source, lines] of cases) {
+    const { findings } = scanSource(source, 'sql', 'fixture.sql');
+    assert.deepEqual(findings.filter(hit => hit.rule === 'sql.unbounded-select').map(hit => hit.line), lines, source);
+  }
+  const embedded = "db.prepare('WITH x AS (SELECT id FROM t WHERE id = ?) SELECT id FROM big ORDER BY id').all()";
+  const { findings } = scanSource(embedded, 'typescript', 'file.ts');
+  assert.equal(findings[0]?.context.embeddedSql, true);
+  assert.equal(findings[0]?.column, embedded.indexOf('SELECT id FROM big') + 1);
+});
+
+test('await-in-loop suppresses loop-carried arguments, including assignments after the call', () => {
+  const source = `
+async function fetchNext(cursor) { return fetch(cursor); }
+for (let cursor of startingPoints) {
+  await fetchNext(cursor);
+  cursor = nextCursor(cursor);
+}
+for (const id of ids) {
+  await fetchNext(id, cursor);
+  cursor ||= defaultCursor;
+}
+for (const id of ids) {
+  await fetchNext(id, cursor);
+  ({ cursor } = nextPage());
+}
+for (const initial of startingPoints) {
+  await fetchNext(cursor);
+  cursor = initial;
+}`;
+  assert.deepEqual(scanSource(source, 'javascript', 'file.js').findings, []);
+});
+
+test('await-in-loop reports write-like local helpers at low confidence', () => {
+  const source = `
+const save = async item => { await storage.put(item); };
+async function update(item) { await fetch(item); }
+for (const item of items) {
+  await save(item);
+  await update(item);
+}`;
+  const hits = scanSource(source, 'javascript', 'file.js').findings;
+  assert.deepEqual(hits.map(hit => [hit.rule, hit.confidence]), [
+    ['js.await-in-loop', 'low'], ['js.await-in-loop', 'low'],
+  ]);
+  assert.match(hits[0].message, /vérifier l'ordre/i);
+  assert.deepEqual(scanSource(source, 'javascript', 'file.js', 'medium').findings, []);
 });
