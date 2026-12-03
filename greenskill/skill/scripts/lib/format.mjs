@@ -54,7 +54,8 @@ function plain(report) {
     `${finding.file}:${finding.line}:${finding.column} [${finding.rule}/${finding.confidence}] ${finding.message} — ${finding.fix}`);
   const skipped = report.files.skipped.length + report.files.unsupported
     + Object.values(report.files.excluded).reduce((total, count) => total + count, 0);
-  const summary = `${report.findings.length} signalement(s), ${report.files.scanned} fichier(s) analysé(s), ${skipped} ignoré(s), ${report.suppressed} masqué(s)`;
+  const summary = `${report.findings.length} signalement(s), ${report.files.scanned} fichier(s) analysé(s), ${skipped} ignoré(s), ${report.suppressed} masqué(s)`
+    + ` ; coût du skill (estimation) : ${report.selfCost.bytesRead} o lus, ${report.selfCost.outputBytes} o en sortie ≈ ${report.selfCost.estTokensIfPrinted} tokens`;
   return [...lines, summary].join('\n') + '\n';
 }
 

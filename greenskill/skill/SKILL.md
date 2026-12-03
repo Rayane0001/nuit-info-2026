@@ -33,7 +33,7 @@ Request: `$ARGUMENTS` (first word = mode; default **audit**; remaining words = p
 
 ## Mode `audit` (read-only, default)
 1. `gs scan <paths>` — compact text on stdout, one line per finding plus a summary; writes no
-   file. Add `--json` (still stdout) only if you need `context`/`selfCost` details.
+   file. Add `--json` (still stdout) only if you need `context` details.
 2. For each finding, open the flagged lines. Read the rule in `catalogue.md` only if the scan's
    fix hint is not enough to decide.
 3. Triage each finding into exactly one verdict, with a one-line workload reason:
@@ -41,7 +41,8 @@ Request: `$ARGUMENTS` (first word = mode; default **audit**; remaining words = p
    - **false positive** — the pattern is not there (e.g. order-dependent awaits, cached value);
    - **not worth it** — real but bounded tiny (e.g. 7 items, startup-only, test code).
 4. Output a table `file:line | rule | verdict | reason | suggested fix`, real findings first,
-   then the skill's own cost (`selfCost.estTokensIfPrinted` + snippets you read).
+   then the skill's own cost: copy it from the scan's summary line (« coût du skill
+   (estimation) ») plus the snippets you read. Never re-run the scan to get it.
    Do not edit anything in this mode.
 
 ## Mode `fix` (needs explicit authorization)

@@ -35,3 +35,13 @@ Summary (n=2, noisy): tool calls old 4, 5 -> new 2, 4; turns old 5, 6 -> new 3, 
 old 1126, 1255 -> new 901, 1151; cost old 0.2146, 0.1789 -> new 0.1876, 0.0629 USD (new-2 hit a warm
 prompt cache: cache_creation 1159, so its cost is not comparable). Same triage in all four runs.
 Total spend of this experiment: 0.6440 USD.
+
+## Variant v3 — 2026-12-04: scan text summary prints the skill's self-cost (estimate); SKILL.md audit step 4 takes it from that line, never re-scans. SKILL.md bytes: 4955. Same prompt and flags.
+v3-1.jsonl: num_turns=3 tool_calls=2 input=6 output=751 cache_creation=19702 cache_read=70700 cost_usd=0.1868 triage=['before.py:12 py.list-membership-loop = real']
+   tool Bash: node "<repo>/.claude/skills/greenskill-analyser/scripts/gs.mjs" scan greenskill/demos/py-list-membership
+   tool Read: <repo>/greenskill/demos/py-list-membership/before.py
+v3-2.jsonl: num_turns=3 tool_calls=2 input=6 output=902 cache_creation=15031 cache_read=75012 cost_usd=0.1533 triage=['before.py:12 py.list-membership-loop = real']
+   tool Bash: node "<repo>/.claude/skills/greenskill-analyser/scripts/gs.mjs" scan greenskill/demos/py-list-membership
+   tool Read: <repo>/greenskill/demos/py-list-membership/before.py
+catalogue.md read: v3-1 no, v3-2 no. Self-cost reported from the summary line in both runs (759 B read, 323 B output ≈ 81 tokens).
+Summary v3 (n=2, noisy): tool calls 2, 2; turns 3, 3; output tokens 751, 902; cost 0.1868, 0.1533 USD; no re-scan; same triage. Spend: 0.3401 USD.

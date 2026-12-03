@@ -186,14 +186,15 @@ journaux [`logs/self-cost.txt`](evidence/logs/self-cost.txt) et
 [`logs/test-suite-timing.txt`](evidence/logs/test-suite-timing.txt).
 
 - Le scan tourne dans un script : 41 ms pour `src/` (121 145 octets lus), 19 ms pour les démos.
-- Ce qui entre dans le contexte de Claude, estimé à octets / 4 : `SKILL.md` 4 881 o ≈ 1 220
-  tokens (5 485 o avant condensation) ; sortie texte du scan de `src/` 1 239 o ≈ 310 tokens (JSON :
-  5 585 o ≈ 1 400 tokens) ; plus les extraits ouverts (±15 lignes par constat). Les références
-  (12 272 o) et le catalogue (16 710 o) ne sont lus qu'au besoin : le catalogue seulement si
-  l'indice de correction du scan ne suffit pas.
+- Ce qui entre dans le contexte de Claude, estimé à octets / 4 : `SKILL.md` 4 955 o ≈ 1 240
+  tokens (5 485 o avant condensation) ; sortie texte du scan de `src/` 1 317 o ≈ 330 tokens, dont
+  une dernière ligne qui donne le coût du skill (JSON : 5 585 o ≈ 1 400 tokens) ; plus les extraits
+  ouverts (±15 lignes par constat). Les références (12 272 o) et le catalogue (16 710 o) ne sont
+  lus qu'au besoin : le catalogue seulement si l'indice de correction du scan ne suffit pas.
 - Audit sans tête de la démo `py-list-membership`, même invite, 2 essais par version : appels
-  d'outils 4 et 5 → 2 et 4, catalogue lu 2 fois sur 2 → 0 sur 2, même verdict (*réel*) dans les
-  4 essais ; compteurs d'usage de Claude Code, n = 2, bruités
+  d'outils 4 et 5 (version initiale) → 2 et 4 (condensée) → **2 et 2** (coût lu sur la ligne de
+  résumé, plus de second scan) ; catalogue lu 2 fois sur 2 → 0 ; même verdict (*réel*) dans les 6
+  essais ; compteurs d'usage de Claude Code, n = 2, bruités
   ([`logs/skill-token-efficiency.txt`](evidence/logs/skill-token-efficiency.txt)).
 - Tests hors ligne (mesuré le 2026-12-04, Node 26) : 115 tests du skill en 7,4 s, plus 8 tests
   d'intégration (démos, archive) en 0,23 s ; aussi verts sous Node 20 et 22.23.5

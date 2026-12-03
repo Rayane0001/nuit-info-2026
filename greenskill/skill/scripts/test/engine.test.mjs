@@ -266,6 +266,12 @@ test('copied skill scans an unrelated repo with skips, stable inputs, JSON and S
   assert.deepEqual(result.summary.byRule, { 'js.json-deep-clone': 1 });
   assert.equal(result.selfCost.outputBytes, Buffer.byteLength(response.stdout));
   assert.equal(result.selfCost.estTokensIfPrinted, Math.ceil(result.selfCost.outputBytes / 4));
+  const text = run(temp, copiedCli, 'scan', '.', '--root', target, '--max-file-kb', '1').stdout;
+  const cost = text.match(/coût du skill \(estimation\) : (\d+) o lus, (\d+) o en sortie ≈ (\d+) tokens\n$/);
+  assert.ok(cost, text);
+  assert.equal(Number(cost[1]), result.selfCost.bytesRead);
+  assert.equal(Number(cost[2]), Buffer.byteLength(text));
+  assert.equal(Number(cost[3]), Math.ceil(Buffer.byteLength(text) / 4));
   assert.equal(statSync(input).mtimeMs, time);
 
   const sarif = output(run(target, copiedCli, 'scan', 'input.ts', '--format', 'sarif', '--min-confidence', 'high'));
