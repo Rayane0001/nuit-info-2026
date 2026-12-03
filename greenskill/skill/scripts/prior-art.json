@@ -1,17 +1,17 @@
 {
   "source": "https://raw.githubusercontent.com/green-code-initiative/creedengo-rules-specifications/main/RULES.md",
   "retrievedAt": "2026-12-03",
-  "note": "Closest creedengo (GPL-3.0, ex-ecoCode) rule for the same anti-pattern; scope may differ.",
+  "note": "Closest creedengo (GPL-3.0, ex-ecoCode) rules; match = equivalent or partial (scope differs, see note). Verified in docs/evidence/verification/sources.md.",
   "rules": {
-    "cs.string-concat-loop": "GCI75",
-    "py.concat-loop": "GCI105",
-    "py.query-in-loop": "GCI72",
-    "php.query-in-loop": "GCI72",
-    "java.query-in-loop": "GCI1",
-    "java.regex-in-loop": "GCI77",
-    "sql.select-star": "GCI74",
-    "sql.unbounded-select": "GCI24",
-    "php.count-in-condition": "GCI3",
-    "js.full-lodash-import": "GCI9"
+    "cs.string-concat-loop": { "gci": ["GCI75"], "match": "equivalent" },
+    "py.concat-loop": { "gci": ["GCI105"], "match": "equivalent" },
+    "py.query-in-loop": { "gci": ["GCI72"], "match": "equivalent" },
+    "php.query-in-loop": { "gci": ["GCI72"], "match": "equivalent" },
+    "java.query-in-loop": { "gci": ["GCI72", "GCI1"], "match": "equivalent", "note": "GCI72 couvre JDBC, GCI1 les dépôts Spring." },
+    "java.regex-in-loop": { "gci": ["GCI77"], "match": "partial", "note": "GCI77 vise tout Pattern.compile() hors contexte statique, pas seulement en boucle." },
+    "sql.select-star": { "gci": ["GCI74"], "match": "partial", "note": "GCI74 analyse le SQL dans le code Java, PHP et Python, pas les fichiers .sql." },
+    "sql.unbounded-select": { "gci": ["GCI24"], "match": "partial", "note": "GCI24 analyse le SQL dans le code JS et Python, pas les fichiers .sql." },
+    "php.count-in-condition": { "gci": ["GCI3"], "match": "equivalent" },
+    "js.full-lodash-import": { "gci": ["GCI9"], "match": "partial", "note": "Règle limitée à Lodash ; GCI9 vise l'import global de toute bibliothèque." }
   }
 }

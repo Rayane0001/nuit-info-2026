@@ -78,7 +78,7 @@ Import global de Lodash
 - Support — verified
 - Impact — Un import global peut inclure des fonctions inutilisées dans le bundle.
 - Correction — Vérifier le bundle et importer les fonctions effectivement utilisées.
-- Équivalent creedengo — GCI9
+- Équivalent creedengo — GCI9 (partiel) : Règle limitée à Lodash ; GCI9 vise l'import global de toute bibliothèque.
 
 ### `js.layout-in-loop`
 
@@ -280,7 +280,7 @@ Motif constant compilé dans une boucle
 - Support — verified
 - Impact — La compilation peut être répétée à chaque itération.
 - Correction — Compiler un Pattern avant la boucle et réutiliser son matcher.
-- Équivalent creedengo — GCI77
+- Équivalent creedengo — GCI77 (partiel) : GCI77 vise tout Pattern.compile() hors contexte statique, pas seulement en boucle.
 
 ### `java.list-membership`
 
@@ -314,7 +314,7 @@ Requête JDBC ou dépôt dans une boucle
 - Support — verified
 - Impact — Chaque élément peut déclencher une requête supplémentaire.
 - Correction — Rechercher une requête groupée ou précharger les données nécessaires.
-- Équivalent creedengo — GCI1
+- Équivalent creedengo — GCI72, GCI1 : GCI72 couvre JDBC, GCI1 les dépôts Spring.
 
 ### `java.logger-concat`
 
@@ -370,7 +370,7 @@ Projection SELECT *
 - Support — verified
 - Impact — La projection peut transférer des colonnes inutilisées.
 - Correction — Nommer les colonnes requises par le consommateur.
-- Équivalent creedengo — GCI74
+- Équivalent creedengo — GCI74 (partiel) : GCI74 analyse le SQL dans le code Java, PHP et Python, pas les fichiers .sql.
 
 ### `sql.write-without-where`
 
@@ -404,7 +404,7 @@ Lecture de table sans filtre ni limite
 - Support — verified
 - Impact — Le résultat peut croître avec la table et un tri peut être nécessaire selon le plan.
 - Correction — Paginer les lectures interactives ou traiter les exports par flux.
-- Équivalent creedengo — GCI24
+- Équivalent creedengo — GCI24 (partiel) : GCI24 analyse le SQL dans le code JS et Python, pas les fichiers .sql.
 
 ### `sql.function-in-where`
 

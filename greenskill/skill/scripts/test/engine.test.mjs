@@ -75,7 +75,10 @@ test('catalogue is generated from current metadata', () => {
   assert.equal(readFileSync(join(skill, 'catalogue.md'), 'utf8'), markdown());
   assert.equal(new Set(rules.map(rule => rule.id)).size, rules.length);
   const ids = new Set(rules.map(rule => rule.id));
-  for (const [id, gci] of Object.entries(priorArt.rules)) assert.ok(ids.has(id) && /^GCI\d+$/.test(gci), id);
+  for (const [id, { gci, match, note }] of Object.entries(priorArt.rules)) {
+    assert.ok(ids.has(id) && gci.length && gci.every(code => /^GCI\d+$/.test(code)), id);
+    assert.ok(match === 'equivalent' || (match === 'partial' && note), `${id}: a partial match needs a scope note`);
+  }
 });
 
 test('a scan of the host repo skips the installed skill itself unless asked explicitly', () => {

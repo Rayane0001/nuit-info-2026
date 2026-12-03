@@ -18,7 +18,9 @@ export function markdown() {
     `- Support — ${rule.verified ? 'verified' : 'static'}`,
     `- Impact — ${rule.why}`,
     `- Correction — ${rule.fix}`,
-    ...(rule.creedengo ? [`- Équivalent creedengo — ${rule.creedengo}`] : []),
+    ...(rule.creedengo ? [`- Équivalent creedengo — ${rule.creedengo.gci.join(', ')}` +
+      (rule.creedengo.match === 'partial' ? ' (partiel)' : '') +
+      (rule.creedengo.note ? ` : ${rule.creedengo.note}` : '')] : []),
   ].join('\n'));
   return '# Catalogue GreenSkill\n\nGénéré par `gs.mjs rules --md`.\n\n' + sections.join('\n\n') + '\n';
 }
