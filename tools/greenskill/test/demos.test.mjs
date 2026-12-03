@@ -1,4 +1,5 @@
-// Integration: each controlled demo's baseline must trigger its declared rule and its fix must scan clean.
+// Integration: each demo's baseline must trigger its declared rule and its fix must no longer trigger it
+// (other rules may legitimately fire on the fix, e.g. an intentional full read; those are triaged in the demo README).
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -13,7 +14,7 @@ const files = (dir) => readdirSync(dir).flatMap((name) => {
 });
 
 for (const name of readdirSync(demos).filter((entry) => statSync(join(demos, entry)).isDirectory())) {
-  test(`demo ${name}: before flagged, after clean`, () => {
+  test(`demo ${name}: before flagged, after free of the demo rule`, () => {
     const dir = join(demos, name);
     const { rule } = JSON.parse(readFileSync(join(dir, 'demo.json'), 'utf8'));
     const { findings } = scan([dir], { root: dir });
@@ -24,6 +25,6 @@ for (const name of readdirSync(demos).filter((entry) => statSync(join(demos, ent
     const after = side('after');
     assert.ok(before.size && after.size, 'demo needs before and after sources');
     assert.ok(findings.some((f) => f.rule === rule && before.has(f.file)), `${rule} not reported on ${[...before]}`);
-    assert.deepEqual(findings.filter((f) => after.has(f.file)), [], 'after sources must scan clean');
+    assert.deepEqual(findings.filter((f) => f.rule === rule && after.has(f.file)), [], `after sources must not report ${rule}`);
   });
 }

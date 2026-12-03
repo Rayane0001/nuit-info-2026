@@ -5,7 +5,7 @@
     "version": "2.0.0"
   },
   "root": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7",
-  "durationMs": 35.25,
+  "durationMs": 47.52,
   "files": {
     "scanned": 46,
     "unsupported": 6,
@@ -105,26 +105,101 @@
         "loopLine": 6,
         "loopKind": "callback"
       }
+    },
+    {
+      "id": "90ae1e28a91e",
+      "rule": "sql.unbounded-select",
+      "lang": "typescript",
+      "file": "src/lib/server/db.ts",
+      "line": 49,
+      "endLine": 49,
+      "column": 40,
+      "resources": [
+        "db",
+        "network"
+      ],
+      "severity": "medium",
+      "confidence": "medium",
+      "message": "Lecture de table sans filtre ni limite",
+      "snippet": "const { results } = await db.prepare('SELECT memory_id AS memory, source, n FROM totals').all<Count>();",
+      "fix": "Paginer les lectures interactives ou traiter les exports par flux.",
+      "context": {
+        "inLoop": false,
+        "loopLine": null,
+        "loopKind": null,
+        "embeddedSql": true
+      }
+    },
+    {
+      "id": "c2c8880a03c7",
+      "rule": "sql.unbounded-select",
+      "lang": "typescript",
+      "file": "src/lib/server/db.ts",
+      "line": 55,
+      "endLine": 55,
+      "column": 13,
+      "resources": [
+        "db",
+        "network"
+      ],
+      "severity": "medium",
+      "confidence": "high",
+      "message": "Lecture de table sans filtre ni limite",
+      "snippet": ".prepare('SELECT ticket_id AS ticket, jeton, memory_id AS memory, source FROM mises ORDER BY created_at')",
+      "fix": "Paginer les lectures interactives ou traiter les exports par flux.",
+      "context": {
+        "inLoop": false,
+        "loopLine": null,
+        "loopKind": null,
+        "embeddedSql": true
+      }
+    },
+    {
+      "id": "d7664392082f",
+      "rule": "sql.unbounded-select",
+      "lang": "typescript",
+      "file": "src/lib/server/journal.ts",
+      "line": 9,
+      "endLine": 9,
+      "column": 13,
+      "resources": [
+        "db",
+        "network"
+      ],
+      "severity": "medium",
+      "confidence": "high",
+      "message": "Lecture de table sans filtre ni limite",
+      "snippet": ".prepare('SELECT id, mise_ref, decision, motif, prev_hash, hash, created_at FROM journal ORDER BY id')",
+      "fix": "Paginer les lectures interactives ou traiter les exports par flux.",
+      "context": {
+        "inLoop": false,
+        "loopLine": null,
+        "loopKind": null,
+        "embeddedSql": true
+      }
     }
   ],
   "suppressed": 0,
   "summary": {
     "byRule": {
       "js.find-in-loop": 3,
-      "js.regex-in-loop": 1
+      "js.regex-in-loop": 1,
+      "sql.unbounded-select": 3
     },
     "byResource": {
       "cpu": 4,
-      "memory": 1
+      "memory": 1,
+      "db": 3,
+      "network": 3
     },
     "bySeverity": {
-      "medium": 3,
+      "medium": 6,
       "low": 1
     }
   },
   "selfCost": {
     "bytesRead": 121145,
-    "outputBytes": 3351,
-    "estTokensIfPrinted": 838
+    "outputBytes": 5586,
+    "estTokensIfPrinted": 1397
   }
 }

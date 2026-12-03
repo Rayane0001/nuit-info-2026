@@ -17,7 +17,7 @@ pas le gain et ne savent pas si le motif compte vraiment pour la charge réelle.
 ## 2. L'approche : détecter par script, trier par Claude, décider par la mesure
 
 1. **Détection hors contexte LLM.** `gs scan` (Node, zéro dépendance) lexe le code (commentaires
-   et chaînes masqués), repère les boucles et applique 44 règles sur 12 langages. Lecture seule,
+   et chaînes masqués), repère les boucles et applique 45 règles sur 12 langages. Lecture seule,
    jamais d'exécution du code cible, ne suit pas les liens symboliques hors de la racine.
 2. **Tri sémantique par Claude.** Chaque constat reçoit un verdict : *réel*, *faux positif* ou
    *pas rentable*, avec la charge qui le justifie (ce qui grandit, combien).
@@ -69,8 +69,11 @@ GNU `time` au pas de 10 ms.
 | `js-json-deep-clone` (clone récursif) | 106,9 [105,3–110,6] → 66,2 [64,9–67,2] | 100 → 70 | 68 564 → 75 588 (**+10,2 %**) | **trade-off** |
 
 Équivalence : sorties identiques (empreinte SHA-256 de stdout) pour toutes les démos. Le scan
-des démos (`evidence/scan-demos.json`) signale exactement un constat par fichier « avant » et
-aucun sur les fichiers « après » ; un test le vérifie (`node --test tools/greenskill/test/`).
+des démos (`evidence/scan-demos.json`, 8 constats) signale la règle de chaque démo sur son
+fichier « avant » et jamais sur le fichier « après » ; un test le vérifie
+(`node --test tools/greenskill/test/`). Seul constat sur un « après » : `sql.unbounded-select`
+sur `py-sqlite-n-plus-one/after.py`, une lecture complète **voulue** (le programme a besoin de
+toutes les lignes) : exemple de tri honnête, justifié et non corrigé.
 Rapport HTML : [`evidence/rapport-greenskill.html`](greenskill/evidence/rapport-greenskill.html).
 
 ## 4. Sur le projet national (« Inventaire avant oubli »)
@@ -93,17 +96,27 @@ Tests de l'appli sur la copie patchée : 36/36 (dont un test oracle sur 200 regi
 mesuré** (le D1 local ne le renvoie pas). Neuf autres pistes ont été examinées et écartées avec
 leur raison (même document).
 
-### Tri du scan v2 de `src/`
+### Tri du scan v2 de `src/` : de la détection à la preuve
 
-`gs scan src` (`evidence/scan-src.json`) : 46 fichiers analysés, 6 non pris en charge, 4 constats,
-35 ms.
+`gs scan src` (`evidence/scan-src.json`) : 46 fichiers analysés, 6 non pris en charge,
+**7 constats**, 48 ms. Chaque constat a été trié en lisant le code :
 
 | Constat | Règle | Verdict | Raison |
 |---|---|---|---|
+| `src/lib/server/db.ts:55` `allMises` : `SELECT … FROM mises ORDER BY created_at` | `sql.unbounded-select` (high) | **réel → corrigé et mesuré** | Appelé par `GET /api/registre` : lit toutes les mises, qui croissent à chaque visite, pour en afficher 10. C'est le constat traité au §4 ci-dessus. |
+| `src/lib/server/journal.ts:9` `readJournal` : `SELECT … FROM journal ORDER BY id` | `sql.unbounded-select` (high) | **lecture complète justifiée** | La page vérifie toute la chaîne de hachage (`prev_hash` de chaque écriture) et l'affiche : chaque ligne est nécessaire. La paginer casserait la vérification d'intégrité. |
+| `src/lib/server/db.ts:49` `counts` : `SELECT … FROM totals` | `sql.unbounded-select` (medium) | **pas rentable** | `totals` est une table agrégée (trigger) : au plus 7 souvenirs × 2 sources = 14 lignes. |
 | `src/lib/clock.ts:27` `alive.splice(alive.indexOf(id), 1)` | `js.find-in-loop` | **pas rentable** | `alive` ≤ 7 souvenirs (`collection.json`) ; l'ordre du tableau compte, un `Set` compliquerait sans gain mesurable. |
 | `src/lib/clock.test.ts:8` | `js.find-in-loop` | **pas rentable** | Fichier de test, même tableau de 7. |
 | `src/lib/components/Memories.svelte:34` `visit.alive.includes(m.id)` | `js.find-in-loop` | **pas rentable** | 7 × 7 = 49 comparaisons par rendu, taille fixée par la collection. |
 | `src/lib/server/catalogue.ts:6` regex dans `map` | `js.regex-in-loop` | **faux positif en pratique** | Exécuté une seule fois, au chargement du module, sur 2 fichiers produits : 2 évaluations de la regex au total. |
+
+La chaîne complète du skill sur le projet national est donc visible : **scan** (`db.ts:55`,
+gravité haute) → **tri** (réel : le coût croît avec les visites) → **correctif** minimal
+(`evidence/national/01-registre-lectures-bornees.patch`) → **mesure** avec garde d'équivalence
+(tableau ci-dessus : réponse 390 fois plus petite à 10 000 visites) → **tests** 36/36. Sur les
+trois lectures SQL complètes signalées, une seule méritait un correctif ; les deux autres sont
+justifiées, et le rapport l'explique au lieu de les « corriger ».
 
 Historique (v1, déjà sur `main`) : le hachage du journal du Récolement (`src/lib/ledger.ts`)
 est passé en `Promise.all` ; mesuré alors avec l'outil v1 (`measure.mjs`, 30 essais, journal de
@@ -141,12 +154,12 @@ n'est pas estimé.
 
 ## 6. Coût du skill lui-même
 
-- Le scan tourne dans un script : 35 ms pour `src/` (121 Ko lus), 15 ms pour les démos.
+- Le scan tourne dans un script : 48 ms pour `src/` (121 Ko lus), 18 ms pour les démos.
 - Ce qui entre dans le contexte de Claude, estimé à octets / 4 : `SKILL.md` 5,2 Ko ≈ 1 300
-  tokens ; sortie texte du scan de `src/` 738 o ≈ 185 tokens (JSON : 3,4 Ko ≈ 840 tokens) ;
+  tokens ; sortie texte du scan de `src/` 1 239 o ≈ 310 tokens (JSON : 5,6 Ko ≈ 1 400 tokens) ;
   plus les extraits ouverts (±15 lignes par constat). Les références (≈ 8 Ko) et le catalogue
   (16 Ko) ne sont lus qu'au besoin.
-- Suite de tests du skill hors ligne : 78 tests en ≈ 7 s.
+- Tests hors ligne : 76 tests du skill en ≈ 7 s, plus 8 tests d'intégration (démos, archive) en < 1 s.
 
 ## 7. Limites
 

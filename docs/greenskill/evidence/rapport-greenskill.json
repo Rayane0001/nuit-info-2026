@@ -8,7 +8,7 @@
       "version": "2.0.0"
     },
     "root": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7",
-    "durationMs": 14.82,
+    "durationMs": 18.48,
     "files": {
       "scanned": 14,
       "unsupported": 19,
@@ -159,6 +159,30 @@
         }
       },
       {
+        "id": "e93032134221",
+        "rule": "sql.unbounded-select",
+        "lang": "python",
+        "file": "tools/greenskill/demos/py-sqlite-n-plus-one/after.py",
+        "line": 18,
+        "endLine": 18,
+        "column": 22,
+        "resources": [
+          "db",
+          "network"
+        ],
+        "severity": "medium",
+        "confidence": "high",
+        "message": "Lecture de table sans filtre ni limite",
+        "snippet": "rows = conn.execute(\"SELECT id, name, score FROM items ORDER BY id\").fetchall()",
+        "fix": "Paginer les lectures interactives ou traiter les exports par flux.",
+        "context": {
+          "inLoop": false,
+          "loopLine": null,
+          "loopKind": null,
+          "embeddedSql": true
+        }
+      },
+      {
         "id": "9eb7d55d49fa",
         "rule": "py.query-in-loop",
         "lang": "python",
@@ -191,24 +215,25 @@
         "js.await-in-loop": 1,
         "js.json-deep-clone": 1,
         "py.list-membership-loop": 1,
+        "sql.unbounded-select": 1,
         "py.query-in-loop": 1
       },
       "byResource": {
         "cpu": 5,
         "memory": 3,
-        "network": 1,
-        "db": 1,
+        "network": 2,
+        "db": 2,
         "io": 1
       },
       "bySeverity": {
-        "medium": 6,
+        "medium": 7,
         "high": 1
       }
     },
     "selfCost": {
       "bytesRead": 10218,
-      "outputBytes": 5557,
-      "estTokensIfPrinted": 1390
+      "outputBytes": 6316,
+      "estTokensIfPrinted": 1579
     }
   },
   "benchmarks": [
@@ -2452,7 +2477,7 @@
             ],
             [
               "Constats",
-              7
+              8
             ],
             [
               "Constats masqués",
@@ -2460,7 +2485,7 @@
             ],
             [
               "Durée (ms)",
-              "14,82"
+              "18,48"
             ]
           ]
         }
@@ -2528,6 +2553,14 @@
               "Regrouper les accès avec une jointure ou un filtre IN et respecter les limites de paramètres."
             ],
             [
+              "db",
+              "Moyenne",
+              "tools/greenskill/demos/py-sqlite-n-plus-one/after.py:18",
+              "sql.unbounded-select",
+              "Lecture de table sans filtre ni limite",
+              "Paginer les lectures interactives ou traiter les exports par flux."
+            ],
+            [
               "io",
               "Élevée",
               "tools/greenskill/demos/py-sqlite-n-plus-one/before.py:20",
@@ -2566,6 +2599,14 @@
               "js.await-in-loop",
               "Requête attendue à chaque itération",
               "Vérifier l’ordre et les limites, puis grouper les requêtes ou borner la concurrence."
+            ],
+            [
+              "network",
+              "Moyenne",
+              "tools/greenskill/demos/py-sqlite-n-plus-one/after.py:18",
+              "sql.unbounded-select",
+              "Lecture de table sans filtre ni limite",
+              "Paginer les lectures interactives ou traiter les exports par flux."
             ]
           ]
         }
@@ -4098,15 +4139,15 @@
             ],
             [
               "Octets produits",
-              5557
+              6316
             ],
             [
               "Jetons estimés si affiché",
-              1390
+              1579
             ],
             [
               "Durée (ms)",
-              "14,82"
+              "18,48"
             ]
           ]
         }

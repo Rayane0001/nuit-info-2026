@@ -54,7 +54,7 @@ $GS report --scan scan.json --bench b.json --format html --lang fr --out rapport
 | C# | 5 | **vérifié à l'exécution** (démo .NET 10) + fixtures |
 | Java | 6 | **vérifié à l'exécution** (démo) + fixtures |
 | C | 3 | **vérifié à l'exécution** (démo `-O0` et `-O2`) + fixtures |
-| SQL | 5 | testé statiquement (fixtures) ; mesuré sur le projet national |
+| SQL (fichiers `.sql` et requêtes dans les chaînes JS/TS/Python) | 5 | testé statiquement (fixtures) ; mesuré sur le projet national |
 | Go, PHP, Rust, C++ | 2 chacun | **expérimental** : fixtures statiques seulement |
 
 Catalogue complet (avec l'équivalent creedengo quand il existe) :
@@ -62,7 +62,8 @@ Catalogue complet (avec l'équivalent creedengo quand il existe) :
 
 ## Scénario de démo (≤ 2 min)
 
-1. `/greenskill-analyser audit tools/greenskill/demos` → 7 constats, un par démo, triés par Claude.
+1. `/greenskill-analyser audit tools/greenskill/demos` → 8 constats triés par Claude : un par démo,
+   plus une lecture SQL complète volontaire dans `py-sqlite-n-plus-one/after.py`, jugée justifiée.
 2. `$GS bench --manifest tools/greenskill/demos/cs-string-concat/demo.json` → l'exemple du sujet
    (concaténation C# en boucle → `StringBuilder`) : CPU médian 380 → 20 ms, verdict `improved`.
 3. Même chose sur `py-list-membership` → verdict **`trade-off`** : CPU −98 % mais RSS +25 % ;
@@ -70,7 +71,8 @@ Catalogue complet (avec l'équivalent creedengo quand il existe) :
 4. `c-strlen-loop/demo-O2.json` → **`no-gain`** : à `-O2` le compilateur fait déjà le travail.
    Le skill le dit au lieu d'inventer un gain.
 5. Ouvrir `evidence/rapport-greenskill.html`, puis `evidence/national/README.md` : sur le projet
-   national, `/api/registre` passe de 2,95 Mo à 7,6 Ko à 10 000 visites.
+   national, le scan signale `db.ts:55` ; corrigé, `/api/registre` passe de 2,95 Mo à 7,6 Ko à
+   10 000 visites.
 
 ## Tests
 
