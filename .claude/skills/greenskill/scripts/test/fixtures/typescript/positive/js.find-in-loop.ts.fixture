@@ -1,1 +1,5 @@
-for (const id of ids) { rows.find(row => row.id === id); }
+function collect(ids, rows) {
+  for (const id of ids) {
+    use(rows.find(row => row.id === id));
+  }
+}

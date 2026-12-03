@@ -1,0 +1,7 @@
+function count(words) {
+  let result = 0;
+  for (const word of words) {
+    result = result + word.length;
+  }
+  return result;
+}

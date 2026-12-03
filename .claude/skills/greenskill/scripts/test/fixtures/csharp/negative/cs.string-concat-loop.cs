@@ -1,1 +1,7 @@
-int s = 0; foreach (var item in items) { s += item; }
+string Headline(IEnumerable<string> items) {
+    var result = new StringBuilder();
+    foreach (var item in items) {
+        result.Append(item);
+    }
+    return result.ToString();
+}

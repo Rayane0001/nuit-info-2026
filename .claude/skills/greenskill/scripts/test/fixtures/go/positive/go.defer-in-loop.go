@@ -1,1 +1,6 @@
-for _, item := range items { defer item.Close() }
+func release(files []*os.File) {
+    for _, file := range files {
+        defer file.Close()
+        process(file)
+    }
+}

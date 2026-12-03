@@ -1,1 +1,10 @@
-let token; for (const id of ids) { token = await fetch(token); }
+async function step(id, prev) {
+  return fetch(id, prev);
+}
+async function load(ids, port) {
+  let prev;
+  for (const id of ids) {
+    prev = await step(id, prev);
+  }
+  return Promise.all(ids.map(id => fetchOne(port, id)));
+}

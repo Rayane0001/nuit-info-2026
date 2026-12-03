@@ -25,12 +25,34 @@ export function constantArgument(context, match) {
     && /^\s*[,)]/.test(context.code.slice(token.end));
 }
 
-export function accumulator(type, assignment) {
-  return matches(assignment, (context, match) => {
-    const scope = context.loopsAt(match.index).at(-1);
-    if (!scope) return false;
-    const prefix = context.code.slice(0, scope.head);
-    const binding = new RegExp(`\\b${type}\\s+${match[1]}\\b`);
-    return binding.test(prefix) && !new RegExp(`\\b${type}\\s+$`).test(context.code.slice(0, match.index));
-  });
+export function stringAccumulator(context, match) {
+  const scope = context.loopsAt(match.index).at(-1);
+  if (!scope) return false;
+  const name = match[1];
+  const prefix = context.code.slice(0, scope.head);
+  const binding = new RegExp(
+    `(?:^|[^.\\w])(?:(String|string|var|let|const|int|long|double|float|boolean|bool)\\s+)?${name}\\b`
+    + '(?:[ \\t]*:[ \\t]*(str|string|number))?(?:[ \\t]+(string|int))?[ \\t]*(:=|=(?!=)|(?=[;,)])|$)',
+    'gm',
+  );
+  for (const candidate of [...prefix.matchAll(binding)].reverse()) {
+    const [, type, annotation, goType, operator] = candidate;
+    if ([...context.pairs].some(([open, end]) =>
+      context.code[open] === '{' && open < candidate.index && candidate.index < end && end < scope.head)) continue;
+    if (['String', 'string'].includes(type) || ['str', 'string'].includes(annotation) || goType === 'string') return true;
+    if ((type && !['var', 'let', 'const'].includes(type)) || annotation || goType) return false;
+    if (!operator) continue;
+    const start = candidate.index + candidate[0].length;
+    const token = context.tokens.find(item => item.start >= start);
+    if (!token || !/^[ \t]*$/.test(context.source.slice(start, token.start))) return false;
+    if (token.type !== 'literal' || !/^["'`]/.test(token.raw)) return false;
+    if (token.raw.startsWith("'") && ['java', 'csharp'].includes(context.lang)) return false;
+    return /^[ \t]*(?:[;\n\r}]|$)/.test(context.source.slice(token.end));
+  }
+  return false;
 }
+
+export const concatInLoop = matches(
+  /(?<![.\w$])([a-zA-Z_]\w*)[ \t]*(?:\+=|=(?!=)[ \t]*\1[ \t]*\+(?![+=]))/g,
+  stringAccumulator,
+);

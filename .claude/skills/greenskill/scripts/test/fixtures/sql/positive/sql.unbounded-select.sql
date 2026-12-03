@@ -1,1 +1,3 @@
-SELECT id FROM users ORDER BY id;
+SELECT id, name
+FROM users
+ORDER BY id;

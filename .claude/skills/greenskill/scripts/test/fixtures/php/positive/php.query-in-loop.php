@@ -1,1 +1,6 @@
-<?php foreach ($ids as $id) { $db->query($id); }
+<?php
+function load($db, $slugs) {
+    foreach ($slugs as $slug) {
+        $db->query($slug);
+    }
+}

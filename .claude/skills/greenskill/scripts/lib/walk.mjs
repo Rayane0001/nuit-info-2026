@@ -7,6 +7,8 @@ const outside = path => path === '..' || path.startsWith('..' + sep) || isAbsolu
 
 export function walk(root, paths, { maxBytes = 512 * 1024, langs } = {}) {
   const skipped = [];
+  const excluded = {};
+  let unsupported = 0;
   const files = [];
   const visited = new Set();
   let bytesRead = 0;
@@ -16,7 +18,8 @@ export function walk(root, paths, { maxBytes = 512 * 1024, langs } = {}) {
     if (visited.has(path)) return;
     visited.add(path);
     const skip = reason => skipped.push({ path: name.split(sep).join('/'), reason });
-    if (name.split(sep).some(part => ignored.has(part))) return skip('ignored-dir');
+    const exclude = reason => { excluded[reason] = (excluded[reason] ?? 0) + 1; };
+    if (name.split(sep).some(part => ignored.has(part))) return exclude('ignored-dir');
 
     let stat;
     try {
@@ -40,10 +43,14 @@ export function walk(root, paths, { maxBytes = 512 * 1024, langs } = {}) {
     }
 
     if (!stat.isFile()) return skip('unreadable');
-    if (/\.min\.[^.]+$/i.test(name)) return skip('minified');
+    if (/\.min\.[^.]+$/i.test(name)) return exclude('minified');
     const lang = languageFor(name);
     if (stat.size > maxBytes) return skip('too-large');
-    if (langs && lang && !langs.has(lang)) return skip('language-filter');
+    if (!lang) {
+      unsupported++;
+      return;
+    }
+    if (langs && !langs.has(lang)) return exclude('language-filter');
     let buffer;
     try {
       const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -76,9 +83,8 @@ export function walk(root, paths, { maxBytes = 512 * 1024, langs } = {}) {
     } catch {
       return skip('binary');
     }
-    if (!lang) return skip('unsupported');
     if (source.length > 2000 && source.split('\n').some(line => line.length > 2000 && !/\s{2,}/.test(line))) {
-      return skip('minified');
+      return exclude('minified');
     }
     files.push({ file: name.split(sep).join('/'), lang, source });
   }
@@ -99,5 +105,5 @@ export function walk(root, paths, { maxBytes = 512 * 1024, langs } = {}) {
     }
     if (!linked) visit(path, true);
   }
-  return { files, skipped, bytesRead };
+  return { files, skipped, unsupported, excluded, bytesRead };
 }

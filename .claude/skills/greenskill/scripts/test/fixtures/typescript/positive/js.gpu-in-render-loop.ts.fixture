@@ -1,1 +1,5 @@
-function draw() { gl.createBuffer(); requestAnimationFrame(draw); }
+function draw() {
+  const buffer = gl.createBuffer();
+  render(buffer);
+  requestAnimationFrame(draw);
+}

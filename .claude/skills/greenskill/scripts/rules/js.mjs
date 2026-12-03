@@ -1,19 +1,52 @@
-import { constantArgument, inLoop, javascript, loop, matches, pack } from './shared.mjs';
+import { concatInLoop, constantArgument, inLoop, javascript, loop, matches, pack } from './shared.mjs';
 
-const repeatedCall = /(?<![.\w])(?:fetch|axios\.(?:get|post)|(?:db|database|client)\.(?:query|execute))\s*\(/g;
+const requestCall = /(?<![.\w])(?:fetch|axios\.(?:get|post)|(?:db|database|client|pool|connection)\.(?:query|execute|first|all)|(?:\w+\.)?(?:DB|db|database)\.prepare)\s*\(/g;
+
+function* requestInLoop(context) {
+  yield* loop(requestCall)(context);
+  yield* matches(/(?<![.\w])([\w$]+)\.bind\s*\(/g, (ctx, match) => {
+    if (!inLoop(ctx, match) || !/^\w+$/.test(match[1])) return false;
+    const end = ctx.pairs.get(match.index + match[0].length - 1);
+    if (end === undefined || !/^\s*\.(?:first|all|run)\s*\(/.test(ctx.code.slice(end + 1))) return false;
+    const declaration = new RegExp(
+      `\\b(?:const|let)\\s+${match[1]}\\s*=\\s*(?:\\w+\\.)*(?:DB|db|database)\\.prepare\\s*\\(`,
+    );
+    return declaration.test(ctx.code.slice(0, match.index));
+  })(context);
+}
 
 function independentAwait(context, match) {
   const current = context.loopsAt(match.index).at(-1);
-  if (!current) return false;
+  if (!current || current.kind !== 'for') return false;
   const body = context.code.slice(current.head, current.end);
   if (/\b(?:break|continue|return|throw)\b/.test(body)) return false;
-  const header = /^\w+\s*\([^)]*\)\s*\{?/.exec(body);
-  const statement = /(?:^|[\n;{}])([^\n;{}]*)$/.exec(context.code.slice(current.head, match.index))?.[1] ?? '';
-  if (/=/.test(statement) || !header) return false;
-  const args = context.code.slice(match.index + match[0].length);
-  const identifiers = /^\s*(\w+)\s*\)/.exec(args);
-  if (!identifiers || !new RegExp(`\\b(?:of|in)\\s+\\w+`).test(header[0])) return false;
-  return new RegExp(`\\b${identifiers[1]}\\s+(?:of|in)\\b`).test(header[0]);
+  const header = /^for\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\b[^)]*\)/.exec(body);
+  if (!header) return false;
+  const prefix = context.code.slice(current.head + header[0].length, match.index);
+  if (/(?:^|[\n;{}])[^\n;{}]*\b\w+\s*(?:[+*/-]?=(?!=|>)|\+\+|--)/.test(prefix)) return false;
+
+  const start = match.index + match[0].length;
+  const end = context.pairs.get(start - 1);
+  if (end === undefined) return false;
+  const args = context.code.slice(start, end).split(',').map(arg => arg.trim());
+  if (!args.includes(header[1]) || args.some(arg => !/^\w+$/.test(arg))) return false;
+  if (args.some(arg => arg !== header[1] && new RegExp(
+    `\\b${arg}\\s*(?:[+*/-]?=(?!=|>)|\\+\\+|--)`,
+  ).test(body))) return false;
+  const name = match[1];
+  if (name === 'fetch' || name === 'axios.get') return true;
+  if (!/^\w+$/.test(name)) return false;
+  const helper = new RegExp(`\\basync\\s+function\\s+${name}\\s*\\(`, 'g');
+  for (const declaration of context.code.matchAll(helper)) {
+    const close = context.pairs.get(declaration.index + declaration[0].length - 1);
+    if (close === undefined) continue;
+    const block = /^\s*\{/.exec(context.code.slice(close + 1));
+    if (!block) continue;
+    const open = close + block[0].length;
+    const stop = context.pairs.get(open);
+    if (stop !== undefined && /\b(?:fetch|axios\.get)\s*\(/.test(context.code.slice(open + 1, stop))) return true;
+  }
+  return false;
 }
 
 function* regexInLoop(context) {
@@ -37,10 +70,10 @@ export default pack('js', javascript, [
   ['await-in-loop', ['network'], 'medium', 'medium', 'Requête attendue à chaque itération',
     'Les requêtes indépendantes peuvent accumuler leur latence.',
     'Vérifier l’ordre et les limites, puis grouper les requêtes ou borner la concurrence.',
-    matches(/\bawait\s+(?:fetch|axios\.get)\s*\(/g, independentAwait)],
+    matches(/\bawait\s+([\w$]+(?:\.get)?)\s*\(/g, independentAwait)],
   ['request-in-loop', ['network', 'db'], 'high', 'medium', 'Appel au réseau ou à la base dans une boucle',
     'Le nombre d’allers-retours peut croître avec la collection.',
-    'Rechercher une API groupée ou mettre en cache les requêtes répétées.', loop(repeatedCall)],
+    'Rechercher une API groupée ou mettre en cache les requêtes répétées.', requestInLoop],
   ['find-in-loop', ['cpu'], 'medium', 'medium', 'Recherche linéaire répétée',
     'Un parcours répété peut rendre le coût quadratique.',
     'Construire un Set ou une Map selon la sémantique de la recherche.',
@@ -88,6 +121,9 @@ export default pack('js', javascript, [
     'Une lecture après une mutation DOM peut forcer le recalcul du layout.',
     'Grouper les lectures puis les écritures.',
     loop(/\.(?:offsetWidth|offsetHeight|clientWidth|clientHeight|getBoundingClientRect\s*\()/g)],
+  ['string-concat-loop', ['cpu', 'memory'], 'low', 'medium', 'Accumulation de chaînes dans une boucle',
+    'Selon le moteur et l’usage du résultat, la concaténation peut multiplier les allocations.',
+    'Comparer avec une accumulation de fragments suivie de join.', concatInLoop],
   ['gpu-in-render-loop', ['gpu', 'memory'], 'high', 'medium', 'Allocation graphique répétée',
     'Les allocations par image peuvent saturer le GPU et le ramasse-miettes.',
     'Réutiliser les ressources entre images et les libérer au démontage.',

@@ -192,8 +192,8 @@ export function bracketPairs(code) {
 
 export function loopRanges(code, lang, pairs = bracketPairs(code)) {
   const ranges = [];
-  const add = (head, end, kind) => {
-    if (end > head) ranges.push({ head, end, kind });
+  const add = (head, end, kind, start = head) => {
+    if (end > start) ranges.push({ head, start, end, kind });
   };
   if (lang === 'python') {
     const lines = [...code.matchAll(/[^\n]*\n|[^\n]+$/g)];
@@ -203,13 +203,14 @@ export function loopRanges(code, lang, pairs = bracketPairs(code)) {
       const indent = text => (text.match(/^[ \t]*/)[0]).replace(/\t/g, '        ').length;
       let next = index + 1;
       while (next < lines.length && (!lines[next][0].trim() || indent(lines[next][0]) > indent(match[1]))) next++;
-      add(line.index + match[1].length, lines[next]?.index ?? code.length, match[2]);
+      add(line.index + match[1].length, lines[next]?.index ?? code.length, match[2],
+        match[2] === 'for' ? line.index + match[0].length : line.index + match[1].length);
     }
     for (const [open, close] of pairs) {
       if (!'[{('.includes(code[open])) continue;
       for (let index = open + 1; index < close; index++) {
         if (pairs.has(index)) index = pairs.get(index);
-        else if (code.startsWith(' for ', index)) {
+        else if (/\s/.test(code[index]) && /^for\s/.test(code.slice(index + 1, index + 5))) {
           add(open, close, 'comprehension');
           break;
         }
@@ -223,7 +224,10 @@ export function loopRanges(code, lang, pairs = bracketPairs(code)) {
       const body = match[1] ? close + 1 + (/^\s*/.exec(code.slice(close + 1))[0].length) : open;
       const statement = /[;\n]/.exec(code.slice(body));
       const end = pairs.get(body) ?? (statement ? body + statement.index : body);
-      add(match.index, Math.max(close + 1, end + 1), match[1] ?? 'while');
+      const header = code.slice(open + 1, close);
+      const singleEvaluation = match[1] === 'foreach' || (match[1] === 'for' && !header.includes(';')
+        && (/\b(?:of|in)\b/.test(header) || (lang === 'java' && header.includes(':'))));
+      add(match.index, Math.max(close + 1, end + 1), match[1] ?? 'while', singleEvaluation ? body : match.index);
     }
     if (['go', 'rust'].includes(lang)) {
       for (const match of code.matchAll(/\b(for|while|loop)\b[^{}\n]*\{/g)) {

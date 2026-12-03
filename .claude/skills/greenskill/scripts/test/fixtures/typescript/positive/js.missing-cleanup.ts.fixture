@@ -1,1 +1,6 @@
-useEffect(() => { setInterval(tick, 1000); }, []);
+function Status({ tick }) {
+  useEffect(() => {
+    setInterval(tick, 1000);
+  }, []);
+  return null;
+}

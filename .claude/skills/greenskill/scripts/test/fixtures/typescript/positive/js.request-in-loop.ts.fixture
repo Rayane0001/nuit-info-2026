@@ -1,1 +1,5 @@
-const rows = ids.map(id => db.query(id));
+async function load(db, ids) {
+  return Promise.all(ids.map(id => {
+    return db.prepare("SELECT name FROM items WHERE id = ?").bind(id).first();
+  }));
+}

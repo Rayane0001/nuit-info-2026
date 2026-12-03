@@ -1,1 +1,6 @@
-<?php for ($i = 0; $i < count($items); $i++) { useItem($i); }
+<?php
+function render($items) {
+    for ($i = 0; $i < count($items); $i++) {
+        renderItem($items[$i]);
+    }
+}

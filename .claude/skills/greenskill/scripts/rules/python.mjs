@@ -1,14 +1,10 @@
-import { constantArgument, inLoop, loop, matches, pack } from './shared.mjs';
+import { concatInLoop, constantArgument, inLoop, loop, matches, pack } from './shared.mjs';
 
 export default pack('py', ['python'], [
   ['concat-loop', ['cpu', 'memory'], 'medium', 'medium', 'Concaténation de chaînes dans une boucle',
     'L’accumulation peut recopier plusieurs fois le préfixe.',
     'Accumuler les fragments dans une liste et joindre avec str.join.',
-    matches(/\b(\w+)\s*\+=/g, (ctx, match) => {
-      const range = ctx.loopsAt(match.index).at(-1);
-      return range && ctx.tokens.some(token => token.type === 'literal' && token.start < range.head
-        && new RegExp(`\\b${match[1]}[ \\t]*=[ \\t]*$`).test(ctx.code.slice(0, token.start)));
-    })],
+    concatInLoop],
   ['list-membership-loop', ['cpu'], 'medium', 'medium', 'Appartenance à une liste dans une boucle',
     'Le test peut parcourir la liste entière à chaque itération.',
     'Construire un set si les valeurs sont hachables.',
@@ -20,6 +16,10 @@ export default pack('py', ['python'], [
     'Chaque enregistrement peut déclencher son propre aller-retour.',
     'Rechercher une API groupée ou mettre en cache les requêtes identiques.',
     loop(/\b(?:requests|httpx)\.(?:get|post|request)\s*\(|\burllib\.request\.urlopen\s*\(/g)],
+  ['query-in-loop', ['db', 'io'], 'high', 'medium', 'Requête de base de données dans une boucle',
+    'Une requête par élément multiplie les échanges avec la base.',
+    'Regrouper les accès avec une jointure ou un filtre IN et respecter les limites de paramètres.',
+    loop(/\b(?:conn(?:ection)?|cur(?:sor)?|db|session)\.(?:execute|query)\s*\(|\b\w+\.objects\.(?:get|filter)\s*\(/g)],
   ['iterrows', ['cpu'], 'medium', 'medium', 'Parcours ligne par ligne avec iterrows',
     'Chaque ligne est matérialisée en Series.',
     'Évaluer une opération vectorisée ou itertuples si le parcours est nécessaire.',

@@ -1,1 +1,7 @@
-for (const value of values) { new RegExp("^a").test(value); }
+function count(values) {
+  let total = 0;
+  for (const value of values) {
+    if (new RegExp("^a").test(value)) total++;
+  }
+  return total;
+}

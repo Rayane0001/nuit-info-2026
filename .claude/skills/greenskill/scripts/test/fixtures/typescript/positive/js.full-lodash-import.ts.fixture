@@ -1,1 +1,5 @@
 import lodash from "lodash";
+
+export function uniqueTags(tags) {
+  return lodash.uniq(tags);
+}

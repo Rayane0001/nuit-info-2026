@@ -90,6 +90,17 @@ Lecture de géométrie dans une boucle
 - Impact — Une lecture après une mutation DOM peut forcer le recalcul du layout.
 - Correction — Grouper les lectures puis les écritures.
 
+### `js.string-concat-loop`
+
+Accumulation de chaînes dans une boucle
+
+- Langages — javascript, typescript, svelte
+- Ressources — cpu, memory
+- Sévérité / confiance — low / medium
+- Support — verified
+- Impact — Selon le moteur et l’usage du résultat, la concaténation peut multiplier les allocations.
+- Correction — Comparer avec une accumulation de fragments suivie de join.
+
 ### `js.gpu-in-render-loop`
 
 Allocation graphique répétée
@@ -144,6 +155,17 @@ Requête HTTP dans une boucle
 - Support — verified
 - Impact — Chaque enregistrement peut déclencher son propre aller-retour.
 - Correction — Rechercher une API groupée ou mettre en cache les requêtes identiques.
+
+### `py.query-in-loop`
+
+Requête de base de données dans une boucle
+
+- Langages — python
+- Ressources — db, io
+- Sévérité / confiance — high / medium
+- Support — verified
+- Impact — Une requête par élément multiplie les échanges avec la base.
+- Correction — Regrouper les accès avec une jointure ou un filtre IN et respecter les limites de paramètres.
 
 ### `py.iterrows`
 
@@ -233,7 +255,7 @@ Requête asynchrone dans une boucle
 - Impact — Chaque itération peut déclencher un nouvel aller-retour.
 - Correction — Examiner les possibilités de requêtes groupées et préserver l’ordre requis.
 
-### `java.concat-loop`
+### `java.string-concat-loop`
 
 Concaténation de chaînes dans une boucle
 
@@ -276,6 +298,17 @@ Allocation explicite d’un nombre encapsulé
 - Support — verified
 - Impact — Le constructeur crée un objet même lorsque la valeur pourrait rester primitive.
 - Correction — Conserver le type primitif si possible ou utiliser valueOf.
+
+### `java.query-in-loop`
+
+Requête JDBC ou dépôt dans une boucle
+
+- Langages — java
+- Ressources — db, io
+- Sévérité / confiance — high / medium
+- Support — verified
+- Impact — Chaque élément peut déclencher une requête supplémentaire.
+- Correction — Rechercher une requête groupée ou précharger les données nécessaires.
 
 ### `java.logger-concat`
 

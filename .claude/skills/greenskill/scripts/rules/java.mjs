@@ -1,10 +1,10 @@
-import { accumulator, constantArgument, inLoop, loop, matches, pack } from './shared.mjs';
+import { concatInLoop, constantArgument, inLoop, loop, matches, pack } from './shared.mjs';
 
 export default pack('java', ['java'], [
-  ['concat-loop', ['cpu', 'memory'], 'medium', 'high', 'Concaténation de chaînes dans une boucle',
+  ['string-concat-loop', ['cpu', 'memory'], 'medium', 'high', 'Concaténation de chaînes dans une boucle',
     'Chaque résultat intermédiaire peut recopier le préfixe.',
     'Accumuler avec StringBuilder puis appeler toString après la boucle.',
-    accumulator('String', /\b([a-zA-Z_]\w*)\s*\+=/g)],
+    concatInLoop],
   ['regex-in-loop', ['cpu', 'memory'], 'medium', 'high', 'Motif constant compilé dans une boucle',
     'La compilation peut être répétée à chaque itération.',
     'Compiler un Pattern avant la boucle et réutiliser son matcher.',
@@ -21,6 +21,10 @@ export default pack('java', ['java'], [
     'Le constructeur crée un objet même lorsque la valeur pourrait rester primitive.',
     'Conserver le type primitif si possible ou utiliser valueOf.',
     loop(/\bnew\s+(?:Integer|Long|Double|Float|Short|Byte)\s*\(/g)],
+  ['query-in-loop', ['db', 'io'], 'high', 'medium', 'Requête JDBC ou dépôt dans une boucle',
+    'Chaque élément peut déclencher une requête supplémentaire.',
+    'Rechercher une requête groupée ou précharger les données nécessaires.',
+    loop(/\.executeQuery\s*\(|\b\w*(?:[Rr]epository|[Rr]epo)\.find\w*\s*\(/g)],
   ['logger-concat', ['cpu', 'memory'], 'low', 'medium', 'Concaténation dans un appel de journalisation',
     'La chaîne est construite même lorsque le niveau est désactivé.',
     'Employer le format paramétré du logger ou garder l’appel derrière un test de niveau.',

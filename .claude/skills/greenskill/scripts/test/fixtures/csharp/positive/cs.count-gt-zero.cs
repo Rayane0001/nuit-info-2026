@@ -1,1 +1,3 @@
-return rows.Count() > 0;
+bool HasItems(IEnumerable<Item> rows) {
+    return rows.Count() > 0;
+}

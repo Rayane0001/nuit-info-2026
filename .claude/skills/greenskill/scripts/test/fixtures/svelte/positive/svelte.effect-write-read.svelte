@@ -1,1 +1,7 @@
-<script> let n = $state(0); $effect(() => { n = n + 1; }); </script>
+<script>
+  let counter = $state(0);
+  $effect(() => {
+    counter = counter + 1;
+  });
+</script>
+<p>{counter}</p>

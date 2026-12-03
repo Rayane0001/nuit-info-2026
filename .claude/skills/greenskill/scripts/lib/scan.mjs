@@ -59,7 +59,7 @@ export function scanSource(source, lang, file, minConfidence = 'low') {
   const ranges = loopRanges(code, lang, pairs);
   const starts = [0, ...Array.from(source.matchAll(/\n/g), match => match.index + 1)];
   const line = offset => lineAt(starts, offset);
-  const loopsAt = offset => ranges.filter(range => range.head <= offset && range.end > offset);
+  const loopsAt = offset => ranges.filter(range => range.start <= offset && range.end > offset);
   const context = { source, code, tokens, pairs, loopsAt, lang, frames: frameRanges(code, pairs) };
   const ignored = new Map();
   for (const token of tokens) {
@@ -113,7 +113,7 @@ export function scan(paths, { root = '.', maxBytes, langs, minConfidence } = {})
   const result = walk(root, inputs, { maxBytes, langs });
   const report = {
     schema: 'greenskill.scan/1', tool, root, durationMs: 0,
-    files: { scanned: result.files.length, skipped: result.skipped }, languages: {},
+    files: { scanned: result.files.length, unsupported: result.unsupported, skipped: result.skipped, excluded: result.excluded }, languages: {},
     findings: [], suppressed: 0, summary: { byRule: {}, byResource: {}, bySeverity: {} },
     selfCost: { bytesRead: result.bytesRead, outputBytes: 0, estTokensIfPrinted: 0 },
   };

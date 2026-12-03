@@ -1,1 +1,2 @@
-UPDATE users SET enabled = true;
+UPDATE users
+SET enabled = true;

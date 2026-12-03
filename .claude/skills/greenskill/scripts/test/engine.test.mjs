@@ -29,6 +29,7 @@ for (const rule of rules) {
     const filename = `${rule.id}.${extension}`;
     for (const kind of ['positive', 'negative']) {
       const source = readFileSync(join(here, 'fixtures', lang, kind, filename), 'utf8');
+      if (kind === 'positive') assert.ok(source.trim().includes('\n'), 'positive fixture must be multiline');
       const result = scanSource(source, lang, filename);
       assert.equal(result.findings.some(finding => finding.rule === rule.id), kind === 'positive');
     }
@@ -138,6 +139,7 @@ test('copied skill scans an unrelated repo with skips, stable inputs, JSON and S
   writeFileSync(input, 'throw new Error("DO NOT EXECUTE");\nJSON.parse(JSON.stringify(value));');
   writeFileSync(join(target, 'binary.ts'), Buffer.from([0, 0, 1]));
   writeFileSync(join(target, 'large.ts'), ' '.repeat(2048));
+  writeFileSync(join(target, 'README.md'), 'unsupported');
   writeFileSync(join(target, 'packed.min.js'), 'alert(1)');
   mkdirSync(join(target, 'node_modules'));
   symlinkSync(temp, join(target, 'escape'));
@@ -155,7 +157,9 @@ test('copied skill scans an unrelated repo with skips, stable inputs, JSON and S
   assert.deepEqual(result.languages, { typescript: 1 });
   assert.equal(result.files.scanned, 1);
   assert.deepEqual(result.files.skipped.map(item => item.reason).sort(),
-    ['binary', 'ignored-dir', 'minified', 'symlink', 'too-large']);
+    ['binary', 'symlink', 'too-large']);
+  assert.equal(result.files.unsupported, 1);
+  assert.deepEqual(result.files.excluded, { 'ignored-dir': 1, minified: 1 });
   assert.match(result.findings[0].id, /^[a-f0-9]{12}$/);
   assert.equal(result.findings[0].column, 1);
   assert.deepEqual(result.summary.byRule, { 'js.json-deep-clone': 1 });
@@ -181,4 +185,45 @@ test('copied skill scans an unrelated repo with skips, stable inputs, JSON and S
   assert.match(missing.stderr, /not installed/);
   writeFileSync(measure, 'export const commands = { bench: async args => Number(args[0]) };');
   assert.equal(run(target, copiedCli, 'bench', '3').status, 3);
+});
+
+test('string concatenation requires evidence and rejects numeric self-add in every pack', () => {
+  const cases = [
+    ['java', 'java.string-concat-loop', 'String x = "";', 'int x = 0;'],
+    ['csharp', 'cs.string-concat-loop', 'string x = "";', 'int x = 0;'],
+    ['typescript', 'js.string-concat-loop', 'let x = "";', 'let x = 0;'],
+    ['python', 'py.concat-loop', 'x = ""', 'x = 0'],
+    ['go', 'go.concat-loop', 'var x string', 'var x int'],
+  ];
+  for (const [lang, rule, string, number] of cases) {
+    const body = lang === 'python' ? '\nfor _ in items:\n    x = x + value'
+      : lang === 'go' ? '\nfor range items { x = x + value }'
+        : '\nwhile (next()) { x = x + value; }';
+    const fires = source => scanSource(source + body, lang, 'fixture').findings.some(hit => hit.rule === rule);
+    assert.ok(fires(string), lang);
+    assert.equal(fires(number), false, lang);
+  }
+  const shadowed = 'let x = ""; function f() { let x = 0; while (next()) { x = x + 1; } }';
+  assert.deepEqual(scanSource(shadowed, 'javascript', 'fixture').findings, []);
+});
+
+test('database calls distinguish a repeated execution from iterating one query', () => {
+  const cases = [
+    ['typescript', 'js.request-in-loop',
+      'const stmt = env.DB.prepare(sql);\nfor (const id of ids) { await stmt.bind(id).first(); }',
+      'for (const item of await db.query(sql)) { use(item); }'],
+    ['python', 'py.query-in-loop',
+      'for item in items:\n    rows.append(Entry.objects.get(id=item))',
+      'for row in conn.execute(sql):\n    use(row)'],
+    ['csharp', 'cs.request-in-loop',
+      'foreach (var id in ids) { Use(command.ExecuteReader()); }',
+      'foreach (var row in db.Items.FirstOrDefault()) { Use(row); }'],
+    ['java', 'java.query-in-loop',
+      'for (var id : ids) { use(statement.executeQuery(sql)); }',
+      'for (var row : repository.findAllById(ids)) { use(row); }'],
+  ];
+  for (const [lang, rule, repeated, once] of cases) {
+    assert.ok(scanSource(repeated, lang, 'fixture').findings.some(hit => hit.rule === rule), lang);
+    assert.deepEqual(scanSource(once, lang, 'fixture').findings, [], lang);
+  }
 });

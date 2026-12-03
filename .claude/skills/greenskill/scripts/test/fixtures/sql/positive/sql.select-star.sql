@@ -1,1 +1,3 @@
-SELECT u.* FROM users u WHERE id = 1;
+SELECT u.*
+FROM users AS u
+WHERE u.id = 1;

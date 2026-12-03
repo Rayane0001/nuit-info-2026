@@ -1,1 +1,7 @@
-while (next()) { p = malloc(size); free(p); }
+void process_all(void) {
+    while (next()) {
+        char *data = malloc(128);
+        use(data);
+        free(data);
+    }
+}

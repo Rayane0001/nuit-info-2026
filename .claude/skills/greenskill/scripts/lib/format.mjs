@@ -46,7 +46,9 @@ function sarif(report) {
 function plain(report) {
   const lines = report.findings.map(finding =>
     `${finding.file}:${finding.line}:${finding.column} [${finding.rule}/${finding.confidence}] ${finding.message} — ${finding.fix}`);
-  const summary = `${report.findings.length} signalement(s), ${report.files.scanned} fichier(s) analysé(s), ${report.files.skipped.length} ignoré(s), ${report.suppressed} masqué(s)`;
+  const skipped = report.files.skipped.length + report.files.unsupported
+    + Object.values(report.files.excluded).reduce((total, count) => total + count, 0);
+  const summary = `${report.findings.length} signalement(s), ${report.files.scanned} fichier(s) analysé(s), ${skipped} ignoré(s), ${report.suppressed} masqué(s)`;
   return [...lines, summary].join('\n') + '\n';
 }
 
