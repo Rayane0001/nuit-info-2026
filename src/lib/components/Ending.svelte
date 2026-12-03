@@ -8,8 +8,10 @@
 	import { shareText } from '#lib/inventory.ts';
 	import { passport, STAMPS, type StampId } from '#lib/passport.svelte.ts';
 	import { onMount } from 'svelte';
+	import Plaques3D from './Plaques3D.svelte';
 
 	let { visit, onrestart }: { visit: Visit; onrestart: () => void } = $props();
+	let walled = $state(false);
 
 	const saved = $derived(visit.saved.map(memoryById));
 	const byYear = $derived(new Map(saved.map((m) => [m.year, m])));
@@ -43,6 +45,10 @@
 		<p class="bet">Pari pris : 3 décembre 2026. À tenir avant 2046.</p>
 	</header>
 
+	<Plaques3D bind:active={walled} plaques={futureYears.map((year) => ({ year, title: byYear.get(year)?.title ?? null }))} />
+
+	<!-- The 3D wall shows the same plaques; this list stays for screen readers. -->
+	<div class:sr-only={walled}>
 	<ol class="plaques" aria-label="Les 20 prochaines Nuits de l'Info, 2027 — 2046">
 		{#each futureYears as y, i (y)}
 			{@const m = byYear.get(y)}
@@ -52,6 +58,7 @@
 			</li>
 		{/each}
 	</ol>
+	</div>
 
 	<div class="cols">
 		<article class="billet appear" style:--d="1.2s" aria-label="Votre billet">
