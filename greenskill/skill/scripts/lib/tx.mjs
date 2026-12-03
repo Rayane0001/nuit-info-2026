@@ -152,17 +152,18 @@ export function transaction(action, id, { root = process.cwd() } = {}) {
     const files = metadata.files.map((original, index) => {
       const path = fileWithin(absolute, original.path);
       const current = readFile(path);
-      const saved = readFile(join(directory, `original-${index}`));
+      const snapshotPath = join(directory, `original-${index}`);
+      const saved = readFile(snapshotPath);
       if (saved.sha256 !== original.sha256) throw Error(`Invalid snapshot: ${original.path}`);
-      return { path, original: { ...original, bytes: saved.bytes }, current, index,
+      return { path, original: { ...original, bytes: saved.bytes }, current, index, snapshotPath,
         changed: !equal(current, original) };
     });
     if (metadata.state === 'open' && ['status', 'diff'].includes(action)) {
       metadata.checkpoint = files.map(({ current: { sha256, mode } }) => ({ sha256, mode }));
       saveMetadata(directory, metadata);
     }
-    if (action === 'status') return { id, state: metadata.state, files: files.map(({ original, changed }) =>
-      ({ path: original.path, status: changed ? 'changed' : 'unchanged' })) };
+    if (action === 'status') return { id, state: metadata.state, files: files.map(({ original, changed, snapshotPath }) =>
+      ({ path: original.path, status: changed ? 'changed' : 'unchanged', snapshotPath, mode: original.mode })) };
     const changed = files.filter((file) => file.changed);
     const patch = changed.map(({ original, current }) => {
       const path = original.path.split(sep).join('/');
