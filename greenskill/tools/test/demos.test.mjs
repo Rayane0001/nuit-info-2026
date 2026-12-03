@@ -5,9 +5,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { scan } from '../../../.claude/skills/greenskill/scripts/lib/scan.mjs';
+import { scan } from '../../skill/scripts/lib/scan.mjs';
 
-const demos = fileURLToPath(new URL('../demos/', import.meta.url));
+const demos = fileURLToPath(new URL('../../demos/', import.meta.url));
 const files = (dir) => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name);
   return statSync(path).isDirectory() ? files(path) : [path];
