@@ -1,0 +1,5 @@
+export async function list(db: D1Database) {
+  return db
+    .prepare('SELECT ticket_id AS ticket, jeton FROM mises ORDER BY created_at')
+    .all();
+}

@@ -7,6 +7,35 @@ function statements(pattern, predicate) {
   });
 }
 
+function* unboundedReads(ctx) {
+  const identifiers = new Map(ctx.tokens.filter(token => token.type === 'literal' && /^["`]/.test(token.raw))
+    .map(token => [token.start, token.end]));
+  for (const statement of ctx.code.matchAll(/[^;]+/g)) {
+    const select = /^\s*SELECT\b/i.exec(statement[0]);
+    if (!select) continue;
+    const index = statement.index + select[0].length - 6;
+    let top = '';
+    for (let offset = index; offset < statement.index + statement[0].length; offset++) {
+      const close = ctx.pairs.get(offset);
+      if (close !== undefined) {
+        top += '()';
+        offset = close;
+      } else if (identifiers.has(offset)) {
+        top += ' sql_identifier ';
+        offset = identifiers.get(offset) - 1;
+      } else {
+        top += ctx.code[offset];
+      }
+    }
+    const table = /\bFROM\s+(\w+(?:\s*\.\s*\w+)*)\b/i.exec(top);
+    if (!table || /^\s*\(/.test(top.slice(table.index + table[0].length))) continue;
+    if (/\b(?:WHERE|LIMIT|FETCH|TOP|GROUP\s+BY|INTO|UNION|EXCEPT|INTERSECT)\b/i.test(top)) continue;
+    if (/\b(?:COUNT|SUM|AVG|MIN|MAX|TOTAL|STRING_AGG|GROUP_CONCAT|ARRAY_AGG)\s*\(/i.test(top)) continue;
+    const confidence = /\bORDER\s+BY\b/i.test(top) ? 'high' : 'medium';
+    yield { index, end: index + 6, confidence };
+  }
+}
+
 export default pack('sql', ['sql'], [
   ['select-star', ['db', 'network'], 'low', 'high', 'Projection SELECT *',
     'La projection peut transférer des colonnes inutilisées.',
@@ -26,13 +55,9 @@ export default pack('sql', ['sql'], [
       return token && /^\s*$/.test(ctx.source.slice(offset, token.start)) && /^'[%_]/.test(token.raw);
     })],
   ['unbounded-select', ['db', 'network'], 'medium', 'medium', 'Lecture de table sans filtre ni limite',
-    'Le résultat peut croître avec la table.',
+    'Le résultat peut croître avec la table et un tri peut être nécessaire selon le plan.',
     'Paginer les lectures interactives ou traiter les exports par flux.',
-    statements(/\bSELECT\b/gi, statement => (
-      /\bFROM\b/i.test(statement)
-      && !/\b(?:WHERE|LIMIT|FETCH|TOP|GROUP\s+BY|COUNT|SUM|AVG|MIN|MAX|EXISTS|INTO)\b/i.test(statement)
-      && !/\(/.test(statement)
-    ))],
+    unboundedReads],
   ['function-in-where', ['db'], 'medium', 'medium', 'Transformation de colonne dans un filtre',
     'Une fonction sur la colonne peut empêcher l’usage d’un index ordinaire.',
     'Vérifier EXPLAIN et chercher un prédicat sargable ou un index d’expression.',

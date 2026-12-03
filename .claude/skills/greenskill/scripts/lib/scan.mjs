@@ -53,6 +53,54 @@ function frameRanges(code, pairs) {
   return ranges;
 }
 
+const sqlCall = /(?:\.(?:prepare|query|execute|executeQuery|raw|exec|FromSqlRaw|createQuery|createNativeQuery|Query(?:Async|Single|First)?|Execute(?:Async|Reader)?)|\b(?:raw|sql))\s*(?:<[^<>;]*>\s*)?\(\s*$/;
+const sqlHost = new Set(['javascript', 'typescript', 'svelte', 'python', 'java', 'csharp']);
+
+function* embeddedQueries(context) {
+  if (!sqlHost.has(context.lang)) return;
+  for (const token of context.tokens) {
+    if (token.type !== 'literal') continue;
+    const quote = /^(?:"{3,}|'{3,}|["'`])/.exec(token.raw)?.[0];
+    if (!quote || token.raw.length < 2 * quote.length || !token.raw.endsWith(quote)) continue;
+
+    const before = context.code.slice(Math.max(0, token.start - 512), token.start);
+    const prefix = context.lang === 'python' ? /\b(?:r|u|f|fr|rf)$/i.exec(before)?.[0]
+      : context.lang === 'csharp' ? /(?:\$@?|@\$?)$/.exec(before)?.[0] : undefined;
+    const site = prefix ? before.slice(0, -prefix.length) : before;
+    const tagged = quote === '`' && /\bsql\s*$/.test(site);
+    if (!tagged && !sqlCall.test(site)) continue;
+    if (!tagged && !/^\s*[,)]/.test(context.source.slice(token.end))) continue;
+
+    let source = token.raw.slice(quote.length, -quote.length);
+    // Keep SQL offsets aligned with the host. Dynamic SQL fragments cannot be classified safely.
+    if (/\$\{/.test(source) || (/[f$]/i.test(prefix ?? '') && /[{}]/.test(source))) continue;
+    if (prefix?.includes('@')) source = source.replace(/""/g, '" ');
+    else if (!/^r/i.test(prefix ?? '') && quote.length < 3) {
+      source = source.replace(/\\(["'`])/g, ' $1').replace(/\\[nrt]/g, '  ');
+    }
+    const { code, tokens } = lex(source, 'sql');
+    if (!/^\s*(?:SELECT|UPDATE|DELETE)\b/i.test(code)) continue;
+    yield { source, code, tokens, pairs: bracketPairs(code), offset: token.start + quote.length };
+  }
+}
+
+function* detectorHits(context) {
+  for (const rule of rules) {
+    if (rule.langs.includes(context.lang)) {
+      for (const hit of rule.detect(context)) yield { rule, hit };
+    }
+  }
+  for (const query of embeddedQueries(context)) {
+    for (const rule of sql) {
+      for (const hit of rule.detect(query)) {
+        yield { rule, hit: {
+          ...hit, index: hit.index + query.offset, end: hit.end + query.offset, embeddedSql: true,
+        } };
+      }
+    }
+  }
+}
+
 export function scanSource(source, lang, file, minConfidence = 'low') {
   const { code, tokens } = lex(source, lang);
   const pairs = bracketPairs(code);
@@ -74,25 +122,26 @@ export function scanSource(source, lang, file, minConfidence = 'low') {
 
   let suppressed = 0;
   const findings = [];
-  for (const rule of rules) {
-    if (!rule.langs.includes(lang) || levels.indexOf(rule.confidence) < levels.indexOf(minConfidence)) continue;
-    for (const hit of rule.detect(context)) {
-      const row = line(hit.index);
-      if ([ignored.get(row - 1), ignored.get(row)].some(ids => ids?.has('*') || ids?.has(rule.id))) {
-        suppressed++;
-        continue;
-      }
-      const range = loopsAt(hit.index).at(-1);
-      const text = source.slice(starts[row - 1], starts[row]).trim().replace(/\s+/g, ' ');
-      const id = createHash('sha1').update(JSON.stringify([rule.id, file, text])).digest('hex').slice(0, 12);
-      findings.push({
-        id, rule: rule.id, lang, file, line: row, endLine: line(Math.max(hit.index, hit.end - 1)),
-        column: hit.index - starts[row - 1] + 1, resources: rule.resources,
-        severity: rule.severity, confidence: rule.confidence,
-        message: rule.title, snippet: text.slice(0, 160), fix: rule.fix,
-        context: { inLoop: Boolean(range), loopLine: range ? line(range.head) : null, loopKind: range?.kind ?? null },
-      });
+  for (const { rule, hit } of detectorHits(context)) {
+    const confidence = hit.confidence ?? rule.confidence;
+    if (levels.indexOf(confidence) < levels.indexOf(minConfidence)) continue;
+    const row = line(hit.index);
+    if ([ignored.get(row - 1), ignored.get(row)].some(ids => ids?.has('*') || ids?.has(rule.id))) {
+      suppressed++;
+      continue;
     }
+    const range = loopsAt(hit.index).at(-1);
+    const text = source.slice(starts[row - 1], starts[row]).trim().replace(/\s+/g, ' ');
+    const id = createHash('sha1').update(JSON.stringify([rule.id, file, text])).digest('hex').slice(0, 12);
+    findings.push({
+      id, rule: rule.id, lang, file, line: row, endLine: line(Math.max(hit.index, hit.end - 1)),
+      column: hit.index - starts[row - 1] + 1, resources: rule.resources,
+      severity: rule.severity, confidence,
+      message: rule.title, snippet: text.slice(0, 160), fix: rule.fix,
+      context: { inLoop: Boolean(range), loopLine: range ? line(range.head) : null, loopKind: range?.kind ?? null,
+        ...(hit.embeddedSql && { embeddedSql: true }),
+      },
+    });
   }
   findings.sort((left, right) => left.line - right.line || left.column - right.column || left.rule.localeCompare(right.rule));
   return { findings, suppressed };
