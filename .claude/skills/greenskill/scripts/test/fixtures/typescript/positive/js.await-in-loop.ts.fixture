@@ -1,0 +1,1 @@
+for (const id of ids) { await fetch(id); }

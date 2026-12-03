@@ -1,0 +1,36 @@
+import { constantArgument, inLoop, loop, matches, pack } from './shared.mjs';
+
+export default pack('py', ['python'], [
+  ['concat-loop', ['cpu', 'memory'], 'medium', 'medium', 'Concaténation de chaînes dans une boucle',
+    'L’accumulation peut recopier plusieurs fois le préfixe.',
+    'Accumuler les fragments dans une liste et joindre avec str.join.',
+    matches(/\b(\w+)\s*\+=/g, (ctx, match) => {
+      const range = ctx.loopsAt(match.index).at(-1);
+      return range && ctx.tokens.some(token => token.type === 'literal' && token.start < range.head
+        && new RegExp(`\\b${match[1]}[ \\t]*=[ \\t]*$`).test(ctx.code.slice(0, token.start)));
+    })],
+  ['list-membership-loop', ['cpu'], 'medium', 'medium', 'Appartenance à une liste dans une boucle',
+    'Le test peut parcourir la liste entière à chaque itération.',
+    'Construire un set si les valeurs sont hachables.',
+    matches(/\b(?:if|elif)\s+\w+\s+(?:not\s+)?in\s+(\w+)\s*:/g, (ctx, match) => {
+      const range = ctx.loopsAt(match.index).at(-1);
+      return range && new RegExp(`\\b${match[1]}\\s*=\\s*(?:\\[|list\\s*\\()`).test(ctx.code.slice(0, range.head));
+    })],
+  ['request-in-loop', ['network'], 'high', 'medium', 'Requête HTTP dans une boucle',
+    'Chaque enregistrement peut déclencher son propre aller-retour.',
+    'Rechercher une API groupée ou mettre en cache les requêtes identiques.',
+    loop(/\b(?:requests|httpx)\.(?:get|post|request)\s*\(|\burllib\.request\.urlopen\s*\(/g)],
+  ['iterrows', ['cpu'], 'medium', 'medium', 'Parcours ligne par ligne avec iterrows',
+    'Chaque ligne est matérialisée en Series.',
+    'Évaluer une opération vectorisée ou itertuples si le parcours est nécessaire.',
+    matches(/\.iterrows\s*\(\s*\)/g)],
+  ['regex-in-loop', ['cpu'], 'low', 'medium', 'Recherche regex constante dans une boucle',
+    'Un objet compilé réutilisé évite la recherche dans le cache de motifs.',
+    'Compiler une fois et vérifier le gain, car re met déjà les motifs en cache.',
+    matches(/\bre\.(?:compile|search|match|fullmatch)\s*\(\s*(?:[rR](?=\s))?/g,
+      (ctx, match) => inLoop(ctx, match) && constantArgument(ctx, { ...match, 0: match[0].trimEnd() }))],
+  ['open-in-loop', ['io'], 'medium', 'medium', 'Ouverture de fichier dans une boucle',
+    'Les ouvertures répétées d’un même fichier peuvent multiplier les opérations I/O.',
+    'Réutiliser le descripteur quand le fichier et sa durée de vie le permettent.',
+    matches(/(?<![.\w])open\s*\(/g, (ctx, match) => inLoop(ctx, match) && constantArgument(ctx, match))],
+]);

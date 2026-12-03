@@ -1,0 +1,1 @@
+for (const node of nodes) { node.getBoundingClientRect(); }

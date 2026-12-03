@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { markdown } from '../lib/format.mjs';
+import { languages, languageFor, support } from '../lib/langs.mjs';
+import { lex } from '../lib/lexer.mjs';
+import { rules, scanSource } from '../lib/scan.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const skill = resolve(here, '../..');
+const cli = join(skill, 'scripts', 'gs.mjs');
+const run = (cwd, ...args) => spawnSync(process.execPath, args, { cwd, encoding: 'utf8' });
+const invoke = (...args) => run(process.cwd(), cli, ...args);
+const output = result => {
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+};
+const fixtureRoot = { javascript: 'typescript' };
+const fixtureExtension = { typescript: 'ts.fixture' };
+
+for (const rule of rules) {
+  test(rule.id, () => {
+    const lang = fixtureRoot[rule.langs[0]] ?? rule.langs[0];
+    const extension = fixtureExtension[lang] ?? languages[lang][0];
+    const filename = `${rule.id}.${extension}`;
+    for (const kind of ['positive', 'negative']) {
+      const source = readFileSync(join(here, 'fixtures', lang, kind, filename), 'utf8');
+      const result = scanSource(source, lang, filename);
+      assert.equal(result.findings.some(finding => finding.rule === rule.id), kind === 'positive');
+    }
+    assert.equal(rule.verified, support[lang] === 'verified');
+  });
+}
+
+test('catalogue is generated from current metadata', () => {
+  assert.equal(readFileSync(join(skill, 'catalogue.md'), 'utf8'), markdown());
+  assert.equal(new Set(rules.map(rule => rule.id)).size, rules.length);
+});
+
+test('extension detection handles uppercase and unsupported files', () => {
+  for (const [lang, extensions] of Object.entries(languages)) {
+    for (const ext of extensions) assert.equal(languageFor(`test.${ext.toUpperCase()}`), lang);
+  }
+  assert.equal(languageFor('file.txt'), null);
+});
+
+test('mask preserves UTF-16 offsets and hides comments, quotes, and nested templates', () => {
+  const hidden = 'const a = `🌳 ${`nested JSON.parse(JSON.stringify(x))`}`;\n'
+    + '// JSON.parse(JSON.stringify(x))\nconst b = "JSON.parse(JSON.stringify(x))";\n';
+  const real = 'const result = JSON.parse(JSON.stringify(x));';
+  const source = hidden + real;
+  const { code } = lex(source, 'typescript');
+  assert.equal(code.length, source.length);
+  assert.equal(code.indexOf('JSON.parse'), source.lastIndexOf('JSON.parse'));
+  assert.deepEqual(scanSource(source, 'typescript', 'file.ts').findings.map(f => f.line), [4]);
+  assert.equal(scanSource('SELECT $$SELECT * FROM users$$;', 'sql', 'file.sql').findings.length, 0);
+});
+
+test('Svelte scans script and each expressions while ignoring markup and HTML comments', () => {
+  const source = '<!-- <script>JSON.parse(JSON.stringify(x));</script> -->\n'
+    + '<script>const rows = [];\n</script>\n'
+    + '<p>JSON.parse(JSON.stringify(x))</p>\n'
+    + '{#each rows as row}<p>{items.find(i => i.id === row.id)}</p>{/each}\n'
+    + '<p>{items.find(i => i.id === id)}</p>';
+  const { findings } = scanSource(source, 'svelte', 'file.svelte');
+  assert.deepEqual(findings.map(f => [f.rule, f.line, f.context.loopKind]), [['js.find-in-loop', 5, 'foreach']]);
+});
+
+test('bounded and per-record searches stay silent', () => {
+  const source = `const flags = ['a', 'b', 'c'];
+const output = records.filter(record => flags.includes(record.key));
+records.map(record => record.parts.find(part => part.available));
+records.map(record => external.find(part => part.key === record.key));`;
+  assert.deepEqual(scanSource(source, 'typescript', 'file.ts').findings.map(f => f.line), [4]);
+});
+
+test('CSS, C++ raw strings and Rust nested comments cannot produce findings', () => {
+  const sources = {
+    svelte: '<style>.a { content: "JSON.parse(JSON.stringify(x))" }</style>',
+    cpp: 'auto text = R"raw(" void fn(std::string value) {} ")raw";',
+    rust: '/* outer /* nested */ for item in items { use(item.clone()); } */',
+  };
+  for (const [lang, source] of Object.entries(sources)) {
+    assert.deepEqual(scanSource(source, lang, 'fixture').findings, []);
+  }
+});
+
+test('nested loops use innermost scope and stable IDs ignore line shifts', () => {
+  const source = 'for (const x of xs) {\n  rows.map(row => db.query(row));\n}\nfetch(url);';
+  const first = scanSource(source, 'typescript', 'file.ts').findings;
+  const second = scanSource('\n' + source, 'typescript', 'file.ts').findings;
+  assert.equal(first.length, 1);
+  assert.deepEqual(first[0].context, { inLoop: true, loopLine: 2, loopKind: 'callback' });
+  assert.equal(first[0].id, second[0].id);
+});
+
+test('callback arguments passed to a non-callback expression do not create loops', () => {
+  const source = 'records.map(buildMapper(() => db.query(key)));';
+  assert.deepEqual(scanSource(source, 'typescript', 'file.ts').findings, []);
+});
+
+test('only comments can suppress findings and rule selector is respected', () => {
+  const source = 'const a = "greenskill-ignore";\nJSON.parse(JSON.stringify(x));\n'
+    + '// greenskill-ignore: js.json-deep-clone\nJSON.parse(JSON.stringify(y));\n'
+    + 'JSON.parse(JSON.stringify(z)); // greenskill-ignore: other.rule\n';
+  const { findings, suppressed } = scanSource(source, 'javascript', 'file.js');
+  assert.deepEqual(findings.map(f => f.line), [2, 5]);
+  assert.equal(suppressed, 1);
+});
+
+test('CLI validates scans and options', () => {
+  for (const [args, message] of [
+    [['scan'], /path/i], [['scan', '..'], /outside root/i], [['scan', 'missing-engine-input'], /ENOENT/],
+    [['scan', '.', '--min-confidence', 'no'], /confidence/i],
+    [['scan', '.', '--format', 'xml'], /format/i],
+    [['scan', '.', '--max-file-kb=-1'], /size/i],
+    [['scan', '.', '--lang', 'unknown'], /language/i],
+  ]) {
+    const result = invoke(...args);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, message);
+  }
+});
+
+test('copied skill scans an unrelated repo with skips, stable inputs, JSON and SARIF', t => {
+  const temp = mkdtempSync(join(tmpdir(), 'greenskill-engine-'));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const target = join(temp, 'target');
+  const copied = join(temp, 'skill');
+  mkdirSync(target);
+  cpSync(skill, copied, { recursive: true });
+  const copiedCli = join(copied, 'scripts', 'gs.mjs');
+  const input = join(target, 'input.ts');
+  writeFileSync(input, 'throw new Error("DO NOT EXECUTE");\nJSON.parse(JSON.stringify(value));');
+  writeFileSync(join(target, 'binary.ts'), Buffer.from([0, 0, 1]));
+  writeFileSync(join(target, 'large.ts'), ' '.repeat(2048));
+  writeFileSync(join(target, 'packed.min.js'), 'alert(1)');
+  mkdirSync(join(target, 'node_modules'));
+  symlinkSync(temp, join(target, 'escape'));
+  const time = statSync(input).mtimeMs;
+  const invalidRoot = run(temp, copiedCli, 'scan', '.', '--root', input);
+  assert.equal(invalidRoot.status, 1);
+  assert.match(invalidRoot.stderr, /directory/);
+
+  const response = run(temp, copiedCli, 'scan', '.', '--root', target, '--json', '--max-file-kb', '1');
+  const result = output(response);
+  assert.equal(result.schema, 'greenskill.scan/1');
+  assert.deepEqual(result.tool, { name: 'greenskill', version: '2.0.0' });
+  assert.equal(result.root, target);
+  assert.equal(typeof result.durationMs, 'number');
+  assert.deepEqual(result.languages, { typescript: 1 });
+  assert.equal(result.files.scanned, 1);
+  assert.deepEqual(result.files.skipped.map(item => item.reason).sort(),
+    ['binary', 'ignored-dir', 'minified', 'symlink', 'too-large']);
+  assert.match(result.findings[0].id, /^[a-f0-9]{12}$/);
+  assert.equal(result.findings[0].column, 1);
+  assert.deepEqual(result.summary.byRule, { 'js.json-deep-clone': 1 });
+  assert.equal(result.selfCost.outputBytes, Buffer.byteLength(response.stdout));
+  assert.equal(result.selfCost.estTokensIfPrinted, Math.ceil(result.selfCost.outputBytes / 4));
+  assert.equal(statSync(input).mtimeMs, time);
+
+  const sarif = output(run(target, copiedCli, 'scan', 'input.ts', '--format', 'sarif', '--min-confidence', 'high'));
+  assert.equal(sarif.version, '2.1.0');
+  assert.equal(sarif.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri, 'input.ts');
+  assert.equal(sarif.runs[0].results[0].locations[0].physicalLocation.region.startLine, 2);
+  assert.deepEqual(output(run(target, copiedCli, 'scan', 'escape/target/input.ts', '--json')).files.skipped,
+    [{ path: 'escape/target/input.ts', reason: 'symlink' }]);
+  assert.deepEqual(output(run(target, copiedCli, 'langs', '.', '--json')).map(row => row.lang), ['typescript']);
+  const refused = run(target, copiedCli, 'scan', 'input.ts', '--out', 'input.ts');
+  assert.equal(refused.status, 1);
+  assert.equal(statSync(input).mtimeMs, time);
+
+  const measure = join(copied, 'scripts', 'lib', 'cli-measure.mjs');
+  rmSync(measure, { force: true });
+  const missing = run(target, copiedCli, 'bench');
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /not installed/);
+  writeFileSync(measure, 'export const commands = { bench: async args => Number(args[0]) };');
+  assert.equal(run(target, copiedCli, 'bench', '3').status, 3);
+});

@@ -1,0 +1,1 @@
+const rx = /^a/; for (const value of values) { rx.test(value); new RegExp(value); }
