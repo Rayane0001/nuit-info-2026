@@ -4,14 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { languageFor } from './langs.mjs';
 
 // The installed skill (its code and positive fixtures) must not pollute a scan of its host repo;
-// inside the GreenSkill project (marker: package.json named "greenskill"), neither must its demos.
+// inside the GreenSkill project, neither must its demos. The project is recognised only by its
+// signed marker file sitting next to this very skill directory (a package name is not enough).
 const self = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
 const selfDirs = new Set([self]);
-const marker = join(dirname(self), 'package.json');
-if (existsSync(marker)) {
-  // A host's own unreadable package.json is not ours to judge: it only means "not the GreenSkill project".
-  try { if (JSON.parse(readFileSync(marker, 'utf8')).name === 'greenskill') selfDirs.add(dirname(self)); } catch {}
-}
+const project = dirname(self);
+const marker = join(project, '.greenskill-project');
+if (existsSync(marker) && readFileSync(marker, 'utf8').trim() === 'greenskill-project/1' &&
+    realpathSync(join(project, 'skill')) === self) selfDirs.add(project);
 
 const ignored = new Set(['.git', 'node_modules', 'vendor', 'dist', 'build', '.svelte-kit']);
 const outside = path => path === '..' || path.startsWith('..' + sep) || isAbsolute(path);
@@ -22,6 +22,8 @@ export function walk(root, paths, { maxBytes = 512 * 1024, langs } = {}) {
   let unsupported = 0;
   const files = [];
   const visited = new Set();
+  // Explicit targets win over the implicit self-exclusion, whatever the argument order.
+  const targets = new Set(paths.map(input => resolve(root, input)));
   let bytesRead = 0;
 
   function visit(path, explicit = false) {
@@ -42,7 +44,7 @@ export function walk(root, paths, { maxBytes = 512 * 1024, langs } = {}) {
       return skip('unreadable');
     }
     if (stat.isDirectory()) {
-      if (selfDirs.has(path) && !explicit) return exclude('greenskill-self');
+      if (selfDirs.has(path) && !explicit && !targets.has(path)) return exclude('greenskill-self');
       let children;
       try {
         children = readdirSync(path).sort();

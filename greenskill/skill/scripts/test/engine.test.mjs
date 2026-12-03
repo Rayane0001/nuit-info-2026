@@ -86,26 +86,44 @@ test('a scan of the host repo skips the installed skill itself unless asked expl
   assert.ok(scan([relative(host, skill)], { root: host }).findings.length > 0);
 });
 
-test('a host-root scan skips the whole GreenSkill project, explicit targets still scan', (t) => {
+// A host repo holding a GreenSkill-shaped project at <host>/greenskill (copied skill + one demo).
+function greenskillHost(t, { marker = true, packageName = 'greenskill' } = {}) {
   const host = mkdtempSync(join(tmpdir(), 'gs-host-'));
   t.after(() => rmSync(host, { recursive: true, force: true }));
   const project = join(host, 'greenskill');
   cpSync(skill, join(project, 'skill'), { recursive: true });
-  writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'greenskill' }));
+  writeFileSync(join(project, 'package.json'), JSON.stringify({ name: packageName }));
+  if (marker) writeFileSync(join(project, '.greenskill-project'), 'greenskill-project/1\n');
   mkdirSync(join(project, 'demos'));
   const concat = 'out = ""\nfor x in items:\n    out = out + str(x)\n';
   writeFileSync(join(project, 'demos', 'before.py'), concat);
   writeFileSync(join(host, 'app.py'), concat);
-  const gs = (...args) => {
+  return (...args) => {
     const run = spawnSync(process.execPath, [join(project, 'skill/scripts/gs.mjs'), 'scan', ...args, '--json'],
       { cwd: host, encoding: 'utf8' });
     assert.equal(run.status, 0, run.stderr);
     return JSON.parse(run.stdout);
   };
+}
+
+test('a host-root scan skips the whole GreenSkill project, explicit targets still scan', (t) => {
+  const gs = greenskillHost(t);
   const all = gs('.');
   assert.deepEqual(all.findings.map(f => f.file), ['app.py']);
   assert.equal(all.files.excluded['greenskill-self'], 1);
   assert.deepEqual(gs('greenskill/demos').findings.map(f => f.file), ['greenskill/demos/before.py']);
+});
+
+test('a package merely named greenskill, without the project marker, is scanned', (t) => {
+  const gs = greenskillHost(t, { marker: false });
+  assert.deepEqual(gs('.').findings.map(f => f.file), ['app.py', 'greenskill/demos/before.py']);
+});
+
+test('explicit targets are honored whatever the argument order', (t) => {
+  const gs = greenskillHost(t);
+  for (const args of [['.', 'greenskill/demos'], ['greenskill/demos', '.'], ['.', 'greenskill'], ['greenskill', '.']]) {
+    assert.deepEqual(gs(...args).findings.map(f => f.file).sort(), ['app.py', 'greenskill/demos/before.py'], args.join(' '));
+  }
 });
 
 test('CLIs run when invoked through a symlinked skill directory', (t) => {
