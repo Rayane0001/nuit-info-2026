@@ -1,4 +1,4 @@
-# 2026-12-03T20:15:09+01:00 — HEAD d3f3014
+# 2026-12-03T20:20:50+01:00 — HEAD 9111fff
 $ wc -c SKILL.md reference/*.md catalogue.md
  5485 SKILL.md
  2187 reference/energy.md
@@ -10,6 +10,6 @@ $ wc -c SKILL.md reference/*.md catalogue.md
 $ node .claude/skills/greenskill/scripts/gs.mjs scan src | wc -c
 1239
 $ node .claude/skills/greenskill/scripts/gs.mjs scan src --json | wc -c
-5586
+5585
 $ node .claude/skills/greenskill/scripts/gs.mjs rules --json | node -p "JSON.parse(require(\"fs\").readFileSync(0)).length"
 45

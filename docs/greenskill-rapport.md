@@ -105,7 +105,7 @@ leur raison (même document).
 ### Tri du scan v2 de `src/` : de la détection à la preuve
 
 `gs scan src` (`evidence/scan-src.json`) : 46 fichiers analysés, 6 non pris en charge,
-**7 constats**, 35 ms. Chaque constat a été trié en lisant le code :
+**7 constats**, 41 ms. Chaque constat a été trié en lisant le code :
 
 | Constat | Règle | Verdict | Raison |
 |---|---|---|---|
@@ -166,12 +166,12 @@ Sources : `durationMs` et `selfCost` de `evidence/scan-src.json` / `scan-demos.j
 journaux [`logs/self-cost.txt`](greenskill/evidence/logs/self-cost.txt) et
 [`logs/test-suite-timing.txt`](greenskill/evidence/logs/test-suite-timing.txt).
 
-- Le scan tourne dans un script : 35 ms pour `src/` (121 145 octets lus), 17 ms pour les démos.
+- Le scan tourne dans un script : 41 ms pour `src/` (121 145 octets lus), 19 ms pour les démos.
 - Ce qui entre dans le contexte de Claude, estimé à octets / 4 : `SKILL.md` 5 485 o ≈ 1 370
-  tokens ; sortie texte du scan de `src/` 1 239 o ≈ 310 tokens (JSON : 5 586 o ≈ 1 400 tokens) ;
+  tokens ; sortie texte du scan de `src/` 1 239 o ≈ 310 tokens (JSON : 5 585 o ≈ 1 400 tokens) ;
   plus les extraits ouverts (±15 lignes par constat). Les références (9 393 o) et le catalogue
   (16 298 o) ne sont lus qu'au besoin.
-- Tests hors ligne : 86 tests du skill en 7,2 s, plus 8 tests d'intégration (démos, archive) en 0,25 s.
+- Tests hors ligne : 88 tests du skill en 7,3 s, plus 8 tests d'intégration (démos, archive) en 0,26 s.
 
 ## 7. Limites
 
