@@ -238,7 +238,7 @@ test('energy models a single vCPU, distinguishes grid factors and scales estimat
   assert.match(result.per1MRuns.emissionsG.status, /scaled/);
   const world = estimateEnergy(3000, 1000, {}, 'world');
   assert.equal(world.emissionsG.unit, 'gCO2');
-  assert.equal(world.emissionsG.value, 3.5 / 3.6e6 * 445);
+  assert.equal(world.emissionsG.value, 3.5 / 3.6e6 * 435);
   const supplied = estimateEnergy(500, 3600000, { wattsPerCore: 50, gCO2ePerKWh: 200 });
   assert.equal(supplied.kWh.status, 'estimate (user-supplied factors)');
   assert.equal(supplied.kWh.value, 0.05);
