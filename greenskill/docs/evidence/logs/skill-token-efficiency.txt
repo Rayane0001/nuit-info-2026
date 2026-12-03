@@ -1,0 +1,37 @@
+# SKILL.md token efficiency — 2026-12-04, Claude Code 2.1.336 (Claude Code), model claude-opus-5-5
+# Labels: SKILL.md bytes = measured (wc -c). Token usage = measured by Claude Code usage counters
+# (result event of --output-format stream-json), n=2 per variant, noisy (cache state differs run to run).
+# Old = SKILL.md at a30d4a8, new = SKILL.md after the condensation; swapped in the same worktree.
+# Prompt (identical): claude -p "/greenskill-analyser audit greenskill/demos/py-list-membership" --allowedTools "Bash(node:*)" Read --output-format stream-json --verbose
+# Order run: old-1, new-1, old-2, new-2. Paths redacted: <home>, <repo>.
+
+SKILL.md bytes: old 5485, new 4881
+
+old-1.jsonl: num_turns=5 tool_calls=4 input=10 output=1126 cache_creation=20641 cache_read=134596 cost_usd=0.2146 triage=['before.py:12 py.list-membership-loop = real']
+   tool Bash: node "<repo>/.claude/skills/greenskill-analyser/scripts/gs.mjs" scan greenskill/demos/py-list-membership
+   tool Bash: cd greenskill/demos/py-list-membership && ls && cat -n before.py && grep -n "list-membership" -A8 <repo>/.clau
+   tool Bash: node "<repo>/.claude/skills/greenskill-analyser/scripts/gs.mjs" scan . --json | grep -o '"selfCost":{[^}]*}'
+   tool Bash: node "<repo>/.claude/skills/greenskill-analyser/scripts/gs.mjs" scan . --json | grep -n -A6 selfCost
+old-2.jsonl: num_turns=6 tool_calls=5 input=10 output=1255 cache_creation=15710 cache_read=140620 cost_usd=0.1789 triage=['before.py:12 py.list-membership-loop = real']
+   tool Bash: node "<repo>/.claude/skills/greenskill-analyser/scripts/gs.mjs" scan greenskill/demos/py-list-membership; ls g
+   tool Read: <repo>/greenskill/demos/py-list-membership/before.py
+   tool Bash: grep -n -A6 "list-membership-loop" .claude/skills/greenskill-analyser/catalogue.md | head -20; cat greenskill/
+   tool Bash: node .claude/skills/greenskill-analyser/scripts/gs.mjs scan greenskill/demos/py-list-membership --json | grep
+   tool Bash: node .claude/skills/greenskill-analyser/scripts/gs.mjs scan greenskill/demos/py-list-membership --json | grep
+new-1.jsonl: num_turns=3 tool_calls=2 input=6 output=901 cache_creation=19387 cache_read=72214 cost_usd=0.1876 triage=['before.py:12 py.list-membership-loop = real']
+   tool Bash: node "<repo>/.claude/skills/greenskill-analyser/scripts/gs.mjs" scan greenskill/demos/py-list-membership; ls g
+   tool Read: <repo>/greenskill/demos/py-list-membership/before.py
+new-2.jsonl: num_turns=5 tool_calls=4 input=10 output=1151 cache_creation=1159 cache_read=152907 cost_usd=0.0629 triage=['before.py:12 py.list-membership-loop = real']
+   tool Bash: node .claude/skills/greenskill-analyser/scripts/gs.mjs scan greenskill/demos/py-list-membership; ls greenskill
+   tool Read: <repo>/greenskill/demos/py-list-membership/before.py
+   tool Bash: node .claude/skills/greenskill-analyser/scripts/gs.mjs scan greenskill/demos/py-list-membership --json | grep
+   tool Bash: node .claude/skills/greenskill-analyser/scripts/gs.mjs scan greenskill/demos/py-list-membership --json | grep
+
+catalogue.md read: old-1 yes, old-2 yes; new-1 no, new-2 no
+Triage verdict, all 4 runs: before.py:12 py.list-membership-loop = real (same fix: set(haystack) built once)
+Observation: 3 of 4 runs re-ran 'gs scan --json' only to read selfCost (audit step 4).
+
+Summary (n=2, noisy): tool calls old 4, 5 -> new 2, 4; turns old 5, 6 -> new 3, 5; output tokens
+old 1126, 1255 -> new 901, 1151; cost old 0.2146, 0.1789 -> new 0.1876, 0.0629 USD (new-2 hit a warm
+prompt cache: cache_creation 1159, so its cost is not comparable). Same triage in all four runs.
+Total spend of this experiment: 0.6440 USD.

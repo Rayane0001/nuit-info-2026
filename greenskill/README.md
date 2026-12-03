@@ -37,7 +37,7 @@ greenskill/
 ├── skill/              the distributable skill (this is what gets installed)
 │   ├── SKILL.md        name: greenskill-analyser — 4 modes: audit, fix, bench, report
 │   ├── catalogue.md    generated rule catalogue (`gs rules --md`)
-│   ├── reference/      fix-protocol, measurement, energy, extending (loaded on demand)
+│   ├── reference/      fix-protocol, measurement, energy, extending, commands (loaded on demand)
 │   └── scripts/
 │       ├── gs.mjs      CLI: scan | rules | langs | bench | tx | report
 │       ├── lib/        lexer, walk, scan, format | bench, stats, tx, diff, energy, report, cli-measure

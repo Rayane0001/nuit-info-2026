@@ -45,6 +45,8 @@ into `greenskill/`, and moved with `git mv`.
   Measurements are unchanged.
 - **`logs/skill-discovery-v2.txt`:** live check after renaming the entry point
   `.claude/skills/greenskill-analyser`: `init.slash_commands` lists `greenskill-analyser`.
+- **`logs/skill-token-efficiency.txt` (2026-12-04):** `SKILL.md` bytes before/after the
+  condensation and 2 + 2 headless audits with the same prompt (Claude Code usage counters).
 - **`verification/sources.md`:** independent check (2026-12-03) of the energy factors and
   creedengo mappings; provenance of the corrections to `energy-factors.json` and `prior-art.json`.
 

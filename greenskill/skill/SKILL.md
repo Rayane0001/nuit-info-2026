@@ -34,7 +34,8 @@ Request: `$ARGUMENTS` (first word = mode; default **audit**; remaining words = p
 ## Mode `audit` (read-only, default)
 1. `gs scan <paths>` — compact text on stdout, one line per finding plus a summary; writes no
    file. Add `--json` (still stdout) only if you need `context`/`selfCost` details.
-2. For each finding, open the flagged lines and look up the rule in `catalogue.md`.
+2. For each finding, open the flagged lines. Read the rule in `catalogue.md` only if the scan's
+   fix hint is not enough to decide.
 3. Triage each finding into exactly one verdict, with a one-line workload reason:
    - **real** — the cost scales with data/traffic that is plausibly large (say what grows);
    - **false positive** — the pattern is not there (e.g. order-dependent awaits, cached value);
@@ -44,21 +45,18 @@ Request: `$ARGUMENTS` (first word = mode; default **audit**; remaining words = p
    Do not edit anything in this mode.
 
 ## Mode `fix` (needs explicit authorization)
-Requires the user to say "fix" (or equivalent) **and** a target boundary (files or a directory).
-If either is missing, run `audit` and ask. Then, one finding at a time, follow
-`reference/fix-protocol.md`:
-1. `gs tx begin <files> --label <rule>` (snapshots into `.greenskill/`, git-ignored).
-2. Minimal edit that preserves behaviour; nothing outside the boundary.
-3. Run the project's tests (command approved by the user).
-4. `gs bench` before/after with the equivalence gate (`reference/measurement.md`).
-5. Decide from the exit code:
-   - `0` improved and tests green → keep: `gs tx commit <id>`;
-   - `4` trade-off (e.g. CPU −98 % but RSS +25 %) → show the trade-off, keep only if the user
-     explicitly accepts, else rollback;
-   - `2` no-gain/regressed/insufficient-samples, `3` not-equivalent, tests red, or `1` error → `gs tx rollback <id>`.
-6. A fix that cannot be benchmarked (no runtime, no harness) is kept only if the user authorizes
-   it, and it is labelled **"non mesuré" / "not measured"** everywhere.
-Never chain several fixes into one transaction: one rule, one tx, one verdict.
+Requires the user to say "fix" (or equivalent) **and** a target boundary (files or a directory);
+otherwise run `audit` and ask. One finding = one transaction = one verdict
+(details: `reference/fix-protocol.md`).
+1. `gs tx begin <files> --label <rule>`.
+2. **Before editing**, stage an isolated read-only baseline from `gs tx status <id> --json`
+   snapshots and run the authorized baseline harness there; record input, command, output hash.
+3. Minimal behaviour-preserving edit inside the boundary; review `gs tx diff <id>`.
+4. Run the user-approved project tests.
+5. Tests green → `gs bench` staged baseline vs edited code, same input, equivalent outputs.
+6. Exit `0` → `gs tx commit <id>`; `4` trade-off → keep only if the user explicitly accepts;
+   red tests, `2`, `3`, `1` → `gs tx rollback <id>`. An unmeasurable fix is kept only with
+   explicit authorization, labelled **"non mesuré" / "not measured"**.
 
 ## Mode `bench`
 Measure only, no edit: `gs bench --manifest demo.json`, or `--before a.mjs --after b.mjs`
@@ -76,15 +74,4 @@ Give the path; do not paste the whole report into the chat.
 - `reference/measurement.md` — bench modes, metrics, statistics, verdicts, exit codes.
 - `reference/energy.md` — energy/CO₂e estimate model, sourced factors, limits.
 - `reference/extending.md` — add a language or a rule (with fixtures and tests).
-
-## Commands at a glance
-| Command | Effect |
-|---|---|
-| `gs scan <paths> [--json\|--format sarif] [--lang L] [--min-confidence medium]` | read-only scan |
-| `gs rules [--md\|--json]`, `gs langs [paths]` | catalogue, language support |
-| `gs tx begin\|status\|diff\|rollback\|commit` | reversible edits |
-| `gs bench …` | equivalence-gated before/after measurement |
-| `gs report …` | HTML/JSON/Markdown evidence report |
-
-Inline suppression in target code: a comment containing `greenskill-ignore[: rule-id]` on the
-line or the line above.
+- `reference/commands.md` — `gs` command summary, inline suppression syntax.
