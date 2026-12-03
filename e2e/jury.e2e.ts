@@ -5,7 +5,10 @@ test('jury path: entrance → permanent exhibition → line → three jetons →
 	const noErrors = failOnConsoleErrors(page);
 	await page.goto('/', { waitUntil: 'networkidle' });
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inventaire avant oubli');
-	await page.getByRole('button', { name: "Saisissez n'importe quoi" }).click();
+	await page.getByLabel(/tapez n'importe quoi/).fill('bonjour');
+	await expect(page.getByLabel(/tapez n'importe quoi/)).toHaveValue('bonjour');
+	await page.getByRole('button', { name: 'Entrée' }).click();
+	await expect(page.getByRole('status')).toContainText('2046');
 	await expect(page.locator('#exposition')).toBeInViewport();
 
 	await page.locator('#souvenirs').scrollIntoViewIfNeeded();
@@ -35,9 +38,11 @@ test('a judge who does nothing reaches an ending', async ({ page }) => {
 	noErrors();
 });
 
-test('keyboard only: any key starts, jetons and « Rien ne va plus » are reachable', async ({ page }) => {
+test('keyboard only: the prompt has focus, typing shows, Enter starts; jetons and « Rien ne va plus » are reachable', async ({ page }) => {
 	await page.goto('/', { waitUntil: 'networkidle' });
-	await page.keyboard.press('a');
+	await page.keyboard.type('2046 ?');
+	await expect(page.getByLabel(/tapez n'importe quoi/)).toHaveValue('2046 ?');
+	await page.keyboard.press('Enter');
 	await expect(page.locator('#exposition')).toBeInViewport();
 	await page.locator('#souvenirs').scrollIntoViewIfNeeded();
 	await page.getByRole('button', { name: /Miser un jeton sur « Premier glacier/ }).focus();

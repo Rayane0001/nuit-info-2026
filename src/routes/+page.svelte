@@ -36,17 +36,17 @@
 
 	onMount(() => {
 		reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		const onInput = (e: Event) => {
-			lastInput = Date.now();
-			if (e instanceof KeyboardEvent && ['Tab', 'Shift', 'Alt', 'Control', 'Meta'].includes(e.key)) return;
-			begin();
-		};
+		// Input only delays the guide: the visit starts from the prompt, a scroll, or the guide itself.
+		const onInput = () => (lastInput = Date.now());
 		const events = ['keydown', 'pointerdown', 'wheel', 'touchstart'] as const;
 		for (const ev of events) addEventListener(ev, onInput, { passive: true });
 
 		// A scroll check, not an IntersectionObserver: a fast fling or a jump can carry the line past the viewport unseen.
 		const line = document.getElementById('ligne')!;
-		const onScroll = () => line.getBoundingClientRect().top < innerHeight * 0.65 && visit.crossLine();
+		const onScroll = () => {
+			if (visit.phase === 'entree' && scrollY > innerHeight / 2) visit.start();
+			if (line.getBoundingClientRect().top < innerHeight * 0.65) visit.crossLine();
+		};
 		addEventListener('scroll', onScroll, { passive: true });
 		onScroll();
 

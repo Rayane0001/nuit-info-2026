@@ -2,7 +2,6 @@
 	import { exhibits, line, plaques, plaquesSource } from '#lib/collection.ts';
 	import Cartel from './Cartel.svelte';
 
-	const corridor = exhibits.slice(1);
 	const fmt = new Intl.NumberFormat('fr-FR');
 </script>
 
@@ -15,7 +14,7 @@
 	<div class="corridor">
 		<div class="wall left">
 			<p class="mono wall-name">Mur des premières fois</p>
-			{#each corridor.filter((e) => e.wall === 'premiere') as exhibit (exhibit.id)}<Cartel {exhibit} />{/each}
+			{#each exhibits.filter((e) => e.wall === 'premiere') as exhibit (exhibit.id)}<Cartel {exhibit} />{/each}
 		</div>
 
 		<ol class="spine" aria-label="Le sol du couloir : une plaque par Nuit de l'Info">
@@ -31,7 +30,7 @@
 
 		<div class="wall right">
 			<p class="mono wall-name">Mur des dernières fois</p>
-			{#each corridor.filter((e) => e.wall === 'derniere') as exhibit (exhibit.id)}<Cartel {exhibit} />{/each}
+			{#each exhibits.filter((e) => e.wall === 'derniere') as exhibit (exhibit.id)}<Cartel {exhibit} />{/each}
 		</div>
 	</div>
 </section>
