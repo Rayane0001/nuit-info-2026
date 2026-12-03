@@ -4,7 +4,8 @@
 	import { frenchDate, ics, inauguration } from '#lib/ics.ts';
 	import { PASTILLE_KEY } from '#lib/bluff.ts';
 	import type { Visit } from '#lib/visit.svelte.ts';
-	import { gain, verdict } from '#lib/score.ts';
+	import { gain, rank, verdict } from '#lib/score.ts';
+	import { shareText } from '#lib/inventory.ts';
 	import { passport, STAMPS, type StampId } from '#lib/passport.svelte.ts';
 	import { onMount } from 'svelte';
 
@@ -17,6 +18,21 @@
 	const pastille = typeof localStorage !== 'undefined' && localStorage.getItem(PASTILLE_KEY) === '1';
 	const DOORS: [StampId, string][] = [['hasards', '/hasards'], ['recolement', '/recolement'], ['boutique', '/boutique']];
 	onMount(() => passport.stamp('couloir'));
+	const r = $derived(rank(visit.results));
+	let shared = $state('');
+
+	/** The native share sheet on phones, the clipboard elsewhere; either way the visitor is told what happened. */
+	async function share() {
+		const text = `${shareText(visit.results)}\n${location.origin}`;
+		const native = 'share' in navigator;
+		try {
+			if (native) await navigator.share({ text });
+			else await navigator.clipboard.writeText(text);
+			shared = native ? 'Partagé.' : 'Copié : collez-le où vous voulez.';
+		} catch (e) {
+			if ((e as Error).name !== 'AbortError') shared = `Partage impossible : ${(e as Error).message}`;
+		}
+	}
 	const icsHref = $derived(`data:text/calendar;charset=utf-8,${encodeURIComponent(ics(saved.map((m) => m.title)))}`);
 </script>
 
@@ -40,15 +56,19 @@
 	<div class="cols">
 		<article class="billet appear" style:--d="1.2s" aria-label="Votre billet">
 			<p class="mono head">Billet · {visit.ticket ? `n° ${visit.ticket.slice(0, 8)}` : 'hors registre'}</p>
-			{#if visit.tally}
-				{@const v = verdict(visit.jetons, visit.tally)}
-				{@const g = gain(visit.jetons, visit.tally)}
-				<div class="verdict">
-					<p class="sceau">{v.title}</p>
-					<p>{v.why}</p>
+			<div class="verdict">
+				<p class="sceau">{r.title}</p>
+				<p>{r.why}</p>
+				<p class="mono grille" aria-label="Inventaire : {visit.results.filter(Boolean).length} objets sur {visit.results.length} à leur date">{shareText(visit.results).split('\n')[1]}</p>
+				<button class="label-btn" onclick={share}>Partager mon inventaire</button>
+				{#if shared}<p class="mono" role="status">{shared}</p>{/if}
+				{#if visit.tally}
+					{@const v = verdict(visit.jetons, visit.tally)}
+					{@const g = gain(visit.jetons, visit.tally)}
+					<p><span class="mono">Style de mise · {v.title}</span> — {v.why}</p>
 					{#if visit.placed}<p class="mono">Gain si ces futurs arrivent : {g === null ? 'cote non établie' : `${g.toFixed(1).replace('.', ',')} jetons pour 3 misés`}</p>{/if}
-				</div>
-			{/if}
+				{/if}
+			</div>
 			{#if saved.length}
 				<ul>
 					{#each saved as m (m.id)}
@@ -276,6 +296,13 @@
 		padding: 0.8rem 0;
 		display: grid;
 		gap: 0.3rem;
+	}
+	.grille {
+		font-size: 1.4rem;
+		letter-spacing: 0.2em;
+	}
+	.verdict .label-btn {
+		justify-self: start;
 	}
 	/* The title is stamped on the ticket like a customs seal. */
 	.sceau {

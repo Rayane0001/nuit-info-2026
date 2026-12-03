@@ -8,15 +8,14 @@
 	const TOTAL_MS = 15_500;
 	const BEATS = [
 		{ at: 0, caption: INTRO },
-		{ at: 3000, caption: '2006 — 2026 : six défis réussis, après des années — parfois un siècle — d’efforts.' },
+		{ at: 3000, caption: 'Les réussites de l’Humanité ont perdu leur date.' },
 		{ at: 8000, caption: '3 décembre 2026' },
-		{ at: 10000, caption: "Sept souvenirs du futur. Ils s'effacent." },
-		{ at: 13000, caption: 'Inventaire avant oubli. Trois jetons pour les sauver.' }
+		{ at: 10000, caption: 'Sept souvenirs du futur. Chaque erreur en efface un.' },
+		{ at: 13000, caption: 'Inventaire avant oubli. Remettez chaque objet à sa date.' }
 	] as const;
 
 	const ARCHES = Array.from({ length: 11 }, (_, i) => 550 + i * 700);
 	const LINE_Z = 4300;
-	const yearOf = (s: string) => s.match(/\d{4}$/)?.[0] ?? s;
 
 	/** Time (ms) when the camera reaches corridor depth d (matches @keyframes fly). */
 	function passMs(d: number): number {
@@ -99,9 +98,9 @@
 				{#each exhibits as e, i (e.id)}
 					{@const d = 900 + i * 520}
 					<article class="frame past" style:--s={i % 2 ? 1 : -1} style:--z="-{d}px" style:--delay="{passMs(d) - 2100}ms">
-						<p class="mono meta"><span>{yearOf(e.betWon)}</span><span>{e.inv}</span></p>
+						<p class="mono meta"><span>Date : ?</span><span>{e.inv}</span></p>
 						<h3>{e.title}</h3>
-						<p class="mono tag">Défi réussi</p>
+						<p class="mono tag">Date perdue</p>
 					</article>
 				{/each}
 
@@ -131,10 +130,10 @@
 			<p class="mono kicker">Musée des réussites de l'Humanité · 2006 — 2046</p>
 			<h2>Inventaire avant oubli</h2>
 			{#if reduced}
-				<p class="story">{INTRO} Elle vous a montré 2046 : six défis réussis derrière vous, sept souvenirs du futur qui s'effacent déjà.</p>
+				<p class="story">{INTRO} Elle vous a montré 2046 : des réussites qui ont perdu leur date, sept souvenirs du futur qui s'effacent à chaque erreur.</p>
 			{/if}
 			<p class="jetons" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span></p>
-			<p class="sub">Trois jetons pour les sauver.</p>
+			<p class="sub">Remettez chaque objet à sa date.</p>
 			<button type="button" class="label-btn accent" bind:this={enterBtn} onclick={finish}>Entrer au musée</button>
 		</div>
 	{/if}

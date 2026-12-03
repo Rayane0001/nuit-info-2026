@@ -8,10 +8,10 @@
 
 ## Parcours jury (90 secondes)
 
-1. `/` — une bande-annonce en 3D CSS (15 s, une seule fois, « Passer » à tout moment), puis tapez n'importe quoi et Entrée : le couloir s'ouvre, dessiné à l'encre.
-2. L'exposition permanente : six défis lancés il y a des années et réussis entre 2006 et 2026, chacun sourcé, et les vingt éditions de la Nuit au centre.
-3. La ligne « Vous êtes ici — 3 décembre 2026 » : au-delà, sept souvenirs de 2046 s'effacent un à un. Un sablier vermillon et « S'efface maintenant : … » annoncent le prochain ; chaque souvenir perdu laisse une tache d'encre. Posez vos trois jetons (ou « Main du hasard », ou « Figer le temps » pour lire sans pression).
-4. « Rien ne va plus » : votre billet tamponné d'un titre (Visionnaire, Tapis, Prudent…) et de votre gain au pari mutuel, les plaques des Nuits encore à écrire, le registre des mises de tous les visiteurs (humains et IA), et le passeport du musée : un tampon par salle (couloir, Salle des hasards heureux, Récolement, Boutique) ; les quatre font de vous un visiteur d'honneur de la 20ᵉ Nuit.
+1. `/` — une bande-annonce en 3D CSS (une seule fois, « Passer » à tout moment, « Revoir la bande-annonce » sur l'entrée), puis « Faites l'inventaire avant l'oubli ! ».
+2. **Le jeu : l'inventaire.** Huit objets arrivent un par un — des réussites réelles de l'Humanité (2006 — 2026, chacune sourcée) et des sujets des Nuits de l'Info passées (chiffres de nuitdelinfo.com). Placez chacun à sa date sur la frise avant que son encre ne s'efface. Bien placé : il est gravé et son cartel se révèle. Mal placé : « Mal inventorié », et un des sept souvenirs de 2046 s'efface. « Figer le temps » met l'encre en pause.
+3. La ligne « Vous êtes ici — 3 décembre 2026 » : les souvenirs du futur que votre inventaire a sauvés. Posez vos trois jetons pour graver ceux que vous voulez voir arriver (ou « Main du hasard »).
+4. « Rien ne va plus » : votre rang d'inventaire tamponné sur le billet (Conservateur en chef, Archiviste…), la grille à partager, votre style de mise et votre gain au pari mutuel, les plaques 2027 — 2046 gravées, le registre des mises de tous les visiteurs (humains et IA), et le passeport du musée : un tampon par salle (couloir, Salle des hasards heureux, Récolement, Boutique) ; les quatre font de vous un visiteur d'honneur de la 20ᵉ Nuit.
 
 Sans aucune action, la visite se déroule seule et se termine : un jury inactif voit quand même la fin.
 

@@ -4,7 +4,7 @@
 	let { exhibit }: { exhibit: Exhibit } = $props();
 </script>
 
-<article class="cartel" class:right={exhibit.wall === 'derniere'} aria-labelledby="c-{exhibit.id}">
+<article class="cartel" aria-labelledby="c-{exhibit.id}">
 	<p class="mono inv">{exhibit.inv} · {exhibit.wall === 'premiere' ? 'Première fois' : 'Dernière fois'}</p>
 	<h3 id="c-{exhibit.id}">{exhibit.title}</h3>
 	<p class="place">{exhibit.place}</p>
@@ -63,43 +63,5 @@
 	}
 	.todo {
 		color: var(--vermilion);
-	}
-	@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
-		@supports (animation-timeline: view()) {
-			/* Turn cartels into the wall at viewport edges; keep 35%–65% flat for crisp reading. */
-			.cartel {
-				--turn: 40deg;
-				transform-origin: left center;
-				will-change: transform;
-				animation: cartel-walk linear both;
-				animation-timeline: view();
-				animation-range: entry 0% exit 100%;
-			}
-			.cartel.right {
-				--turn: -40deg;
-				transform-origin: right center;
-			}
-			.cartel:focus-within {
-				animation: none;
-				will-change: auto;
-			}
-			@keyframes cartel-walk {
-				0% {
-					transform: perspective(var(--persp, 1100px)) translateZ(-100px) rotateY(var(--turn));
-					opacity: 0.22;
-					animation-timing-function: ease-out;
-				}
-				35%,
-				65% {
-					transform: none;
-					opacity: 1;
-					animation-timing-function: ease-in;
-				}
-				100% {
-					transform: perspective(var(--persp, 1100px)) translateZ(-100px) rotateY(var(--turn));
-					opacity: 0.22;
-				}
-			}
-		}
 	}
 </style>

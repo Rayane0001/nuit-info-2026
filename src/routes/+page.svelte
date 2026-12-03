@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { IDLE_MS, TICK_MS } from '#lib/clock.ts';
+	import { IDLE_MS } from '#lib/clock.ts';
 	import { Visit } from '#lib/visit.svelte.ts';
 	import Entrance from '#lib/components/Entrance.svelte';
 	import Permanent from '#lib/components/Permanent.svelte';
@@ -63,34 +63,24 @@
 		const line = document.getElementById('ligne')!;
 		const onScroll = () => {
 			if (visit.phase === 'entree' && scrollY > innerHeight / 2) visit.start();
-			if (line.getBoundingClientRect().top < innerHeight * 0.65) visit.crossLine();
+			// The line opens only once the inventory is done: its result decides which futures are left to save.
+			if (visit.inventoryDone && line.getBoundingClientRect().top < innerHeight * 0.65) visit.crossLine();
 		};
 		addEventListener('scroll', onScroll, { passive: true });
 		onScroll();
 
 		let beats = 0;
-		let sinceTick = 0;
 		const ambient = setTimeout(() => (erased = 1), 2000);
 		const heartbeat = setInterval(() => {
 			if (showTrailer || visit.frozen || visit.phase === 'fin') return;
 			beats++;
-			const idle = Date.now() - lastInput;
-			if (visit.phase !== 'souvenirs') {
-				if (beats % 8 === 0 && erased && erased < AMBIENT_MAX) erased++;
-			} else if (!visit.briefing && (sinceTick += 1000) >= TICK_MS) {
-				sinceTick = 0;
-				visit.tick();
-			}
-			// A judge who reads nothing still gets the rules closed for them, after a longer wait.
-			if (idle < (visit.briefing ? 2 * IDLE_MS : IDLE_MS)) return;
-			if (visit.briefing) {
-				lastInput = Date.now();
-				visit.briefing = false;
-			} else if (visit.phase === 'souvenirs' && !visit.nextOut) visit.rienNeVaPlus();
-			else {
-				lastInput = Date.now();
-				guide();
-			}
+			if (visit.phase !== 'souvenirs' && beats % 8 === 0 && erased && erased < AMBIENT_MAX) erased++;
+			// While cards are out, their own ink is the clock; after the line a judge gets time to read before the house closes the bets.
+			if (visit.phase === 'expo' && !visit.inventoryDone) return;
+			if (Date.now() - lastInput < (visit.phase === 'souvenirs' ? 2 * IDLE_MS : IDLE_MS)) return;
+			lastInput = Date.now();
+			if (visit.phase === 'souvenirs') visit.rienNeVaPlus();
+			else guide();
 		}, 1000);
 
 		return () => {
@@ -114,7 +104,7 @@
 
 <main inert={showTrailer}>
 	<Entrance remaining={visit.alive.length} {erased} onstart={begin} onreplay={() => (showTrailer = true)} />
-	<Permanent />
+	<Permanent {visit} />
 	<Memories {visit} />
 	{#if visit.phase === 'fin'}<Ending {visit} onrestart={() => (visit.restart(), tick().then(() => go('exposition')))} />{/if}
 </main>

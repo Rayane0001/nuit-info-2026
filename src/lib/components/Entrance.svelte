@@ -14,9 +14,9 @@
 			<p class="story">Un soir, vous avez tapé n'importe quoi dans une IA obscure. Elle vous a montré 2046. Vous en êtes revenu avec sept souvenirs du futur… et <em>ils s'effacent déjà</em>.</p>
 
 			<ol class="rules">
-				<li><strong>Visitez</strong> six réussites réelles, 2006 — 2026 : des défis lancés il y a des années, enfin réussis.</li>
-				<li><strong>Passez la ligne</strong> du 3 décembre 2026 : sept souvenirs de 2046 commencent à s'effacer, un par un.</li>
-				<li><strong>Sauvez-en trois</strong> : un jeton posé sur un souvenir l'empêche de s'effacer. Vous avez trois jetons.</li>
+				<li><strong>Remettez chaque objet à sa date</strong> : réussites de l'Humanité, sujets des Nuits de l'Info… avant que leur encre ne s'efface.</li>
+				<li><strong>Chaque erreur efface un souvenir du futur</strong> : sept souvenirs de 2046 dépendent de votre inventaire.</li>
+				<li><strong>Passez la ligne</strong> du 3 décembre 2026 et gravez trois futurs avec vos jetons.</li>
 			</ol>
 
 			<!-- svelte-ignore a11y_autofocus -->

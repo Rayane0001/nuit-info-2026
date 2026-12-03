@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { exhibits, line, memories } from '#lib/collection.ts';
-	import { TICK_MS } from '#lib/clock.ts';
 	import type { Visit } from '#lib/visit.svelte.ts';
 	import { sound } from '#lib/sound.svelte.ts';
 
@@ -8,7 +7,8 @@
 
 	const mirrorTitle = (id?: string) => (id === 'line' ? line.title : exhibits.find((e) => e.id === id)?.title);
 	const choosing = $derived(visit.phase === 'souvenirs');
-	const nextTitle = $derived(memories.find((m) => m.id === visit.nextOut)?.title);
+	/** The rules show at the line until the visitor has read them or placed a jeton. */
+	let coached = $state(false);
 
 	let heard: { placed: number; alive: number; fin: boolean } | null = null;
 	$effect(() => {
@@ -30,11 +30,11 @@
 
 	<p class="sr-only" aria-live="polite">Souvenirs restants : {visit.alive.length}</p>
 
-	<ul class="frames" style="--tick: {TICK_MS}ms">
+	<ul class="frames">
 		{#each memories as m (m.id)}
 			{@const alive = visit.alive.includes(m.id)}
 			{@const n = visit.jetons[m.id] ?? 0}
-			<li class={m.wall} class:fading={visit.nextOut === m.id} class:frozen={visit.frozen || visit.briefing} class:staked={n > 0}>
+			<li class={m.wall} class:staked={n > 0}>
 				{#if alive}
 					<article aria-labelledby="m-{m.id}">
 						{#if n}<p class="protege mono" aria-hidden="true">Protégé{n > 1 ? ` × ${n}` : ''}</p>{/if}
@@ -58,7 +58,6 @@
 							<p class="mono kept">{n} jeton{n > 1 ? 's' : ''} · gardé</p>
 						{/if}
 					</article>
-					{#if visit.nextOut === m.id}<span class="sablier" aria-hidden="true"></span>{/if}
 				{:else}
 					<p class="erased mono">{m.inv}<br /><span>Souvenir effacé</span></p>
 				{/if}
@@ -68,26 +67,22 @@
 
 	{#if choosing}
 		<div class="tray" role="group" aria-label="Vos jetons">
-			{#if visit.briefing}
+			{#if !coached && !visit.placed}
 				<div class="coach appear" role="region" aria-label="Comment jouer">
-					<p class="mono">Le temps est suspendu · comment jouer</p>
+					<p class="mono">Votre inventaire a sauvé {visit.alive.length} souvenirs du futur sur {memories.length}</p>
 					<ol>
-						<li><strong>Ces sept souvenirs de 2046 s'effacent</strong>, un toutes les {TICK_MS / 1000} secondes. Le sablier rouge montre le prochain.</li>
-						<li><strong>Un jeton protège un souvenir</strong> : celui-là ne s'effacera plus. Vous en avez trois ; les trois sur le même, c'est « tapis ».</li>
-						<li><strong>« Rien ne va plus »</strong> : vos souvenirs protégés sont gravés sur les plaques des Nuits 2027 — 2046, et vos mises rejoignent celles des autres visiteurs, humains ou IA.</li>
+						<li><strong>Un jeton grave un futur</strong> : vous en avez trois, à poser sur les souvenirs qui restent.</li>
+						<li><strong>Les trois sur le même</strong>, c'est « tapis » : vous ouvrez son dossier complet.</li>
+						<li><strong>« Rien ne va plus »</strong> : vos futurs sont gravés sur les plaques des Nuits 2027 — 2046, à côté des mises des autres visiteurs, humains ou IA.</li>
 					</ol>
-					<button class="label-btn accent" onclick={() => (visit.briefing = false)}>Compris, le temps reprend</button>
+					<button class="label-btn accent" onclick={() => (coached = true)}>Compris</button>
 				</div>
 			{/if}
-			<p class="mono next" class:frozen={visit.frozen}>
-				{#if visit.briefing}Le temps est suspendu le temps de lire les règles.{:else if visit.frozen}Le temps est figé : rien ne s'efface.{:else if nextTitle}S'efface maintenant : <strong>{nextTitle}</strong>{:else}Vos souvenirs misés sont à l'abri.{/if}
-			</p>
 			<p class="mono">
 				Vos jetons
 				{#each { length: 3 }, i (i)}<span class="dot" class:empty={i >= visit.unplaced}></span>{/each}
 			</p>
 			<button class="label-btn" aria-pressed={sound.on} onclick={() => sound.toggle()}>Son<span class="hint">{sound.on ? 'Activé · cliquer pour couper' : 'Coupé · bruitages des jetons'}</span></button>
-			<button class="label-btn" aria-pressed={visit.frozen} onclick={() => (visit.frozen = !visit.frozen)}>{visit.frozen ? 'Le temps est figé' : 'Figer le temps'}<span class="hint">{visit.frozen ? 'Cliquer pour reprendre' : 'Pause : plus rien ne s’efface'}</span></button>
 			<button class="label-btn" disabled={!visit.unplaced} onclick={() => visit.mainDuHasard()}>Main du hasard<span class="hint">Le hasard pose vos jetons restants</span></button>
 			<button class="label-btn accent" onclick={() => visit.rienNeVaPlus()}>Rien ne va plus<span class="hint">Valider mes mises et finir</span></button>
 		</div>
@@ -188,36 +183,6 @@
 		color: var(--vermilion);
 		margin-top: 0.9rem;
 	}
-	/* The ink leaves the next memory over one tick; « Figer le temps » holds it. */
-	.fading article {
-		animation: ink-out var(--tick) linear forwards;
-	}
-	.frozen article {
-		animation-play-state: paused;
-	}
-	@keyframes ink-out {
-		to {
-			opacity: 0.12;
-			filter: blur(1.5px);
-		}
-	}
-	/* The hourglass of the frame being erased: one tick long, held by « Figer le temps ». */
-	.sablier {
-		position: absolute;
-		inset: auto 0 0 0;
-		height: 4px;
-		background: var(--vermilion);
-		transform-origin: left;
-		animation: drain var(--tick) linear forwards;
-	}
-	.frozen .sablier {
-		animation-play-state: paused;
-	}
-	@keyframes drain {
-		to {
-			transform: scaleX(0);
-		}
-	}
 	/* An ink blot spreads where the memory was, then dries. */
 	.erased::before {
 		content: '';
@@ -308,15 +273,6 @@
 		gap: 0.3rem;
 		max-width: 48rem;
 	}
-	.tray .next {
-		flex-basis: 100%;
-		margin: 0;
-		color: var(--vermilion);
-		text-transform: none;
-	}
-	.tray .next.frozen {
-		color: var(--ink-soft);
-	}
 	.tray p {
 		margin-right: auto;
 		display: flex;
@@ -324,15 +280,9 @@
 		align-items: center;
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.sablier,
 		.erased::before,
 		.erased span {
 			animation: none;
-		}
-		.fading article {
-			animation: none;
-			outline: 1px dashed var(--vermilion);
-			outline-offset: -6px;
 		}
 	}
 </style>

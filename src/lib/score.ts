@@ -20,3 +20,12 @@ export function verdict(jetons: Record<string, number>, tally: Tally): Verdict {
 	if (backed.length === 3) return { title: 'Prudent', why: 'Un jeton par futur : vous ne laissez rien au hasard.' };
 	return { title: 'Dans le courant', why: 'Vous misez avec la foule sur les futurs les plus attendus.' };
 }
+
+/** The inventory's rank, read from how many objects found their date. */
+export function rank(results: boolean[]): Verdict {
+	const ok = results.filter(Boolean).length;
+	if (ok === results.length) return { title: 'Conservateur en chef', why: 'Tous les objets à leur date : rien ne vous échappe.' };
+	if (ok >= results.length * 0.75) return { title: 'Archiviste', why: 'Presque tout l’inventaire est sauvé de l’oubli.' };
+	if (ok >= results.length * 0.4) return { title: 'Apprenti du musée', why: 'L’encre a pris quelques objets. Le musée vous attend pour un autre tour.' };
+	return { title: 'Visiteur distrait', why: 'L’encre a gagné cette fois. Revenez au 3 décembre 2026 pour la rattraper.' };
+}
