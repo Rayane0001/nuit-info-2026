@@ -1,6 +1,6 @@
 # Validation ciblée des règles
 
-Les exemples de référence sont les huit paires dans `skill/scripts/test/fixtures/quality/`. Chaque paire vise une règle précise. On compte un résultat positif si cette règle émet au moins un constat, même quand d’autres règles se déclenchent. La colonne « avant » provient de la première exécution de ces tests sur `a30d4a8`. Le jeu est petit et visait des cas remarqués lors de l’audit. Les pourcentages décrivent ces exemples.
+Les exemples de référence sont les huit paires dans `skill/scripts/test/fixtures/quality/`. Chaque paire vise une règle précise. On compte un résultat positif si cette règle émet au moins un constat, même quand d’autres règles se déclenchent. La colonne « avant » provient de la première exécution de ces tests sur `a30d4a8`. Le jeu est petit et visait des cas remarqués lors de l’audit. Les pourcentages décrivent ces exemples. Ces paires ont été écrites en même temps que la correction : ce n’est pas un jeu de validation indépendant, et 100 % ne vaut que pour elles.
 
 | Cas | VP / FP / FN / VN avant | Précision avant | Rappel avant | VP / FP / FN / VN après | Précision après | Rappel après |
 | --- | --- | ---: | ---: | --- | ---: | ---: |

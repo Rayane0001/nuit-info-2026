@@ -205,10 +205,20 @@ d'équivalence. Sur un corpus synthétique de 3,4 Mo : temps mur médian **5 936
 (CPU 120 → 120 ms, *p* = 0,362, `no-gain`) : un dépôt ordinaire ne verra pas de différence ;
 le gain ne compte que sur de très gros fichiers.
 
+Mémoire : le scanner analysait les sources après les avoir toutes chargées ; il les traite
+désormais une à une. Sur un arbre généré de 3 000 fichiers (98 Mo), RSS max médian
+**250 668 → 140 828 Kio (−43,8 %, *p* = 0,002, `improved`)**, CPU et temps mur sans gain
+significatif, 30 constats identiques ([`evidence/perf/memory/`](evidence/perf/memory/README.md)).
+
 ## 7. Limites
 
 - Détection par lexème et motifs, pas par analyse de types : des faux positifs restent possibles,
-  d'où le tri obligatoire par Claude.
+  d'où le tri obligatoire par Claude. Les faux positifs relevés par l'audit (tableaux masqués
+  JS/TS, session Python, cache C#, requête Java en mémoire, allocations C, état Svelte) et deux
+  oublis (dont `WHERE 1=1`) sont corrigés : précision 41,7 → 100 %, rappel 62,5 → 100 %, **mesurés
+  sur 8 paires de fixtures écrites en même temps que la correction, pas sur un jeu indépendant**
+  ([`evidence/quality.md`](evidence/quality.md)) ; 106 fixtures historiques et les scans du musée
+  et des démos sont inchangés.
 - Go, PHP, Rust et C++ : fixtures statiques seulement, aucune démo exécutée.
 - Les démos sont des programmes courts : le démarrage du processus pèse dans le temps mur.
 - Une démo à `-O2` montre que le compilateur peut annuler le gain : il faut mesurer le binaire
