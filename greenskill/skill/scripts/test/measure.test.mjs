@@ -112,7 +112,7 @@ test('transaction diffs and restores exact bytes, retaining rejected versions', 
   const { id } = begin(['a.js', unchanged], { root, label: 'trial' });
   assert.equal(readFileSync(join(root, '.greenskill', '.gitignore'), 'utf8'), '*\n');
   writeFileSync(file, edited);
-  assert.deepEqual(transaction('status', id, { root }).files, [
+  assert.deepEqual(transaction('status', id, { root }).files.map(({ path, status }) => ({ path, status })), [
     { path: 'a.js', status: 'changed' }, { path: 'unchanged.js', status: 'unchanged' }
   ]);
   const patch = transaction('diff', id, { root });
