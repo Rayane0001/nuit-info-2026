@@ -34,9 +34,10 @@
 		{#each memories as m (m.id)}
 			{@const alive = visit.alive.includes(m.id)}
 			{@const n = visit.jetons[m.id] ?? 0}
-			<li class={m.wall} class:fading={visit.nextOut === m.id} class:frozen={visit.frozen} class:staked={n > 0}>
+			<li class={m.wall} class:fading={visit.nextOut === m.id} class:frozen={visit.frozen || visit.briefing} class:staked={n > 0}>
 				{#if alive}
 					<article aria-labelledby="m-{m.id}">
+						{#if n}<p class="protege mono" aria-hidden="true">Protégé{n > 1 ? ` × ${n}` : ''}</p>{/if}
 						<p class="mono inv">{m.inv} · souvenir · {m.wall === 'premiere' ? 'Première fois' : 'Dernière fois'}</p>
 						<h3 id="m-{m.id}">{m.title}</h3>
 						<p class="year mono">{m.year} · plaque de la Nuit {m.year}</p>
@@ -67,17 +68,28 @@
 
 	{#if choosing}
 		<div class="tray" role="group" aria-label="Vos jetons">
+			{#if visit.briefing}
+				<div class="coach appear" role="region" aria-label="Comment jouer">
+					<p class="mono">Le temps est suspendu · comment jouer</p>
+					<ol>
+						<li><strong>Ces sept souvenirs de 2046 s'effacent</strong>, un toutes les {TICK_MS / 1000} secondes. Le sablier rouge montre le prochain.</li>
+						<li><strong>Un jeton protège un souvenir</strong> : celui-là ne s'effacera plus. Vous en avez trois ; les trois sur le même, c'est « tapis ».</li>
+						<li><strong>« Rien ne va plus »</strong> : vos souvenirs protégés sont gravés sur les plaques des Nuits 2027 — 2046, et vos mises rejoignent celles des autres visiteurs, humains ou IA.</li>
+					</ol>
+					<button class="label-btn accent" onclick={() => (visit.briefing = false)}>Compris, le temps reprend</button>
+				</div>
+			{/if}
 			<p class="mono next" class:frozen={visit.frozen}>
-				{#if visit.frozen}Le temps est figé : rien ne s'efface.{:else if nextTitle}S'efface maintenant : <strong>{nextTitle}</strong>{:else}Vos souvenirs misés sont à l'abri.{/if}
+				{#if visit.briefing}Le temps est suspendu le temps de lire les règles.{:else if visit.frozen}Le temps est figé : rien ne s'efface.{:else if nextTitle}S'efface maintenant : <strong>{nextTitle}</strong>{:else}Vos souvenirs misés sont à l'abri.{/if}
 			</p>
 			<p class="mono">
 				Vos jetons
 				{#each { length: 3 }, i (i)}<span class="dot" class:empty={i >= visit.unplaced}></span>{/each}
 			</p>
-			<button class="label-btn" aria-pressed={sound.on} onclick={() => sound.toggle()}>Son</button>
-			<button class="label-btn" aria-pressed={visit.frozen} onclick={() => (visit.frozen = !visit.frozen)}>{visit.frozen ? 'Le temps est figé' : 'Figer le temps'}</button>
-			<button class="label-btn" onclick={() => visit.mainDuHasard()}>Main du hasard</button>
-			<button class="label-btn accent" onclick={() => visit.rienNeVaPlus()}>Rien ne va plus</button>
+			<button class="label-btn" aria-pressed={sound.on} onclick={() => sound.toggle()}>Son<span class="hint">{sound.on ? 'Activé · cliquer pour couper' : 'Coupé · bruitages des jetons'}</span></button>
+			<button class="label-btn" aria-pressed={visit.frozen} onclick={() => (visit.frozen = !visit.frozen)}>{visit.frozen ? 'Le temps est figé' : 'Figer le temps'}<span class="hint">{visit.frozen ? 'Cliquer pour reprendre' : 'Pause : plus rien ne s’efface'}</span></button>
+			<button class="label-btn" disabled={!visit.unplaced} onclick={() => visit.mainDuHasard()}>Main du hasard<span class="hint">Le hasard pose vos jetons restants</span></button>
+			<button class="label-btn accent" onclick={() => visit.rienNeVaPlus()}>Rien ne va plus<span class="hint">Valider mes mises et finir</span></button>
 		</div>
 	{/if}
 </section>
@@ -160,6 +172,17 @@
 		height: 44px;
 		cursor: pointer;
 		font-size: 1.4rem;
+	}
+	/* Instant payoff of a jeton: the frame is stamped safe from the clock. */
+	.protege {
+		position: absolute;
+		bottom: 0.9rem;
+		right: 0.7rem;
+		color: var(--vermilion);
+		border: 3px double var(--vermilion);
+		padding: 0.1rem 0.5rem;
+		transform: rotate(6deg);
+		animation: stamp-in 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
 	}
 	.kept {
 		color: var(--vermilion);
@@ -252,6 +275,38 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.6rem;
+	}
+	.tray > .label-btn {
+		flex: 1 1 9.5rem;
+		max-width: 15rem;
+		text-align: left;
+	}
+	/* Each control says what it does, in plain words, under its casino name. */
+	.hint {
+		display: block;
+		margin-top: 0.15rem;
+		font-size: 0.68rem;
+		letter-spacing: 0;
+		text-transform: none;
+		opacity: 0.85;
+	}
+	.coach {
+		flex-basis: 100%;
+		border: 2px solid var(--vermilion);
+		padding: 0.8rem 1rem;
+		display: grid;
+		gap: 0.5rem;
+		justify-items: start;
+	}
+	.coach > .mono {
+		color: var(--vermilion);
+	}
+	.coach ol {
+		margin: 0;
+		padding-left: 1.3rem;
+		display: grid;
+		gap: 0.3rem;
+		max-width: 48rem;
 	}
 	.tray .next {
 		flex-basis: 100%;

@@ -12,6 +12,9 @@ export class Visit {
 	alive = $state<string[]>([...memoryIds]);
 	jetons = $state<Record<string, number>>({});
 	frozen = $state(false);
+	/** The rules are on screen at the first crossing: the clock waits for them. */
+	briefing = $state(false);
+	#briefed = false;
 	ticket = $state<string | null>(null);
 	tally = $state<Tally | null>(null);
 	/** Why the ledger could not be reached; shown on screen, never hidden. */
@@ -30,6 +33,7 @@ export class Visit {
 	crossLine() {
 		if (this.phase === 'fin' || this.phase === 'souvenirs') return;
 		this.phase = 'souvenirs';
+		if (!this.#briefed) this.briefing = this.#briefed = true;
 		this.openTicket();
 	}
 
@@ -43,6 +47,7 @@ export class Visit {
 
 	place(id: string) {
 		if (this.phase !== 'souvenirs' || !this.unplaced || !this.alive.includes(id)) return;
+		this.briefing = false;
 		this.jetons[id] = (this.jetons[id] ?? 0) + 1;
 		if (this.placed === JETONS) this.rienNeVaPlus();
 	}
@@ -60,6 +65,7 @@ export class Visit {
 	rienNeVaPlus() {
 		if (this.phase !== 'souvenirs') return;
 		this.alive = this.alive.filter((id) => this.jetons[id]);
+		this.briefing = false;
 		this.phase = 'fin';
 		this.commit();
 	}

@@ -20,7 +20,7 @@
 	const icsHref = $derived(`data:text/calendar;charset=utf-8,${encodeURIComponent(ics(saved.map((m) => m.title)))}`);
 </script>
 
-<section class="fin" id="fin" aria-labelledby="fin-title" tabindex="-1">
+<section class="fin appear" id="fin" aria-labelledby="fin-title" tabindex="-1">
 	<header>
 		<p class="mono">Rien ne va plus</p>
 		<h2 id="fin-title">Il reste {left} Nuits à écrire.</h2>
@@ -28,9 +28,9 @@
 	</header>
 
 	<ol class="plaques" aria-label="Les 20 prochaines Nuits de l'Info, 2027 — 2046">
-		{#each futureYears as y (y)}
+		{#each futureYears as y, i (y)}
 			{@const m = byYear.get(y)}
-			<li class:engraved={m}>
+			<li class="appear" class:engraved={m} style:--d="{300 + i * 45}ms">
 				<span class="mono">{y}</span>
 				{#if m}<span class="t">{m.title}</span>{:else}<span class="sr-only">plaque vierge</span>{/if}
 			</li>
@@ -38,7 +38,7 @@
 	</ol>
 
 	<div class="cols">
-		<article class="billet" aria-label="Votre billet">
+		<article class="billet appear" style:--d="1.2s" aria-label="Votre billet">
 			<p class="mono head">Billet · {visit.ticket ? `n° ${visit.ticket.slice(0, 8)}` : 'hors registre'}</p>
 			{#if visit.tally}
 				{@const v = verdict(visit.jetons, visit.tally)}
@@ -74,7 +74,7 @@
 			<a class="label-btn" href={icsHref} download="inauguration-2046.ics">Ajouter au calendrier</a>
 		</article>
 
-		<div class="registre" aria-live="polite">
+		<div class="registre appear" style:--d="1.5s" aria-live="polite">
 			<h3>Ce qu'ont misé les visiteurs, humains ou IA</h3>
 			{#if visit.tally}
 				{@const t = visit.tally}
@@ -150,6 +150,16 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.2rem;
+	}
+	/* A saved memory is engraved: the ink floods its plaque after the others have appeared. */
+	.plaques li.engraved {
+		animation: appear 0.55s var(--d) both, engrave 0.6s calc(var(--d) + 0.9s) both;
+	}
+	@keyframes engrave {
+		from {
+			background: transparent;
+			color: var(--ink);
+		}
 	}
 	.plaques li.engraved {
 		border: 2px solid var(--ink);

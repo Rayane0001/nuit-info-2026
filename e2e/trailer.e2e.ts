@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { failOnConsoleErrors } from './console.ts';
 
-test('first visit shows the trailer, « Passer » closes it onto the prompt, reload skips it', async ({ page }) => {
+test('first visit shows the trailer, « Passer » closes it onto « Faites l'inventaire », reload skips it', async ({ page }) => {
 	const noErrors = failOnConsoleErrors(page);
 	await page.goto('/', { waitUntil: 'networkidle' });
 
@@ -12,7 +12,7 @@ test('first visit shows the trailer, « Passer » closes it onto the prompt, rel
 
 	await skip.click();
 	await expect(dialog).toBeHidden();
-	await expect(page.locator('#prompt')).toBeFocused();
+	await expect(page.locator('#commencer')).toBeFocused();
 
 	await page.reload({ waitUntil: 'networkidle' });
 	await expect(dialog).toBeHidden();
@@ -35,7 +35,7 @@ test('reduced motion shows the title card and « Entrer au musée » immediately
 	await expect(enter).toBeVisible();
 	await enter.click();
 	await expect(dialog).toBeHidden();
-	await expect(page.locator('#prompt')).toBeFocused();
+	await expect(page.locator('#commencer')).toBeFocused();
 	noErrors();
 });
 

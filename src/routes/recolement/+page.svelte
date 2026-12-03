@@ -274,7 +274,7 @@
 			</div>
 
 			{#if solved}
-				<div class="replay-box" aria-live="polite">
+				<div class="replay-box appear" aria-live="polite">
 					<p class="mono muted">
 						Simulation n° {replayCount} sur copie locale · mise dupliquée : {shortMiseRef(replay.miseRef)} · total : {replay.avant.total} → {replay.double.total} → {replay.corrige.total}
 					</p>
@@ -310,7 +310,7 @@
 	<section class="block" aria-labelledby="decision-title">
 		<h2 id="decision-title">Votre décision</h2>
 		{#if replay && solved}
-			<fieldset class="decision-box" disabled={submitting}>
+			<fieldset class="decision-box appear" disabled={submitting}>
 				<legend class="mono">Consigner le contrôle de la mise {shortMiseRef(replay.miseRef)}</legend>
 				<div class="field">
 					<label for="motif-select">Motif constaté</label>

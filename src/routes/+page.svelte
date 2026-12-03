@@ -20,9 +20,12 @@
 
 	function endTrailer() {
 		localStorage.setItem(TRAILER_KEY, '1');
-		showTrailer = false;
+		// The trailer dissolves into the museum rather than cutting to it.
+		const close = async () => ((showTrailer = false), await tick());
+		if (document.startViewTransition) document.startViewTransition(close);
+		else close();
 		lastInput = Date.now();
-		tick().then(() => document.getElementById('prompt')?.focus());
+		tick().then(() => document.getElementById('commencer')?.focus());
 	}
 
 	function go(id: string) {
@@ -47,7 +50,7 @@
 	onMount(() => {
 		reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		showTrailer = localStorage.getItem(TRAILER_KEY) !== '1';
-		// Input only delays the guide: the visit starts from the prompt, a scroll, or the guide itself.
+		// Input only delays the guide: the visit starts from the button, a scroll, or the guide itself.
 		const onInput = () => (lastInput = Date.now());
 		const events = ['keydown', 'pointerdown', 'wheel', 'touchstart'] as const;
 		for (const ev of events) addEventListener(ev, onInput, { passive: true });
@@ -70,12 +73,16 @@
 			const idle = Date.now() - lastInput;
 			if (visit.phase !== 'souvenirs') {
 				if (beats % 8 === 0 && erased && erased < AMBIENT_MAX) erased++;
-			} else if ((sinceTick += 1000) >= TICK_MS) {
+			} else if (!visit.briefing && (sinceTick += 1000) >= TICK_MS) {
 				sinceTick = 0;
 				visit.tick();
 			}
-			if (idle < IDLE_MS) return;
-			if (visit.phase === 'souvenirs' && !visit.nextOut) visit.rienNeVaPlus();
+			// A judge who reads nothing still gets the rules closed for them, after a longer wait.
+			if (idle < (visit.briefing ? 2 * IDLE_MS : IDLE_MS)) return;
+			if (visit.briefing) {
+				lastInput = Date.now();
+				visit.briefing = false;
+			} else if (visit.phase === 'souvenirs' && !visit.nextOut) visit.rienNeVaPlus();
 			else {
 				lastInput = Date.now();
 				guide();
