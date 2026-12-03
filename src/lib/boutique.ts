@@ -126,7 +126,7 @@ export function layout(p: Product): Shape {
 	const byId = new Map(candidates);
 	return {
 		name: atelier ? 'atelier' : 'vestiaire',
-		why: atelier ? `parentProductNatureLabel = ${p.family}, ${p.weightKg} kg → fiche d’atelier` : `parentProductNatureLabel = ${p.family}, ${p.weightKg} kg → fiche de vestiaire`,
+		why: `parentProductNatureLabel = ${p.family}, ${p.weightKg.toLocaleString('fr-FR')} kg → fiche ${atelier ? 'd’atelier' : 'de vestiaire'}`,
 		modules: order.filter((id) => byId.get(id)).map((id) => ({ id, why: byId.get(id)! })),
 		omitted: order.filter((id) => !byId.get(id)).map((id) => ({ id, why: absent[id] }))
 	};
@@ -157,3 +157,8 @@ export function inventedNumbers(text: string, source: string): string[] {
 	const known = new Set(source.match(/\d+(?:[.,]\d+)?/g) ?? []);
 	return (text.match(/\d+(?:[.,]\d+)?/g) ?? []).filter((n) => !known.has(n));
 }
+
+const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
+export const euros = (n: number) => eur.format(n);
+/** Decathlon's CDN resizes on request: 1.6 MB originals become ~25 kB. */
+export const picture = (url: string, width = 640) => `${url}?format=auto&quality=70&f=${width}x0`;
