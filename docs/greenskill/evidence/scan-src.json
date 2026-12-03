@@ -1,0 +1,130 @@
+{
+  "schema": "greenskill.scan/1",
+  "tool": {
+    "name": "greenskill",
+    "version": "2.0.0"
+  },
+  "root": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7",
+  "durationMs": 35.25,
+  "files": {
+    "scanned": 46,
+    "unsupported": 6,
+    "skipped": [],
+    "excluded": {}
+  },
+  "languages": {
+    "typescript": 32,
+    "svelte": 14
+  },
+  "findings": [
+    {
+      "id": "7bb1e3db33ae",
+      "rule": "js.find-in-loop",
+      "lang": "typescript",
+      "file": "src/lib/clock.test.ts",
+      "line": 8,
+      "endLine": 8,
+      "column": 106,
+      "resources": [
+        "cpu"
+      ],
+      "severity": "medium",
+      "confidence": "medium",
+      "message": "Recherche linéaire répétée",
+      "snippet": "for (let id = nextToErase({ ...stake, alive }); id; id = nextToErase({ ...stake, alive })) alive.splice(alive.indexOf(id), 1);",
+      "fix": "Construire un Set ou une Map selon la sémantique de la recherche.",
+      "context": {
+        "inLoop": true,
+        "loopLine": 8,
+        "loopKind": "for"
+      }
+    },
+    {
+      "id": "acda580996f1",
+      "rule": "js.find-in-loop",
+      "lang": "typescript",
+      "file": "src/lib/clock.ts",
+      "line": 27,
+      "endLine": 27,
+      "column": 16,
+      "resources": [
+        "cpu"
+      ],
+      "severity": "medium",
+      "confidence": "medium",
+      "message": "Recherche linéaire répétée",
+      "snippet": "alive.splice(alive.indexOf(id), 1);",
+      "fix": "Construire un Set ou une Map selon la sémantique de la recherche.",
+      "context": {
+        "inLoop": true,
+        "loopLine": 24,
+        "loopKind": "for"
+      }
+    },
+    {
+      "id": "18feed6605b4",
+      "rule": "js.find-in-loop",
+      "lang": "svelte",
+      "file": "src/lib/components/Memories.svelte",
+      "line": 34,
+      "endLine": 34,
+      "column": 20,
+      "resources": [
+        "cpu"
+      ],
+      "severity": "medium",
+      "confidence": "medium",
+      "message": "Recherche linéaire répétée",
+      "snippet": "{@const alive = visit.alive.includes(m.id)}",
+      "fix": "Construire un Set ou une Map selon la sémantique de la recherche.",
+      "context": {
+        "inLoop": true,
+        "loopLine": 33,
+        "loopKind": "foreach"
+      }
+    },
+    {
+      "id": "04851550c4eb",
+      "rule": "js.regex-in-loop",
+      "lang": "typescript",
+      "file": "src/lib/server/catalogue.ts",
+      "line": 6,
+      "endLine": 6,
+      "column": 95,
+      "resources": [
+        "cpu",
+        "memory"
+      ],
+      "severity": "low",
+      "confidence": "high",
+      "message": "Expression régulière constante dans une boucle",
+      "snippet": "export const catalogue = Object.entries(files).map(([path, raw]) => normalize(raw, path.match(/([\\w-]+)\\.json$/)![1]));",
+      "fix": "Réutiliser le motif si les drapeaux globaux ou sticky et lastIndex le permettent.",
+      "context": {
+        "inLoop": true,
+        "loopLine": 6,
+        "loopKind": "callback"
+      }
+    }
+  ],
+  "suppressed": 0,
+  "summary": {
+    "byRule": {
+      "js.find-in-loop": 3,
+      "js.regex-in-loop": 1
+    },
+    "byResource": {
+      "cpu": 4,
+      "memory": 1
+    },
+    "bySeverity": {
+      "medium": 3,
+      "low": 1
+    }
+  },
+  "selfCost": {
+    "bytesRead": 121145,
+    "outputBytes": 3351,
+    "estTokensIfPrinted": 838
+  }
+}

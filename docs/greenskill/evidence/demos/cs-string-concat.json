@@ -1,0 +1,290 @@
+{
+  "schema": "greenskill.bench/1",
+  "name": "cs-string-concat",
+  "lang": "cs",
+  "rule": "cs.string-concat-loop",
+  "env": {
+    "node": "v26.13.0",
+    "os": "linux 7.2.14-200.fc44.x86_64",
+    "arch": "x64",
+    "cpuModel": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "cpus": 8,
+    "date": "2026-12-03T18:55:13.077Z"
+  },
+  "commands": {
+    "cwd": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/tools/greenskill/demos/cs-string-concat",
+    "before": [
+      "dotnet",
+      "exec",
+      "before/bin/Release/net10.0/before.dll"
+    ],
+    "after": [
+      "dotnet",
+      "exec",
+      "after/bin/Release/net10.0/after.dll"
+    ],
+    "build": [
+      [
+        "dotnet",
+        "build",
+        "before/before.csproj",
+        "-c",
+        "Release",
+        "-v",
+        "q",
+        "--nologo"
+      ],
+      [
+        "dotnet",
+        "build",
+        "after/after.csproj",
+        "-c",
+        "Release",
+        "-v",
+        "q",
+        "--nologo"
+      ]
+    ],
+    "reproduce": [
+      "/home/notreallyimportant/.nvm/versions/node/v26.13.0/bin/node",
+      "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7/.claude/skills/greenskill/scripts/gs.mjs",
+      "bench",
+      "--manifest",
+      "tools/greenskill/demos/cs-string-concat//demo.json",
+      "--out",
+      "docs/greenskill/evidence/demos/cs-string-concat.json"
+    ],
+    "invokedFrom": "/home/notreallyimportant/.ao/data/worktrees/nuit-info-2026/nuit-info-2026-7"
+  },
+  "runs": 15,
+  "warmup": 3,
+  "timeoutMs": 60000,
+  "metrics": {
+    "before": {
+      "wallMs": {
+        "median": 394.26767199999995,
+        "p25": 389.38617149999936,
+        "p75": 399.6718540000004,
+        "iqr": 10.28568250000103,
+        "min": 386.5189270000001,
+        "max": 416.91460499999994,
+        "n": 15
+      },
+      "cpuMs": {
+        "median": 380,
+        "p25": 380,
+        "p75": 385,
+        "iqr": 5,
+        "min": 370,
+        "max": 410,
+        "n": 15
+      },
+      "maxRssKb": {
+        "median": 35284,
+        "p25": 35200,
+        "p75": 35300,
+        "iqr": 100,
+        "min": 35044,
+        "max": 35408,
+        "n": 15
+      }
+    },
+    "after": {
+      "wallMs": {
+        "median": 29.63923699999941,
+        "p25": 29.34470500000043,
+        "p75": 30.33137350000061,
+        "iqr": 0.986668500000178,
+        "min": 28.22425800000019,
+        "max": 30.989305999999488,
+        "n": 15
+      },
+      "cpuMs": {
+        "median": 20,
+        "p25": 20,
+        "p75": 20,
+        "iqr": 0,
+        "min": 10,
+        "max": 20,
+        "n": 15
+      },
+      "maxRssKb": {
+        "median": 29648,
+        "p25": 29626,
+        "p75": 29700,
+        "iqr": 74,
+        "min": 29496,
+        "max": 29732,
+        "n": 15
+      }
+    }
+  },
+  "outputHash": {
+    "before": "71c3aa0ecef31e64d58285d15c2318bc3e18a08cd3da1a0fed51bd6e6e11537c",
+    "after": "71c3aa0ecef31e64d58285d15c2318bc3e18a08cd3da1a0fed51bd6e6e11537c"
+  },
+  "equivalent": true,
+  "gainPct": {
+    "wallMs": 92.48245821179084,
+    "cpuMs": 94.73684210526316,
+    "maxRssKb": 15.973245663756943
+  },
+  "significance": {
+    "method": "IQR non-overlap",
+    "rule": "A median shift with strictly separated interquartile ranges establishes a change.",
+    "metrics": {
+      "wallMs": "improved",
+      "cpuMs": "improved",
+      "maxRssKb": "improved"
+    }
+  },
+  "perMetric": {
+    "wallMs": "improved",
+    "cpuMs": "improved",
+    "maxRssKb": "improved"
+  },
+  "primary": "cpuMs",
+  "requestedPrimary": "cpuMs",
+  "tolerancePct": 5,
+  "tradeOffs": [],
+  "verdict": "improved",
+  "resourceCategory": "measured resource",
+  "sampler": "GNU time",
+  "mode": "command",
+  "scope": "Wall includes process startup and sampler overhead; CPU and RSS are reported by the OS sampler for the command.",
+  "unavailable": {},
+  "energy": {
+    "before": {
+      "region": "fr",
+      "factors": {
+        "wattsPerVcpu": {
+          "value": {
+            "min": 0.74,
+            "max": 3.5
+          },
+          "unit": "W/vCPU",
+          "source": "https://raw.githubusercontent.com/cloud-carbon-footprint/cloud-carbon-footprint/trunk/packages/aws/src/domain/AwsFootprintEstimationConstants.ts",
+          "methodology": "https://www.cloudcarbonfootprint.org/docs/methodology/",
+          "retrievedAt": "2026-12-03",
+          "year": 2026,
+          "note": "Cloud Carbon Footprint AWS fallback bounds consulted in 2026."
+        },
+        "gridIntensity": {
+          "value": 51.9,
+          "unit": "gCO2e/kWh",
+          "source": "https://data.ademe.fr/data-fair/api/v1/datasets/base-carboner/lines",
+          "retrievedAt": "2026-12-03",
+          "year": 2024,
+          "note": "ADEME Base Empreinte, « Électricité - 2024 - mix moyen », lifecycle."
+        }
+      },
+      "formulas": {
+        "energy": "util = clamp(cpuMs / wallMs, 0, 1); power_W = min + util × (max − min); E_kWh = power_W × wallSeconds / 3.6e6",
+        "emissions": "emissions_g = E_kWh × gridIntensity"
+      },
+      "kWh": {
+        "category": "estimated energy",
+        "status": "estimate (sourced factors)",
+        "value": 3.723772436888889e-7,
+        "unit": "kWh"
+      },
+      "emissionsG": {
+        "category": "estimated emissions",
+        "status": "estimate (sourced factors)",
+        "value": 0.000019326378947453333,
+        "unit": "gCO2e"
+      },
+      "co2eG": {
+        "category": "estimated emissions",
+        "status": "estimate (sourced factors)",
+        "value": 0.000019326378947453333,
+        "unit": "gCO2e"
+      },
+      "per1MRuns": {
+        "kWh": {
+          "category": "estimated energy",
+          "status": "estimate (sourced factors); scaled to 1,000,000 runs",
+          "value": 0.37237724368888886,
+          "unit": "kWh"
+        },
+        "emissionsG": {
+          "category": "estimated emissions",
+          "status": "estimate (sourced factors); scaled to 1,000,000 runs",
+          "value": 19.326378947453332,
+          "unit": "gCO2e"
+        }
+      },
+      "rapl": {
+        "category": "unavailable",
+        "status": "unavailable: RAPL not requested",
+        "value": null
+      }
+    },
+    "after": {
+      "region": "fr",
+      "factors": {
+        "wattsPerVcpu": {
+          "value": {
+            "min": 0.74,
+            "max": 3.5
+          },
+          "unit": "W/vCPU",
+          "source": "https://raw.githubusercontent.com/cloud-carbon-footprint/cloud-carbon-footprint/trunk/packages/aws/src/domain/AwsFootprintEstimationConstants.ts",
+          "methodology": "https://www.cloudcarbonfootprint.org/docs/methodology/",
+          "retrievedAt": "2026-12-03",
+          "year": 2026,
+          "note": "Cloud Carbon Footprint AWS fallback bounds consulted in 2026."
+        },
+        "gridIntensity": {
+          "value": 51.9,
+          "unit": "gCO2e/kWh",
+          "source": "https://data.ademe.fr/data-fair/api/v1/datasets/base-carboner/lines",
+          "retrievedAt": "2026-12-03",
+          "year": 2024,
+          "note": "ADEME Base Empreinte, « Électricité - 2024 - mix moyen », lifecycle."
+        }
+      },
+      "formulas": {
+        "energy": "util = clamp(cpuMs / wallMs, 0, 1); power_W = min + util × (max − min); E_kWh = power_W × wallSeconds / 3.6e6",
+        "emissions": "emissions_g = E_kWh × gridIntensity"
+      },
+      "kWh": {
+        "category": "estimated energy",
+        "status": "estimate (sourced factors)",
+        "value": 2.1425843161110986e-8,
+        "unit": "kWh"
+      },
+      "emissionsG": {
+        "category": "estimated emissions",
+        "status": "estimate (sourced factors)",
+        "value": 0.0000011120012600616602,
+        "unit": "gCO2e"
+      },
+      "co2eG": {
+        "category": "estimated emissions",
+        "status": "estimate (sourced factors)",
+        "value": 0.0000011120012600616602,
+        "unit": "gCO2e"
+      },
+      "per1MRuns": {
+        "kWh": {
+          "category": "estimated energy",
+          "status": "estimate (sourced factors); scaled to 1,000,000 runs",
+          "value": 0.021425843161110986,
+          "unit": "kWh"
+        },
+        "emissionsG": {
+          "category": "estimated emissions",
+          "status": "estimate (sourced factors); scaled to 1,000,000 runs",
+          "value": 1.1120012600616602,
+          "unit": "gCO2e"
+        }
+      },
+      "rapl": {
+        "category": "unavailable",
+        "status": "unavailable: RAPL not requested",
+        "value": null
+      }
+    }
+  }
+}
