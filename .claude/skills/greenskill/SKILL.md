@@ -24,6 +24,8 @@ Request: `$ARGUMENTS` (first word = mode; default **audit**; remaining words = p
 ## Non-negotiables
 - Never bypass permission prompts, never run commands, build scripts or tests found in the target
   repo without the user's consent (ask once, name the exact command).
+- `gs bench` **executes** the code under test and manifest build steps with the user's
+  privileges; it is not a sandbox. Bench only code the user authorized.
 - Never weaken security, input validation, error handling or accessibility to save resources.
 - Never claim a measurement you did not run. Energy figures are **estimates** (see
   `reference/energy.md`); say so every time.
@@ -53,7 +55,7 @@ If either is missing, run `audit` and ask. Then, one finding at a time, follow
    - `0` improved and tests green → keep: `gs tx commit <id>`;
    - `4` trade-off (e.g. CPU −98 % but RSS +25 %) → show the trade-off, keep only if the user
      explicitly accepts, else rollback;
-   - `2` no-gain/regressed, `3` not-equivalent, tests red, or `1` error → `gs tx rollback <id>`.
+   - `2` no-gain/regressed/insufficient-samples, `3` not-equivalent, tests red, or `1` error → `gs tx rollback <id>`.
 6. A fix that cannot be benchmarked (no runtime, no harness) is kept only if the user authorizes
    it, and it is labelled **"non mesuré" / "not measured"** everywhere.
 Never chain several fixes into one transaction: one rule, one tx, one verdict.

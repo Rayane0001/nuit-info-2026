@@ -15,6 +15,13 @@ Snapshots go to `<root>/.greenskill/` (a `*` `.gitignore` is written there). Fil
 `--root` (default cwd), `.git/` and `.greenskill/` are refused. `tx status <id>` and
 `tx diff <id> [--out patch]` show what changed.
 
+Transaction limits: use the same repository root for all transactions. Open transactions
+reserve paths within that root (an overlapping `tx begin` is refused). Status and diff refresh
+the byte-and-mode checkpoint; after a later edit, explicitly review and refresh it before
+rollback. Without a checkpoint, rollback uses the current files. Coordinate with external
+editors: the reservation only applies to GreenSkill transactions. Rollback restores bytes and
+file modes.
+
 ## 3. Minimal, behaviour-preserving edit
 - Change only what the rule needs; keep ordering, error handling, limits and idempotency.
 - Never remove validation, escaping, auth checks, rate limits or accessibility attributes.
