@@ -29,7 +29,7 @@ test('reduced motion shows the title card and « Entrer au musée » immediately
 	const dialog = page.getByRole('dialog', { name: 'Bande-annonce' });
 	await expect(dialog).toBeVisible();
 	await expect(dialog.getByRole('heading', { name: 'Inventaire avant oubli' })).toBeVisible();
-	await expect(dialog.getByText('Trois jetons pour les sauver.', { exact: true })).toBeVisible();
+	await expect(dialog.getByText('Remettez chaque objet à sa date.', { exact: true })).toBeVisible();
 
 	const enter = dialog.getByRole('button', { name: 'Entrer au musée' });
 	await expect(enter).toBeVisible();
