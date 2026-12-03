@@ -59,10 +59,7 @@ export const entryHash = (e: Omit<JournalEntry, 'hash'>) => sha256(`${e.prev_has
 
 /** Index of the first row whose chain is broken, or -1 when the journal is intact. */
 export async function firstBroken(rows: JournalEntry[]): Promise<number> {
-	let prev = GENESIS;
-	for (const [i, r] of rows.entries()) {
-		if (r.prev_hash !== prev || r.hash !== (await entryHash(r))) return i;
-		prev = r.hash;
-	}
-	return -1;
+	// Hashes are independent of each other: compute them together, then walk the chain.
+	const hashes = await Promise.all(rows.map(entryHash));
+	return rows.findIndex((r, i) => r.prev_hash !== (i ? rows[i - 1].hash : GENESIS) || r.hash !== hashes[i]);
 }

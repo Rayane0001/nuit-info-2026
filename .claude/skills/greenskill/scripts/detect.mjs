@@ -261,8 +261,9 @@ export const rules = [
 				for (const assign of body.matchAll(/(?<!\.)\b([A-Za-z_$][\w$]*)\s*=(?![=>])/g)) {
 					const id = assign[1];
 					if (locals.has(id)) continue;
-					const withoutLhs = tracked.slice(0, assign.index) + ' '.repeat(assign[0].length) + tracked.slice(assign.index + assign[0].length);
-					if (new RegExp(`(?<!\\.)\\b${id}\\b`).test(withoutLhs)) {
+					// Every assignment to id is a write, not a read: only a remaining mention makes the effect depend on it.
+					const reads = tracked.replace(new RegExp(`(?<!\\.)\\b${id}\\s*=(?![=>])`, 'g'), '');
+					if (new RegExp(`(?<!\\.)\\b${id}\\b`).test(reads)) {
 						hits.push(lineAt(clean, openBrace + 1 + assign.index));
 					}
 				}

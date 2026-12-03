@@ -114,8 +114,11 @@ export async function loadClean(
 	let remaining = $state(7);
 	const label = $derived(\`Souvenirs restants : \${remaining}\`);
 
+	let patter = $state(null);
 	$effect(() => {
 		document.title = label;
+		patter = null;
+		fetch(label).then((p) => (patter = p));
 	});
 </script>
 
