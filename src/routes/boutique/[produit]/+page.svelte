@@ -88,7 +88,7 @@
 			<p role="alert">{summaryError}</p>
 		{:else if summary}
 			<p class="brief-text">{summary.text}</p>
-			<p class="mono by">{summary.by === 'ia' ? 'Reformulé par une IA à partir de la fiche, sans chiffre ajouté' : `Extrait de la fiche — IA indisponible (${summary.reason})`}</p>
+			<p class="mono by">{summary.by === 'ia' ? 'Reformulé par une IA à partir de la fiche, sans chiffre ajouté' : 'Texte repris tel quel de la fiche Decathlon : la reformulation par IA n’a pas répondu.'}</p>
 		{:else}
 			<p class="mono">Le vendeur relit la fiche…</p>
 		{/if}
