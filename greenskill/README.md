@@ -17,6 +17,7 @@ French jury documents: [`docs/README.md`](docs/README.md) (usage guide),
 greenskill/
 ├── package.json        zero-dependency scripts: test, test:skill, test:tools, scan, package
 ├── LICENSE             GPL-3.0
+├── .greenskill-project marker: lets a host-root scan skip this whole project
 ├── skill/              the distributable skill (this is what gets installed)
 │   ├── SKILL.md        name: greenskill-analyser — 4 modes: audit, fix, bench, report
 │   ├── catalogue.md    generated rule catalogue (`gs rules --md`)

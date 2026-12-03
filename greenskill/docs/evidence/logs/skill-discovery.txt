@@ -29,7 +29,7 @@ TOOL Bash: {"command":"node \"<repo>/.claude/skills/greenskill/scripts/gs.mjs\" 
 TOOL Bash: {"command":"wc -l .claude/skills/greenskill/scripts/gs.mjs; head -60 .claude/skills/greenskill/scripts/gs.mjs"}
   -> 74 .claude/skills/greenskill/scripts/gs.mjs ⏎ #!/usr/bin/env node ⏎ import { existsSync, writeFileSync } from 'node:fs'; ⏎ import { pathToFileURL } from 'node:url'; ⏎ import { parseArgs } from 'node:util'; ⏎ import { catalogue, formatScan, json, markdown } fro
 TOOL Read: {"file_path":"<repo>/.claude/skills/greenskill/scripts/gs.mjs","offset":60}
-  -> 60	      const { commands } = await import(extension); ⏎ 61	      return await commands[command](args); ⏎ 62	    } else if (command === '--help' || command === '-h') { ⏎ 63	      process.stdout.write(usage + '\n'); ⏎ 64	    } else throw new Error(usage); ⏎ 65	
+  -> 60	      const { commands } = await import(extension); ⏎ 61	      return await commands[command](args); ⏎ 62	    } else if (command === '--help' || command === '-h') { ⏎ 63	      process.stdout.write(usage + '\n'); ⏎ 64	    } else throw new Error(usage); ⏎ 65
 TOOL Bash: {"command":"ls -la .claude/skills/ | grep greenskill; readlink -f .claude/skills/greenskill/scripts/gs.mjs"}
   -> lrwxrwxrwx. 1 <user> <user> 22 Dec  3 22:24 greenskill -> ../../greenskill/skill ⏎ <repo>/greenskill/skill/scripts/gs.mjs
 TOOL Bash: {"command":"node greenskill/skill/scripts/gs.mjs scan greenskill/demos/py-list-membership"}
@@ -71,4 +71,3 @@ The scan checked 2 files and skipped 2 (`after.py` is probably one of them). It 
 **What the skill cost:** one compact scan, with nothing printed in JSON, plus one 16-line file read and one catalogue lookup. That's a few hundred tokens in total.
 
 I didn't edit anything because this is audit mode. The demo already comes with `demo.json`. To measure the before/after gain, run `/greenskill bench` with `--manifest greenskill/demos/py-list-membership/demo.json`. It runs
-
