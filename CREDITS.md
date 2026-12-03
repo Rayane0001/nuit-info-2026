@@ -1,7 +1,12 @@
 # Crédits & ressources libres de droit
 
-Toutes les ressources externes utilisées dans le projet (polices, icônes, images, sons, données) sont recensées ci-dessous avec leur auteur, leur licence et leur source.
+Toutes les ressources externes utilisées dans le projet (polices, icônes, images, sons, données) sont recensées ci-dessous avec leur auteur, leur licence et leur source. Aucune image ni aucun son externe : le couloir est dessiné en SVG dans le code, les sons sont synthétisés.
 
 | Ressource | Type | Auteur | Licence | Source |
 |---|---|---|---|---|
-| *(à compléter à chaque ajout)* | | | | |
+| EB Garamond | Police (auto-hébergée via Fontsource) | Georg Duffner, Octavio Pardo | SIL Open Font License 1.1 | https://github.com/octaviopardo/EBGaramond12 · https://fontsource.org/fonts/eb-garamond |
+| IBM Plex Mono | Police (auto-hébergée via Fontsource) | IBM (Mike Abbink, Bold Monday) | SIL Open Font License 1.1 | https://github.com/IBM/plex · https://fontsource.org/fonts/ibm-plex-mono |
+| Sujets, participants, équipes, sites et défis des éditions 2007–2025 | Données | Nuit de l'Info | Faits publics cités | https://www.nuitdelinfo.com/ |
+| Faits des cartels, souvenirs « déjà en cours » et cartes de la Salle des hasards | Données | Sources citées sur chaque cartel | Faits publics cités | Liens `source` dans [`src/data/collection.json`](src/data/collection.json), affichés sur chaque cartel |
+| Cartel « Injection de prompt » | Données | OWASP Top 10 for LLM Applications, LLM01 | CC BY-SA 4.0 | https://genai.owasp.org/llmrisk/llm01-prompt-injection/ |
+| Mistral Small 3.1 24B Instruct (via Cloudflare Workers AI) | Modèle d'IA (répliques du croupier, aucun fait) | Mistral AI | Apache 2.0 | https://developers.cloudflare.com/workers-ai/models/mistral-small-3.1-24b-instruct/ |
