@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { memories, memoryById } from '#lib/collection.ts';
-	import { CARD_MS, ROUND, anchors, deal, fits, insert, type Card } from '#lib/inventory.ts';
+	import { CARD_MS, ROUND, anchors, choices, deal, fits, insert, type Card } from '#lib/inventory.ts';
 	import type { GalleryState } from '#lib/gallery3d.ts';
 	import type { Visit } from '#lib/visit.svelte.ts';
 	import Cartel from './Cartel.svelte';
@@ -98,6 +98,9 @@
 		};
 	});
 
+	// Three gaps to choose from (the right one and two decoys), drawn once per card: a long frise stays playable.
+	const open = $derived(currentCard && !visit.inventoryDone ? choices(timeline, currentCard) : []);
+
 	const galleryState = $derived<GalleryState>({
 		timeline: timeline.map((c) => ({ id: c.id, year: c.year, title: c.title, kind: c.kind, verdict: outcomes[c.id] })),
 		current: currentCard && (!visit.inventoryDone || pending) ? { id: currentCard.id, title: currentCard.title, kind: currentCard.kind } : null,
@@ -107,6 +110,7 @@
 		lastId: lastOutcome?.cardId ?? null,
 		lastOk: lastOutcome?.ok ?? null,
 		chosenGap,
+		open,
 		done: visit.inventoryDone
 	});
 
@@ -272,7 +276,7 @@
 								{/if}
 							</div>
 
-							{#if !visit.inventoryDone && i < timeline.length - 1}
+							{#if !visit.inventoryDone && open.includes(i + 1)}
 								<div class="gap">
 									<button
 										type="button"
@@ -342,15 +346,16 @@
 		.desk { position: sticky; top: 4.2rem; }
 		.arena.with-3d { grid-template-columns: minmax(0, 1fr); }
 		.with-3d .workbench { display: contents; }
+		/* Bottom-left, over the floor: never on the frames' row nor on the held card at the bottom centre. */
 		.with-3d .desk {
 			grid-area: 1 / 1;
-			position: sticky;
-			top: 3.4rem;
+			position: relative;
+			top: auto;
 			z-index: 2;
-			align-self: start;
+			align-self: end;
 			justify-self: start;
-			max-width: 22rem;
-			margin: 0.65rem 0;
+			max-width: min(22rem, calc(50% - 9.5rem));
+			margin: 0 0 0.85rem;
 			gap: 0.4rem;
 		}
 		.with-3d .desk.is-done {

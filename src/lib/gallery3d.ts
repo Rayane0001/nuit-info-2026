@@ -1,10 +1,13 @@
 import * as THREE from 'three';
+import { FRAME_UNITS, GHOST_UNITS, HAND_UNITS, drawFrame, drawGhost, drawHand, drawRadial, drawSpot } from '#lib/gallery-textures.ts';
+import { createInkPass } from '#lib/inkpass.ts';
+import { dissolve, inkBleed } from '#lib/dissolve.ts';
 
 export type GalleryState = {
 	timeline: { id: string; year: number; title: string; kind: 'reussite' | 'nuit'; verdict?: boolean }[];
 	current: { id: string; title: string; kind: 'reussite' | 'nuit' } | null;
 	remaining: number; alive: number; pending: boolean;
-	lastId: string | null; lastOk: boolean | null; chosenGap: number | null; done: boolean;
+	lastId: string | null; lastOk: boolean | null; chosenGap: number | null; open: number[]; done: boolean;
 };
 
 export const WALL_R = 11.5;
@@ -30,22 +33,6 @@ export function fitCameraZ(count: number, aspect: number, fovDeg = FOV_DEG): num
 export const yawBounds = (count: number, camZ = 0, mobile = false): [number, number] =>
 	mobile ? [frameAngle(0, count) - 0.08, frameAngle(count - 1, count) + 0.34] : [lookAngle(frameAngle(0, count) - 0.08, camZ), lookAngle(frameAngle(count - 1, count) + 0.36, camZ)];
 
-function wrapClamp(ctx: CanvasRenderingContext2D, text: string, maxW: number, maxLines: number): string[] {
-	const lines: string[] = [];
-	let cur = '';
-	for (const w of text.split(/\s+/)) {
-		const next = cur ? `${cur} ${w}` : w;
-		if (ctx.measureText(next).width > maxW && cur) (lines.push(cur), (cur = w));
-		else cur = next;
-	}
-	if (cur) lines.push(cur);
-	if (lines.length <= maxLines) return lines;
-	const kept = lines.slice(0, maxLines);
-	let last = kept[maxLines - 1].replace(/[.,;:!?»"\s]+$/, '');
-	while (last.length > 1 && ctx.measureText(`${last}…`).width > maxW) last = last.slice(0, -1).trimEnd();
-	return ((kept[maxLines - 1] = `${last}…`), kept);
-}
-
 const at = <T extends THREE.Object3D>(o: T, x: number, y: number, z: number, rx = 0, ry = 0): T => (o.position.set(x, y, z), (o.rotation.x = rx), (o.rotation.y = ry), o);
 const wallArcGeo = (r: number, h: number, t0: number, t1: number, segs: number) => new THREE.CylinderGeometry(r, r, h, segs, 1, true, Math.PI - t1, t1 - t0).translate(0, h / 2, 0);
 const arcLineGeo = (r: number, y: number, t0: number, t1: number, segs: number) =>
@@ -55,10 +42,13 @@ const rectSegmentsGeo = (w: number, h: number) =>
 const boxEdgesGeo = (w: number, h: number, d: number) => { const b = new THREE.BoxGeometry(w, h, d), e = new THREE.EdgesGeometry(b); return (b.dispose(), e); };
 
 export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: number): void }) {
-	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-	renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+	const coarse = matchMedia('(pointer: coarse)').matches;
+	const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+	renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2));
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
-	const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+	const maxAniso = renderer.capabilities.getMaxAnisotropy(), ink = createInkPass(renderer, coarse);
+	// Text textures: 2048 px on the long side on desktop; phones see frames closer but have less GPU memory.
+	const texScale = coarse ? 1.5 : 2;
 
 	const scene = new THREE.Scene();
 	scene.background = new THREE.Color(0x0c0a08);
@@ -71,28 +61,14 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 	const tt = <T extends THREE.Texture>(t: T): T => (texs.push(t), t);
 	const addMat = (map: THREE.Texture, color: number, opacity: number, dbl = false) =>
 		tm(new THREE.MeshBasicMaterial({ map, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: dbl ? THREE.DoubleSide : THREE.FrontSide }));
-	const mkCanvasTex = (w: number, h: number, aniso = 1) => {
-		const t = tt(new THREE.CanvasTexture(Object.assign(document.createElement('canvas'), { width: w, height: h })));
+	const mkCanvasTex = ([w, h]: readonly [number, number], scale = 1, aniso = 1) => {
+		const t = tt(new THREE.CanvasTexture(Object.assign(document.createElement('canvas'), { width: Math.round(w * scale), height: Math.round(h * scale) })));
 		return ((t.colorSpace = THREE.SRGBColorSpace), (t.anisotropy = aniso), t);
 	};
 
 	// Pure white-alpha spotlight & radial textures so warm ivory and vermilion pools never muddy or turn pink.
-	const radialTex = mkCanvasTex(128, 128), spotTex = mkCanvasTex(256, 512);
-	{
-		const rg = (radialTex.image as HTMLCanvasElement).getContext('2d')!, gr = rg.createRadialGradient(64, 64, 2, 64, 64, 64);
-		for (const [s, a] of [[0, 1], [0.35, 0.65], [0.7, 0.2], [1, 0]] as const) gr.addColorStop(s, `rgba(255,255,255,${a})`);
-		rg.fillStyle = gr; rg.fillRect(0, 0, 128, 128);
-		const sg = (spotTex.image as HTMLCanvasElement).getContext('2d')!;
-		for (let y = 0; y < 290; y++) {
-			const v = y / 290, hw = 24 + v * 92, lg = sg.createLinearGradient(128 - hw, y, 128 + hw, y);
-			lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, `rgba(255,255,255,${(Math.sin(v * Math.PI) * 0.22).toFixed(3)})`); lg.addColorStop(1, 'rgba(255,255,255,0)');
-			sg.fillStyle = lg; sg.fillRect(128 - hw, y, hw * 2, 1);
-		}
-		sg.save(); sg.translate(128, 286); sg.scale(1, 1.68);
-		const eg = sg.createRadialGradient(0, 0, 8, 0, 0, 118);
-		for (const [s, a] of [[0, 1], [0.38, 0.88], [0.68, 0.36], [0.9, 0.07], [1, 0]] as const) eg.addColorStop(s, `rgba(255,255,255,${a})`);
-		sg.fillStyle = eg; sg.beginPath(); sg.arc(0, 0, 118, 0, Math.PI * 2); sg.fill(); sg.restore();
-	}
+	const radialTex = mkCanvasTex([128, 128]), spotTex = mkCanvasTex([256, 512]);
+	drawRadial(radialTex.image as HTMLCanvasElement); drawSpot(spotTex.image as HTMLCanvasElement);
 
 	scene.add(at(new THREE.Mesh(tg(new THREE.CircleGeometry(34, 64)), tm(new THREE.MeshBasicMaterial({ color: 0x13110e }))), 0, 0, 0, -Math.PI / 2));
 	const ringMat = tm(new THREE.LineBasicMaterial({ color: 0x262119, transparent: true, opacity: 0.55 }));
@@ -117,15 +93,17 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 		at(new THREE.Mesh(tg(new THREE.PlaneGeometry(3.2, 0.85)), addMat(radialTex, 0xc9332b, 0.48)), -0.25, 0.009, -WALL_R + 0.4, -Math.PI / 2)
 	);
 
+	const vermilion = new THREE.Color(0xc9332b);
 	const bulbGeo = tg(new THREE.SphereGeometry(0.052, 10, 8)), capGeo = tg(new THREE.ConeGeometry(0.095, 0.075, 10));
 	const capMat = tm(new THREE.MeshBasicMaterial({ color: 0x1b1917 })), cordMat = tm(new THREE.LineBasicMaterial({ color: 0x3a332a }));
 	const haloGeo = tg(new THREE.PlaneGeometry(0.85, 0.85)), lampPoolGeo = tg(new THREE.PlaneGeometry(1.3, 1.3));
 	const lamps = Array.from({ length: 7 }, (_, i) => {
 		const lx = (i % 2 === 0 ? -1 : 1) * 0.28, ly = 2.85 - i * 0.04, lz = -WALL_R - 1.5 - i * 1.85;
 		const bulbMat = tm(new THREE.MeshBasicMaterial({ color: 0xfff3d6 })), haloMat = addMat(radialTex, 0xf5e3be, 0), poolMat = addMat(radialTex, 0xf5e3be, 0);
+		const burn = dissolve(haloMat, vermilion), poolBurn = dissolve(poolMat, vermilion);
 		const halo = at(new THREE.Mesh(haloGeo, haloMat), lx, ly, lz);
 		corridor.add(new THREE.Line(tg(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(lx, corrH, lz), new THREE.Vector3(lx, ly + 0.04, lz)])), cordMat), at(new THREE.Mesh(capGeo, capMat), lx, ly + 0.04, lz), at(new THREE.Mesh(bulbGeo, bulbMat), lx, ly, lz), halo, at(new THREE.Mesh(lampPoolGeo, poolMat), lx, 0.01, lz, -Math.PI / 2));
-		return { bulbMat, halo, haloMat, poolMat, mode: 'lit' as 'lit' | 'flicker' | 'dead', timer: 0, idx: i };
+		return { bulbMat, halo, haloMat, poolMat, burn, poolBurn, mode: 'lit' as 'lit' | 'burn' | 'dead', timer: 0, idx: i };
 	});
 	scene.add(corridor);
 
@@ -148,70 +126,15 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 	const frameTrimGeo = tg(rectSegmentsGeo(FRAME_W + 0.03, FRAME_H + 0.03)), frameTrimMat = tm(new THREE.LineBasicMaterial({ color: 0xa6894a, transparent: true, opacity: 0.65 })), cartelGeo = tg(new THREE.PlaneGeometry(FRAME_W, FRAME_H));
 
 	let fontsReady = false;
-	const drawFrameTex = (tex: THREE.CanvasTexture, item: GalleryState['timeline'][number]) => {
-		const cv = tex.image as HTMLCanvasElement, g = cv.getContext('2d')!, w = cv.width, h = cv.height, pad = 26, ix = 58, maxW = w - ix * 2;
-		const tonight = item.year === 2026 && item.verdict === undefined;
-		g.fillStyle = '#f5f0e6'; g.fillRect(0, 0, w, h);
-		g.strokeStyle = item.verdict === false ? '#c9332b' : '#141413'; g.lineWidth = 5; g.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
-		g.fillStyle = tonight ? '#c9332b' : '#141413'; g.fillRect(pad, pad, w - pad * 2, 18);
-		g.fillStyle = '#4a4843'; g.font = '600 28px "IBM Plex Mono", monospace';
-		g.fillText(item.kind === 'reussite' ? "RÉUSSITE DE L'HUMANITÉ" : "NUIT DE L'INFO", ix, 86);
-		g.fillStyle = '#a6894a'; g.fillRect(ix, 108, maxW, 3);
-		g.fillStyle = tonight ? '#c9332b' : '#141413'; g.font = '700 228px "IBM Plex Mono", monospace';
-		g.fillText(String(item.year), ix - 8, 336);
-		g.fillStyle = '#141413'; g.font = '600 58px "EB Garamond Variable", Garamond, serif';
-		wrapClamp(g, item.title, maxW, 4).forEach((ln, i) => g.fillText(ln, ix, 434 + i * 70));
+	const handTex = mkCanvasTex(HAND_UNITS, coarse ? 2 : 8 / 3, maxAniso), slotGhostTex = mkCanvasTex(GHOST_UNITS, texScale, maxAniso);
 
-		if (item.verdict !== undefined) {
-			const ok = item.verdict, label = ok ? 'BIEN INVENTORIÉ' : 'MAL INVENTORIÉ';
-			g.save(); g.translate(w / 2, 886); g.rotate(ok ? -0.095 : 0.105); g.font = '700 40px "IBM Plex Mono", monospace';
-			const tw = Math.min(w - 90, g.measureText(label).width + 64);
-			g.strokeStyle = g.fillStyle = ok ? '#141413' : '#c9332b';
-			g.lineWidth = 6; g.strokeRect(-tw / 2, -52, tw, 84); g.lineWidth = 2.5; g.strokeRect(-tw / 2 + 10, -42, tw - 20, 64);
-			g.textAlign = 'center'; g.fillText(label, 0, 4); g.restore();
-		} else {
-			g.fillStyle = '#a6894a'; g.fillRect(ix, 846, maxW, 3);
-			g.fillStyle = tonight ? '#c9332b' : '#4a4843'; g.font = '700 38px "IBM Plex Mono", monospace';
-			g.fillText(tonight ? 'CE SOIR · 2026' : 'PREMIÈRE NUIT', ix, 906);
-		}
-		tex.needsUpdate = true;
-	};
-
-	const handTex = mkCanvasTex(768, 432, maxAniso), slotGhostTex = mkCanvasTex(512, 1012, maxAniso);
-	const drawHandAndGhost = (card: NonNullable<GalleryState['current']>) => {
-		const g = (handTex.image as HTMLCanvasElement).getContext('2d')!, w = 768, h = 432, pad = 18, ix = 42, maxW = w - ix * 2;
-		g.fillStyle = '#f5f0e6'; g.fillRect(0, 0, w, h);
-		g.strokeStyle = '#141413'; g.lineWidth = 4; g.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
-		g.fillStyle = '#141413'; g.fillRect(pad, pad, w - pad * 2, 12);
-		g.fillStyle = '#4a4843'; g.font = '600 24px "IBM Plex Mono", monospace';
-		g.fillText(card.kind === 'reussite' ? "RÉUSSITE DE L'HUMANITÉ" : "NUIT DE L'INFO", ix, 70);
-		g.textAlign = 'right'; g.fillStyle = '#c9332b'; g.fillText('À DATER', w - ix, 70); g.textAlign = 'left';
-		g.fillStyle = '#a6894a'; g.fillRect(ix, 90, maxW, 2.5);
-		g.fillStyle = '#141413'; g.font = '600 46px "EB Garamond Variable", Garamond, serif';
-		wrapClamp(g, card.title, maxW, 3).forEach((ln, i) => g.fillText(ln, ix, 156 + i * 56));
-		handTex.needsUpdate = true;
-
-		const sg = (slotGhostTex.image as HTMLCanvasElement).getContext('2d')!;
-		sg.clearRect(0, 0, 512, 1012);
-		sg.save(); sg.globalAlpha = 0.35;
-		sg.fillStyle = '#f5f0e6'; sg.fillRect(10, 10, 492, 992);
-		sg.fillStyle = '#141413'; sg.font = '600 46px "EB Garamond Variable", Garamond, serif';
-		wrapClamp(sg, card.title, 420, 4).forEach((ln, i) => sg.fillText(ln, 46, 200 + i * 58));
-		sg.restore();
-		sg.fillStyle = '#c9332b'; sg.fillRect(42, 660, 428, 108);
-		sg.strokeStyle = '#f5f0e6'; sg.lineWidth = 3; sg.strokeRect(50, 668, 412, 92);
-		sg.fillStyle = '#f5f0e6'; sg.font = '700 44px "IBM Plex Mono", monospace'; sg.textAlign = 'center';
-		sg.fillText('Placer ici', 256, 728); sg.textAlign = 'left';
-		slotGhostTex.needsUpdate = true;
-	};
-
-	type FrameObj = { root: THREE.Group; plaq: THREE.Group; tex: THREE.CanvasTexture; cartelMat: THREE.MeshBasicMaterial; wallPoolMat: THREE.MeshBasicMaterial; floorPoolMat: THREE.MeshBasicMaterial; dustMat: THREE.PointsMaterial; key: string; angle: number; targetAngle: number; lit: number; flash: number; crookSign: number; hiddenForFlight: boolean };
+	type FrameObj = { root: THREE.Group; plaq: THREE.Group; tex: THREE.CanvasTexture; cartelMat: THREE.MeshBasicMaterial; bleed: { value: number }; wallPoolMat: THREE.MeshBasicMaterial; floorPoolMat: THREE.MeshBasicMaterial; dustMat: THREE.PointsMaterial; key: string; angle: number; targetAngle: number; lit: number; flash: number; crookSign: number; hiddenForFlight: boolean };
 	const frames = new Map<string, FrameObj>();
 	const darkTint = new THREE.Color(0x1e1a16), paperTint = new THREE.Color(0xf6f0e4), wrongTint = new THREE.Color(0xcfc2b8);
 	const ensureFrame = (item: GalleryState['timeline'][number], targetAngle: number): FrameObj => {
 		let f = frames.get(item.id);
 		if (!f) {
-			const tex = mkCanvasTex(768, 1024, maxAniso), root = new THREE.Group(), cartelMat = tm(new THREE.MeshBasicMaterial({ map: tex, color: 0x1e1a16 }));
+			const tex = mkCanvasTex(FRAME_UNITS, texScale, maxAniso), root = new THREE.Group(), cartelMat = tm(new THREE.MeshBasicMaterial({ map: tex, color: 0x1e1a16 })), bleed = inkBleed(cartelMat, vermilion);
 			const wallPoolMat = addMat(spotTex, 0xf5e8cf, 0, true), floorPoolMat = addMat(radialTex, 0xf5e8cf, 0);
 			const dustMat = tm(new THREE.PointsMaterial({ map: radialTex, color: 0xf5ebd6, size: 0.05, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
 			const plaq = at(new THREE.Group(), 0, FRAME_Y, -(WALL_R - 0.08));
@@ -220,12 +143,12 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 			dustPts.position.y = (hash % 5) * 0.06;
 			root.add(at(new THREE.Mesh(wallPoolGeo, wallPoolMat), 0, 0.15, 0), at(new THREE.Mesh(floorPoolGeo, floorPoolMat), 0, 0.008, -(WALL_R - 1.15), -Math.PI / 2), dustPts, plaq);
 			scene.add(root);
-			f = { root, plaq, tex, cartelMat, wallPoolMat, floorPoolMat, dustMat, key: '', angle: targetAngle, targetAngle, lit: 0, flash: 0, crookSign: hash % 2 ? 1 : -1, hiddenForFlight: false };
+			f = { root, plaq, tex, cartelMat, bleed, wallPoolMat, floorPoolMat, dustMat, key: '', angle: targetAngle, targetAngle, lit: 0, flash: 0, crookSign: hash % 2 ? 1 : -1, hiddenForFlight: false };
 			frames.set(item.id, f);
 		}
 		f.targetAngle = targetAngle;
 		const nextKey = `${item.year}|${item.title}|${item.kind}|${item.verdict}|${fontsReady}`;
-		if (f.key !== nextKey) ((f.key = nextKey), drawFrameTex(f.tex, item));
+		if (f.key !== nextKey) ((f.key = nextKey), drawFrame(f.tex.image as HTMLCanvasElement, item), (f.tex.needsUpdate = true));
 		return f;
 	};
 
@@ -250,7 +173,7 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 		return { root, box, lineMat, ghost, ghostMat, hit, angle: 0, targetAngle: 0, hover: 0 };
 	});
 
-	let curState: GalleryState = { timeline: [], current: null, remaining: 1, alive: 7, pending: false, lastId: null, lastOk: null, chosenGap: null, done: false };
+	let curState: GalleryState = { timeline: [], current: null, remaining: 1, alive: 7, pending: false, lastId: null, lastOk: null, chosenGap: null, open: [], done: false };
 	let prevAlive = 7, prevLastId: string | null = null, prevCount = 0, hoveredGap: number | null = null;
 	type Flight = { id: string; ok: boolean; t: number; startPos: THREE.Vector3; startQuat: THREE.Quaternion; wrongAngle: number | null; trueIdx: number; count: number; settled: boolean };
 	let flight: Flight | null = null;
@@ -289,7 +212,7 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 	];
 	for (const [ev, fn] of events) canvas.addEventListener(ev, fn as EventListener);
 
-	const resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (w && h) (renderer.setSize(w, h, false), (camera.aspect = w / h), camera.updateProjectionMatrix()); };
+	const resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (w && h) (renderer.setSize(w, h, false), ink.setSize(), (camera.aspect = w / h), camera.updateProjectionMatrix()); };
 	const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
 
 	const setWallPose = (theta: number, rotZ: number, outPos: THREE.Vector3, outQ: THREE.Quaternion) => (
@@ -303,12 +226,12 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 	const syncState = (s: GalleryState) => {
 		const wasEmpty = curState.timeline.length === 0;
 		curState = s;
-		if (s.alive > prevAlive) lamps.forEach((l, i) => i < s.alive && ((l.mode = 'lit'), (l.timer = 0)));
-		else if (s.alive < prevAlive) lamps.forEach((l, i) => i >= s.alive && l.mode === 'lit' && ((l.mode = 'flicker'), (l.timer = 0)));
+		if (s.alive > prevAlive) lamps.forEach((l, i) => i < s.alive && ((l.mode = 'lit'), (l.timer = l.burn.value = l.poolBurn.value = 0)));
+		else if (s.alive < prevAlive) lamps.forEach((l, i) => i >= s.alive && l.mode === 'lit' && ((l.mode = 'burn'), (l.timer = 0)));
 		prevAlive = s.alive;
 
 		const count = s.timeline.length, ids = new Set(s.timeline.map((x) => x.id));
-		for (const [id, f] of frames) if (!ids.has(id)) (scene.remove(f.root), frames.delete(id));
+		for (const [id, f] of frames) if (!ids.has(id)) (scene.remove(f.root), f.tex.dispose(), frames.delete(id));
 		const newPlacement = Boolean(s.lastId && s.lastId !== prevLastId && s.pending);
 		prevLastId = s.lastId;
 		if (newPlacement && flight) {
@@ -334,7 +257,10 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 		});
 		prevCount = count;
 		for (let g = 1; g < count; g++) { const sl = slots[g - 1]; if (sl) ((sl.targetAngle = gapAngle(g, count)), wasEmpty && (sl.angle = sl.targetAngle)); }
-		if (s.current) { const hk = `${s.current.id}|${fontsReady}`; if (hk !== handKey) ((handKey = hk), drawHandAndGhost(s.current)); }
+		if (s.current) {
+			const hk = `${s.current.id}|${fontsReady}`;
+			if (hk !== handKey) ((handKey = hk), drawHand(handTex.image as HTMLCanvasElement, s.current), drawGhost(slotGhostTex.image as HTMLCanvasElement, s.current), (handTex.needsUpdate = slotGhostTex.needsUpdate = true));
+		}
 		if (wasEmpty && count > 0) ((camZ = fitCameraZ(count, camera.aspect || 1)), stepFrame(performance.now()));
 	};
 	document.fonts?.ready.then(() => { fontsReady = true; syncState(curState); });
@@ -377,8 +303,14 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 			l.halo.quaternion.copy(camera.quaternion);
 			const corrGate = clamp((introT - (1.45 + l.idx * 0.08)) / 0.35, 0, 1);
 			let lv = l.mode === 'dead' ? 0 : 1;
-			if (l.mode === 'flicker') { l.timer += dt; lv = l.timer > 0.85 ? ((l.mode = 'dead'), 0) : Math.sin(l.timer * 58) * Math.cos(l.timer * 23) > 0.1 ? 0.85 : 0.06; }
-			l.bulbMat.color.setHex(l.mode === 'dead' || corrGate < 0.05 ? 0x1a1714 : l.mode === 'flicker' ? (lv > 0.2 ? 0xffb088 : 0xc9332b) : 0xfff3d6);
+			// A lamp stutters, then its light is rubbed out along a vermilion front: the memory is erased, not switched off.
+			if (l.mode === 'burn') {
+				l.timer += dt;
+				l.burn.value = l.poolBurn.value = clamp((l.timer - 0.3) / 1.2, 0, 1) * 1.1;
+				if (l.timer < 0.3) lv = Math.sin(l.timer * 58) * Math.cos(l.timer * 23) > 0.1 ? 1 : 0.15;
+				else if (l.timer > 1.55) (l.mode = 'dead'), (lv = 0);
+			}
+			l.bulbMat.color.setHex(l.mode === 'dead' || corrGate < 0.05 ? 0x1a1714 : l.mode === 'burn' ? (l.timer < 0.3 && lv > 0.5 ? 0xffb088 : 0xc9332b) : 0xfff3d6);
 			l.haloMat.opacity = 0.58 * lv * corrGate; l.poolMat.opacity = 0.22 * lv * corrGate;
 		}
 
@@ -391,10 +323,11 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 			const gate = idx === 0 ? clamp((introT - 0.55) / 0.32, 0, 1) : item.year === 2026 && item.verdict === undefined ? clamp((introT - 1.15) / 0.32, 0, 1) : 1;
 			f.lit = lerp(f.lit, f.hiddenForFlight ? 0 : gate, Math.min(1, dt * 9));
 			f.flash = Math.max(0, f.flash - dt * 2.2);
+			f.bleed.value = item.verdict === false && !f.hiddenForFlight ? lerp(f.bleed.value, 0.045, Math.min(1, dt * 2.5)) : 0;
 			const wrong = item.verdict === false, col = wrong ? 0xc9332b : 0xf2e4ca;
 			f.plaq.rotation.z = lerp(f.plaq.rotation.z, wrong ? f.crookSign * ((4 * Math.PI) / 180) : 0, Math.min(1, dt * 8));
 			f.wallPoolMat.color.setHex(col); f.floorPoolMat.color.setHex(col); f.dustMat.color.setHex(col);
-			f.wallPoolMat.opacity = ((wrong ? 0.62 : 0.9) + f.flash * 0.35) * f.lit;
+			f.wallPoolMat.opacity = ((wrong ? 0.45 : 0.9) + f.flash * 0.35) * f.lit;
 			f.floorPoolMat.opacity = (wrong ? 0.22 : 0.28) * f.lit;
 			f.dustMat.opacity = (wrong ? 0.28 : 0.55) * f.lit;
 			if (f.flash > 0.55 && !wrong) f.cartelMat.color.setHex(0x141413);
@@ -404,7 +337,7 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 		const showSlots = !curState.pending && !curState.done && curState.current !== null && introT > 1.55, slotIntro = clamp((introT - 1.55) / 0.45, 0, 1);
 		for (let i = 0; i < slots.length; i++) {
 			const sl = slots[i];
-			if (!(sl.root.visible = showSlots && i < count - 1)) continue;
+			if (!(sl.root.visible = showSlots && i < count - 1 && curState.open.includes(i + 1))) continue;
 			sl.angle = lerp(sl.angle, sl.targetAngle, Math.min(1, dt * 8)); sl.root.rotation.y = -sl.angle;
 			sl.hover = lerp(sl.hover, hoveredGap === i + 1 ? 1 : 0, Math.min(1, dt * 12));
 			sl.lineMat.opacity = (0.58 + 0.42 * sl.hover) * slotIntro;
@@ -461,7 +394,7 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 			dp.setY(i, y > 3.75 ? 0.85 : y);
 		}
 		dp.needsUpdate = true;
-		renderer.render(scene, camera);
+		ink.render(scene, camera);
 	}
 
 	const loop = (now: number) => {
@@ -484,7 +417,7 @@ export function createGallery(canvas: HTMLCanvasElement, opts: { onGap(gap: numb
 			if (raf) cancelAnimationFrame(raf);
 			ro.disconnect();
 			for (const [ev, fn] of events) canvas.removeEventListener(ev, fn as EventListener);
-			geos.forEach((g) => g.dispose()); mats.forEach((m) => m.dispose()); texs.forEach((t) => t.dispose());
+			geos.forEach((g) => g.dispose()); mats.forEach((m) => m.dispose()); texs.forEach((t) => t.dispose()); ink.dispose();
 			renderer.dispose();
 		}
 	};

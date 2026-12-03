@@ -42,3 +42,11 @@ export function insert(timeline: Card[], card: Card): Card[] {
 
 export const shareText = (results: boolean[]) =>
 	`Inventaire avant oubli · ${results.filter(Boolean).length}/${results.length}\n${results.map((ok) => (ok ? '■' : '□')).join('')}\nNuit de l'Info 2026`;
+
+/** The gaps open for this card: the right one and up to n - 1 decoys, so every turn stays a quick, fair choice however long the timeline grows. */
+export function choices(timeline: Card[], card: Card, n = 3, random = Math.random): number[] {
+	const gaps = Array.from({ length: timeline.length - 1 }, (_, i) => i + 1);
+	const right = gaps.find((g) => fits(timeline, g, card));
+	if (right === undefined) throw new Error(`Aucune place pour ${card.id} (${card.year}) : la frise doit être bornée par 2007 et 2026.`);
+	return [right, ...shuffle(gaps.filter((g) => g !== right), random).slice(0, n - 1)].sort((a, b) => a - b);
+}

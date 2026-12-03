@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ROUND, anchors, deal, fits, insert, shareText, type Card } from '#lib/inventory.ts';
+import { ROUND, anchors, choices, deal, fits, insert, shareText, type Card } from '#lib/inventory.ts';
 
 const seeded = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0), seed / 2 ** 32);
 
@@ -26,5 +26,15 @@ describe('inventory', () => {
 
 	it('shares a score without spoiling any answer', () => {
 		expect(shareText([true, false, true])).toBe("Inventaire avant oubli · 2/3\n■□■\nNuit de l'Info 2026");
+	});
+	it('opens at most three gaps per card, always including the right one', () => {
+		let timeline = [...anchors];
+		for (const card of deal(seeded(5))) {
+			const open = choices(timeline, card, 3, seeded(card.year));
+			expect(open.length).toBe(Math.min(3, timeline.length - 1));
+			expect(new Set(open).size).toBe(open.length);
+			expect(open.some((g) => fits(timeline, g, card))).toBe(true);
+			timeline = insert(timeline, card);
+		}
 	});
 });
