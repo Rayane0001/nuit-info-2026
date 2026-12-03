@@ -1,17 +1,20 @@
 name: greenskill
 on:
   push:
-    paths: ['.claude/skills/greenskill/**']
+    paths: ['greenskill/**', '.claude/skills/greenskill']
   pull_request:
-    paths: ['.claude/skills/greenskill/**']
+    paths: ['greenskill/**', '.claude/skills/greenskill']
 permissions:
   contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: greenskill
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test .claude/skills/greenskill/scripts/
+      - run: npm test

@@ -1,8 +1,8 @@
 # GreenSkill — rapport pour le jury (défi Salvia)
 
-Skill : [`.claude/skills/greenskill/`](../.claude/skills/greenskill/SKILL.md) · invocation :
+Skill : [`greenskill/skill/`](../skill/SKILL.md) · invocation :
 `/greenskill-analyser` ou « réduis la consommation de … » · mode d'emploi :
-[`docs/greenskill/README.md`](greenskill/README.md).
+[`greenskill/docs/README.md`](README.md).
 
 Règle du skill : **pas de gain mesuré, d'équivalence prouvée et de tests verts, pas de correctif
 gardé.** Tous les chiffres ci-dessous viennent de fichiers JSON bruts versionnés ; aucun n'est
@@ -53,11 +53,11 @@ la mesure protégée par l'équivalence, et le retour arrière automatique.
 
 ## 3. Preuves sur des démos contrôlées
 
-Sept démos (`tools/greenskill/demos/`), chacune avec un avant et un après qui produisent une
+Sept démos (`greenskill/demos/`), chacune avec un avant et un après qui produisent une
 sortie identique. Commande : `gs bench --manifest <demo>/demo.json` (15 essais, 3 de chauffe) ;
 commandes exactes, sorties et codes de retour dans
-[`evidence/logs/bench-demos.txt`](greenskill/evidence/logs/bench-demos.txt), JSON bruts dans
-[`evidence/demos/`](greenskill/evidence/demos/). Machine : Intel i5-1135G7, Linux 7.2,
+[`evidence/logs/bench-demos.txt`](evidence/logs/bench-demos.txt), JSON bruts dans
+[`evidence/demos/`](evidence/demos/). Machine : Intel i5-1135G7, Linux 7.2,
 Node 26.13, 2026-12-03. Valeurs : médiane [p25–p75] ; *p* = test de Mann–Whitney bilatéral sur la
 métrique principale. Une amélioration exige *p* < 0,05, des IQR disjoints et un effet ≥ 3 %.
 Le CPU est lu par GNU `time` au pas de 10 ms : une valeur 0 signifie « moins de 10 ms ». Métrique principale : CPU, sauf `js-await-in-loop`,
@@ -77,14 +77,14 @@ limité par la latence réseau et non par le calcul (`--primary wallMs`).
 Équivalence : sorties identiques (empreinte SHA-256 de stdout) pour toutes les démos. Le scan
 des démos (`evidence/scan-demos.json`, 8 constats) signale la règle de chaque démo sur son
 fichier « avant » et jamais sur le fichier « après » ; un test le vérifie
-(`node --test tools/greenskill/test/`). Seul constat sur un « après » : `sql.unbounded-select`
+(`node --test greenskill/tools/test/`). Seul constat sur un « après » : `sql.unbounded-select`
 sur `py-sqlite-n-plus-one/after.py`, une lecture complète **voulue** (le programme a besoin de
 toutes les lignes) : exemple de tri honnête, justifié et non corrigé.
-Rapport HTML : [`evidence/rapport-greenskill.html`](greenskill/evidence/rapport-greenskill.html).
+Rapport HTML : [`evidence/rapport-greenskill.html`](evidence/rapport-greenskill.html).
 
 ## 4. Sur le projet national (« Inventaire avant oubli »)
 
-Détail et reproduction : [`evidence/national/README.md`](greenskill/evidence/national/README.md).
+Détail et reproduction : [`evidence/national/README.md`](evidence/national/README.md).
 Constat retenu : `GET /api/registre` relisait **toutes** les mises (balayage complet + tri) et
 les envoyait au navigateur, qui n'en affiche que 10. Le correctif (fourni en patch, `src/` non
 modifié) lit les totaux, les 10 dernières mises et la première mise du souvenir en tête. Mesure
@@ -131,7 +131,7 @@ citons aucun chiffre.
 ## 5. Énergie et carbone : des estimations, pas des mesures
 
 GreenSkill **mesure** temps, CPU et mémoire. L'énergie et le CO₂e sont **estimés** à partir de
-ces mesures (modèle d'un vCPU) avec des facteurs sourcés (`scripts/energy-factors.json`,
+ces mesures (modèle d'un vCPU) avec des facteurs sourcés (`greenskill/skill/scripts/energy-factors.json`,
 consultés le 2026-12-03) :
 
 - puissance par vCPU = 0,74 W + utilisation × (3,5 − 0,74) W, utilisation = CPU / temps mur
@@ -163,8 +163,8 @@ n'est pas estimé.
 ## 6. Coût du skill lui-même
 
 Sources : `durationMs` et `selfCost` de `evidence/scan-src.json` / `scan-demos.json`, et les
-journaux [`logs/self-cost.txt`](greenskill/evidence/logs/self-cost.txt) et
-[`logs/test-suite-timing.txt`](greenskill/evidence/logs/test-suite-timing.txt).
+journaux [`logs/self-cost.txt`](evidence/logs/self-cost.txt) et
+[`logs/test-suite-timing.txt`](evidence/logs/test-suite-timing.txt).
 
 - Le scan tourne dans un script : 41 ms pour `src/` (121 145 octets lus), 19 ms pour les démos.
 - Ce qui entre dans le contexte de Claude, estimé à octets / 4 : `SKILL.md` 5 485 o ≈ 1 370

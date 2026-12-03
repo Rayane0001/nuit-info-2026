@@ -5,8 +5,8 @@ Skill Claude Code qui **détecte**, **corrige** et **mesure** le code gaspilleur
 gardé que si un banc avant/après, protégé par une vérification d'équivalence, prouve un gain
 et que les tests restent verts.
 
-- Skill : [`.claude/skills/greenskill/`](../../.claude/skills/greenskill/SKILL.md) (Node ≥ 20, **zéro dépendance**)
-- Rapport jury : [`docs/greenskill-rapport.md`](../greenskill-rapport.md)
+- Skill : [`greenskill/skill/`](../skill/SKILL.md) (Node ≥ 20, **zéro dépendance**)
+- Rapport jury : [`greenskill/docs/rapport.md`](rapport.md)
 - Rapport HTML généré : [`evidence/rapport-greenskill.html`](evidence/rapport-greenskill.html)
 - Démonstration sur le projet national : [`evidence/national/README.md`](evidence/national/README.md)
 
@@ -15,11 +15,14 @@ et que les tests restent verts.
 **Copie du dossier** (par projet ou pour tous vos projets) :
 
 ```sh
-cp -R .claude/skills/greenskill  <autre-dépôt>/.claude/skills/greenskill-analyser
-cp -R .claude/skills/greenskill  ~/.claude/skills/greenskill-analyser
+cp -R greenskill/skill  <autre-dépôt>/.claude/skills/greenskill-analyser
+cp -R greenskill/skill  ~/.claude/skills/greenskill-analyser
 ```
 
-**Archive** : `tools/greenskill/package.sh [DOSSIER]` produit `greenskill-analyser.zip`
+Dans ce dépôt, rien à copier : `.claude/skills/greenskill` est un lien symbolique vers
+`greenskill/skill`, et Claude Code y découvre le skill.
+
+**Archive** : `greenskill/tools/package.sh [DOSSIER]` produit `greenskill-analyser.zip`
 (dans `/tmp` par défaut, jamais dans le dépôt). Le dossier y est renommé `greenskill-analyser/`
 pour respecter la spécification agentskills.io (nom = dossier). Décompresser dans
 `.claude/skills/` ou `~/.claude/skills/`.
@@ -39,9 +42,9 @@ Dans Claude Code : `/greenskill-analyser audit src` ou simplement
 Les scripts s'utilisent aussi sans Claude :
 
 ```sh
-GS="node .claude/skills/greenskill/scripts/gs.mjs"
+GS="node greenskill/skill/scripts/gs.mjs"
 $GS scan src                     # texte ; --json ou --format sarif
-$GS bench --manifest tools/greenskill/demos/py-list-membership/demo.json
+$GS bench --manifest greenskill/demos/py-list-membership/demo.json
 $GS report --scan scan.json --bench b.json --format html --lang fr --out rapport.html
 ```
 
@@ -58,7 +61,7 @@ $GS report --scan scan.json --bench b.json --format html --lang fr --out rapport
 | Go, PHP, Rust, C++ | 2 chacun | **expérimental** : fixtures statiques seulement |
 
 Catalogue complet (avec l'équivalent creedengo quand il existe) :
-[`catalogue.md`](../../.claude/skills/greenskill/catalogue.md).
+[`catalogue.md`](../skill/catalogue.md).
 
 ## Lire les mesures CPU
 
@@ -69,9 +72,9 @@ fier au temps mur.
 
 ## Scénario de démo (≤ 2 min)
 
-1. `/greenskill-analyser audit tools/greenskill/demos` → 8 constats triés par Claude : un par démo,
+1. `/greenskill-analyser audit greenskill/demos` → 8 constats triés par Claude : un par démo,
    plus une lecture SQL complète volontaire dans `py-sqlite-n-plus-one/after.py`, jugée justifiée.
-2. `$GS bench --manifest tools/greenskill/demos/cs-string-concat/demo.json` → l'exemple du sujet
+2. `$GS bench --manifest greenskill/demos/cs-string-concat/demo.json` → l'exemple du sujet
    (concaténation C# en boucle → `StringBuilder`) : CPU médian 390 → 20 ms, *p* = 6,7·10⁻⁷, verdict `improved`.
 3. Même chose sur `py-list-membership` → verdict **`trade-off`** : temps mur −97 % mais RSS +25 % ;
    le skill montre le compromis et demande avant de garder.
@@ -84,6 +87,7 @@ fier au temps mur.
 ## Tests
 
 ```sh
-node --test .claude/skills/greenskill/scripts/   # moteur + mesure (npm run test:skill)
-node --test tools/greenskill/test/               # démos signalées/propres, archive portable
+node --test greenskill/skill/scripts/   # moteur + mesure (ou .claude/skills/greenskill/scripts/, lien symbolique)
+node --test greenskill/tools/test/     # démos signalées/propres, archive portable
+cd greenskill && npm test             # les deux suites
 ```
