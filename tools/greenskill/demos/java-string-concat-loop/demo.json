@@ -1,0 +1,13 @@
+{
+  "name": "java-string-concat-loop",
+  "lang": "java",
+  "rule": "java.string-concat-loop",
+  "build": [
+    ["javac", "Before.java", "After.java"]
+  ],
+  "before": { "cmd": ["java", "Before"] },
+  "after": { "cmd": ["java", "After"] },
+  "runs": 11,
+  "warmup": 2,
+  "timeoutMs": 60000
+}
