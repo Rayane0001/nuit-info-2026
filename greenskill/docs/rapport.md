@@ -184,6 +184,19 @@ journaux [`logs/self-cost.txt`](evidence/logs/self-cost.txt) et
   (16 298 o) ne sont lus qu'au besoin.
 - Tests hors ligne : 88 tests du skill en 7,3 s, plus 8 tests d'intégration (démos, archive) en 0,26 s.
 
+### Efficacité du scanner (le skill appliqué à lui-même)
+
+Détail et reproduction : [`evidence/perf/README.md`](evidence/perf/README.md). Deux règles
+(`js.await-in-loop`, `js.find-in-loop`) et la recherche des boucles reparcouraient le fichier pour
+chaque candidat : coût **quadratique** dans le pire cas. Les plages de boucle sont désormais
+indexées (arbre de segments, recherche en O(log L)), les déclarations et mutations le sont en un
+passage. Constats identiques avant et après (empreintes des JSON égales sur le musée, les démos
+et les corpus synthétiques), via une transaction `gs tx` et un `gs bench` avec garde
+d'équivalence. Sur un corpus synthétique de 3,4 Mo : temps mur médian **5 936 → 871 ms**, CPU
+6 180 → 1 030 ms (`improved`). Sur un corpus **représentatif** (musée + démos) : **aucun gain**
+(CPU 120 → 120 ms, *p* = 0,362, `no-gain`) : un dépôt ordinaire ne verra pas de différence ;
+le gain ne compte que sur de très gros fichiers.
+
 ## 7. Limites
 
 - Détection par lexème et motifs, pas par analyse de types : des faux positifs restent possibles,
