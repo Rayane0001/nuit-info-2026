@@ -1,0 +1,12 @@
+▲ [WARNING] AI bindings always access remote resources, and so may incur usage charges even in local dev. To suppress this warning, set `remote: true` for the binding definition in your configuration file.
+
+
+
+ RUN  v5.1.2 /tmp/greenskill-mission/national-baseline
+
+
+ Test Files  7 passed (7)
+      Tests  34 passed (34)
+   Start at  19:51:37
+   Duration  389ms (transform 67%, import 20%, tests 7%, worker 6%)
+

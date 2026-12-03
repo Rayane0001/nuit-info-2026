@@ -1,0 +1,5 @@
+{"sql":"SELECT ticket_id AS ticket, jeton, memory_id AS memory, source FROM mises ORDER BY created_at","rows":3000}
+{"sql":"SELECT id, mise_ref, decision, motif, prev_hash, hash, created_at FROM journal ORDER BY id","rows":0}
+{"sql":"SELECT memory_id AS memory, source, n FROM totals","rows":14}
+{"sql":"SELECT ticket_id AS ticket, jeton, memory_id AS memory, source FROM mises ORDER BY rowid DESC LIMIT 10","rows":10}
+{"sql":"SELECT ticket_id AS ticket, jeton, memory_id AS memory, source FROM mises WHERE memory_id = 'telephone' ORDER BY rowid LIMIT 1","rows":1}
