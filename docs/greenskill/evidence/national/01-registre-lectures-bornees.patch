@@ -1,0 +1,257 @@
+diff --git a/src/lib/recolement.test.ts b/src/lib/recolement.test.ts
+index 52a0896..817236e 100644
+--- a/src/lib/recolement.test.ts
++++ b/src/lib/recolement.test.ts
+@@ -1,10 +1,23 @@
+ import { describe, expect, it } from 'vitest';
+-import type { Mise } from '#lib/ledger.ts';
++import { countsOf, dedupe, duplicateOf, tally, type Count, type Mise } from '#lib/ledger.ts';
+ import { MOTIFS, MOTIF_LABELS, countAVerifier, replayDoubleCount, shortMiseRef } from '#lib/recolement.ts';
+ 
+ const ids = ['glacier', 'plastique', 'toit'];
+ const t1 = '11111111-1111-1111-1111-111111111111';
+ const t2 = '22222222-2222-2222-2222-222222222222';
++/** What the `totals` trigger keeps: one row per (memory, source). */
++const totals = (mises: Mise[]): Count[] => {
++	const by = new Map<string, Count>();
++	for (const m of mises) {
++		const c = by.get(`${m.memory}|${m.source}`) ?? by.set(`${m.memory}|${m.source}`, { memory: m.memory, source: m.source, n: 0 }).get(`${m.memory}|${m.source}`)!;
++		c.n++;
++	}
++	return [...by.values()];
++};
++/** What /api/registre sends with the totals: the first mise on the leading memory. */
++const firstOfLeader = (mises: Mise[]) => mises.find((m) => m.memory === tally(totals(mises), ids).leading) ?? null;
++const replay = (mises: Mise[]) => replayDoubleCount(totals(mises), firstOfLeader(mises), ids);
++
+ const mise = (ticket: string, jeton: number, memory: string, source: Mise['source'] = 'humain'): Mise => ({ ticket, jeton, memory, source });
+ 
+ describe('countAVerifier', () => {
+@@ -22,13 +35,13 @@ describe('countAVerifier', () => {
+ 
+ describe('replayDoubleCount', () => {
+ 	it('returns null on an empty ledger', () => {
+-		expect(replayDoubleCount([], ids)).toBeNull();
++		expect(replay([])).toBeNull();
+ 	});
+ 
+ 	it('duplicates the first mise of the leading memory on a copy and lists only moved memories', () => {
+ 		const mises = [mise(t1, 1, 'plastique'), mise(t1, 2, 'glacier'), mise(t2, 1, 'glacier', 'ia')];
+ 		const copy = structuredClone(mises);
+-		const res = replayDoubleCount(mises, ids);
++		const res = replay(mises);
+ 		expect(mises).toEqual(copy);
+ 		expect(res).not.toBeNull();
+ 		expect(res!.miseRef).toBe(`${t1}:2`);
+@@ -42,11 +55,41 @@ describe('replayDoubleCount', () => {
+ 	});
+ 
+ 	it('still reports the leading memory when it holds 100% of mises (count moved even if share stayed 1)', () => {
+-		const res = replayDoubleCount([mise(t1, 1, 'glacier')], ids);
++		const res = replay([mise(t1, 1, 'glacier')]);
+ 		expect(res!.moved.map((r) => r.memory)).toEqual(['glacier']);
+ 		expect(res!.moved[0].double.count).toBe(2);
+ 		expect(res!.moved[0].corrige.count).toBe(1);
+ 	});
++
++	it('fails loudly when the totals and the replayed mise disagree', () => {
++		expect(() => replayDoubleCount(totals([mise(t1, 1, 'glacier')]), null, ids)).toThrow();
++		expect(() => replayDoubleCount(totals([mise(t1, 1, 'glacier')]), mise(t1, 1, 'toit'), ids)).toThrow();
++	});
++
++	it('gives the same result from totals as the former replay over every stored mise', () => {
++		// The former implementation, kept as the oracle: it needed the whole ledger.
++		const fromLedger = (mises: Mise[]) => {
++			const avant = tally(countsOf(mises), ids);
++			if (!avant.leading) return null;
++			const idx = mises.findIndex((m) => m.memory === avant.leading);
++			const doubled = duplicateOf(mises, idx);
++			const [double, corrige] = [tally(countsOf(doubled), ids), tally(countsOf(dedupe(doubled)), ids)];
++			const moved = ids
++				.filter((id) => avant.lines[id].count !== double.lines[id].count || avant.lines[id].share !== double.lines[id].share)
++				.map((memory) => ({ memory, avant: avant.lines[memory], double: double.lines[memory], corrige: corrige.lines[memory] }));
++			return { mise: mises[idx], miseRef: `${mises[idx].ticket}:${mises[idx].jeton}`, avant, double, corrige, moved };
++		};
++		let seed = 7;
++		const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
++		for (let run = 0; run < 200; run++) {
++			const mises: Mise[] = [];
++			for (let v = 0, visits = Math.floor(rnd() * 40); v < visits; v++) {
++				const ticket = `${String(v).padStart(8, '0')}-0000-4000-8000-000000000000`;
++				for (let j = 1, n = 1 + Math.floor(rnd() * 3); j <= n; j++) mises.push(mise(ticket, j, ids[Math.floor(rnd() * ids.length)], rnd() < 0.2 ? 'ia' : 'humain'));
++			}
++			expect(replay(mises)).toEqual(fromLedger(mises));
++		}
++	});
+ });
+ 
+ describe('labels and formatting', () => {
+diff --git a/src/lib/recolement.ts b/src/lib/recolement.ts
+index 672e7f3..2b04b26 100644
+--- a/src/lib/recolement.ts
++++ b/src/lib/recolement.ts
+@@ -1,4 +1,7 @@
+-import { countsOf, dedupe, duplicateOf, tally, type JournalEntry, type Line, type Mise, type Tally } from '#lib/ledger.ts';
++import { countsOf, tally, type Count, type JournalEntry, type Line, type Mise, type Tally } from '#lib/ledger.ts';
++
++/** Raw mises shown on the audit page; the server reads no more than this. */
++export const SOURCE_LIMIT = 10;
+ 
+ export const MOTIFS = ['doublon-reseau', 'double-clic', 'test-equipe', 'autre-a-instruire'] as const;
+ export type Motif = (typeof MOTIFS)[number];
+@@ -43,16 +46,14 @@ export function countAVerifier(journal: Pick<JournalEntry, 'mise_ref' | 'decisio
+ 	return [...latest.values()].filter((d) => d === 'a_verifier').length;
+ }
+ 
+-/** Replays a duplicate of the leading memory's first mise on a copy, never mutating the ledger. */
+-export function replayDoubleCount(mises: Mise[], memoryIds: string[]): ReplayResult | null {
+-	const avant = tally(countsOf(mises), memoryIds);
++/** Replays a duplicate of `mise` (the leading memory's first mise) on the totals, never mutating the ledger. */
++export function replayDoubleCount(counts: Count[], mise: Mise | null, memoryIds: string[]): ReplayResult | null {
++	const avant = tally(counts, memoryIds);
+ 	if (!avant.leading) return null;
+-	const idx = mises.findIndex((m) => m.memory === avant.leading);
+-	if (idx < 0) return null;
+-	const mise = mises[idx];
+-	const doubled = duplicateOf(mises, idx);
+-	const double = tally(countsOf(doubled), memoryIds);
+-	const corrige = tally(countsOf(dedupe(doubled)), memoryIds);
++	if (!mise || mise.memory !== avant.leading) throw new Error(`Replay needs the first mise on ${avant.leading}`);
++	const double = tally([...counts, ...countsOf([mise])], memoryIds);
++	// Stored mises are unique per (ticket, jeton) (primary key): deduping stored + duplicate gives back the stored totals.
++	const corrige = tally(counts, memoryIds);
+ 	const moved = memoryIds
+ 		.filter((id) => {
+ 			const [b, d] = [avant.lines[id], double.lines[id]];
+diff --git a/src/lib/server/db.ts b/src/lib/server/db.ts
+index a880a0c..6ed8c82 100644
+--- a/src/lib/server/db.ts
++++ b/src/lib/server/db.ts
+@@ -50,9 +50,21 @@ export async function counts(db: D1Database): Promise<Count[]> {
+ 	return results;
+ }
+ 
+-export async function allMises(db: D1Database): Promise<Mise[]> {
++// rowid is insertion order in this append-only table: reading by rowid touches only the returned rows,
++// where ORDER BY created_at (no index) scans and sorts every mise on each audit.
++export async function latestMises(db: D1Database, n: number): Promise<Mise[]> {
+ 	const { results } = await db
+-		.prepare('SELECT ticket_id AS ticket, jeton, memory_id AS memory, source FROM mises ORDER BY created_at')
++		.prepare('SELECT ticket_id AS ticket, jeton, memory_id AS memory, source FROM mises ORDER BY rowid DESC LIMIT ?')
++		.bind(n)
+ 		.all<Mise>();
+ 	return results;
+ }
++
++export async function firstMiseOn(db: D1Database, memory: string): Promise<Mise> {
++	const m = await db
++		.prepare('SELECT ticket_id AS ticket, jeton, memory_id AS memory, source FROM mises WHERE memory_id = ? ORDER BY rowid LIMIT 1')
++		.bind(memory)
++		.first<Mise>();
++	if (!m) throw new Error(`totals and mises disagree: no mise on ${memory}`);
++	return m;
++}
+diff --git a/src/routes/api/registre/+server.ts b/src/routes/api/registre/+server.ts
+index 1a59870..563e1cf 100644
+--- a/src/routes/api/registre/+server.ts
++++ b/src/routes/api/registre/+server.ts
+@@ -1,11 +1,17 @@
+ import { error, json } from '@sveltejs/kit';
+-import { allMises, limit, platformEnv } from '#lib/server/db.ts';
++import { memoryIds } from '#lib/collection.ts';
++import { tally } from '#lib/ledger.ts';
++import { SOURCE_LIMIT } from '#lib/recolement.ts';
++import { counts, firstMiseOn, latestMises, limit, platformEnv } from '#lib/server/db.ts';
+ import { appendJournal, readJournal } from '#lib/server/journal.ts';
+ 
+ export async function GET() {
+ 	const { DB } = platformEnv();
+-	const [mises, journal] = await Promise.all([allMises(DB), readJournal(DB)]);
+-	return json({ mises, journal }, { headers: { 'cache-control': 'no-store' } });
++	// Only what the audit page shows: totals (≤ 2 rows per memory), the last mises, and the one mise the replay duplicates.
++	const [c, latest, journal] = await Promise.all([counts(DB), latestMises(DB, SOURCE_LIMIT), readJournal(DB)]);
++	const { leading } = tally(c, memoryIds);
++	const first = leading ? await firstMiseOn(DB, leading) : null;
++	return json({ counts: c, latest, first, journal }, { headers: { 'cache-control': 'no-store' } });
+ }
+ 
+ export async function POST(event) {
+diff --git a/src/routes/recolement/+page.svelte b/src/routes/recolement/+page.svelte
+index a989f9c..0f7441b 100644
+--- a/src/routes/recolement/+page.svelte
++++ b/src/routes/recolement/+page.svelte
+@@ -2,11 +2,12 @@
+ 	import { onMount } from 'svelte';
+ 	import { api } from '#lib/api.ts';
+ 	import { memoryById, memoryIds } from '#lib/collection.ts';
+-	import { COTE_MIN, countsOf, firstBroken, formatCote, formatShare, tally, type JournalEntry, type Mise } from '#lib/ledger.ts';
++	import { COTE_MIN, firstBroken, formatCote, formatShare, tally, type Count, type JournalEntry, type Mise } from '#lib/ledger.ts';
+ 	import {
+ 		DECISION_LABELS,
+ 		MOTIFS,
+ 		MOTIF_LABELS,
++		SOURCE_LIMIT,
+ 		countAVerifier,
+ 		replayDoubleCount,
+ 		shortMiseRef,
+@@ -14,12 +15,13 @@
+ 		type StoredJournalEntry
+ 	} from '#lib/recolement.ts';
+ 
+-	const SOURCE_LIMIT = 10;
+ 	const fmtDate = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'medium' });
+ 
+ 	let loading = $state(true);
+ 	let loadError = $state<string | null>(null);
+-	let mises = $state<Mise[]>([]);
++	let counts = $state<Count[]>([]);
++	let latestMises = $state<Mise[]>([]);
++	let firstOfLeader = $state<Mise | null>(null);
+ 	let journal = $state<StoredJournalEntry[]>([]);
+ 
+ 	let replayed = $state(false);
+@@ -30,17 +32,18 @@
+ 	let recordedDecision = $state<JournalEntry['decision'] | null>(null);
+ 	let broken = $state<number | null>(null);
+ 
+-	const rawTally = $derived(tally(countsOf(mises), memoryIds));
++	const rawTally = $derived(tally(counts, memoryIds));
+ 	const leader = $derived(rawTally.leading ? memoryById(rawTally.leading) : null);
+ 	const leaderLine = $derived(rawTally.leading ? rawTally.lines[rawTally.leading] : null);
+ 	const toVerify = $derived(countAVerifier(journal));
+-	const latestMises = $derived(mises.slice(-SOURCE_LIMIT).reverse());
+-	const replay = $derived(replayed ? replayDoubleCount(mises, memoryIds) : null);
++	const replay = $derived(replayed ? replayDoubleCount(counts, firstOfLeader, memoryIds) : null);
+ 
+ 	onMount(async () => {
+ 		try {
+-			const data = await api<{ mises: Mise[]; journal: StoredJournalEntry[] }>('/api/registre');
+-			mises = data.mises;
++			const data = await api<{ counts: Count[]; latest: Mise[]; first: Mise | null; journal: StoredJournalEntry[] }>('/api/registre');
++			counts = data.counts;
++			latestMises = data.latest;
++			firstOfLeader = data.first;
+ 			journal = data.journal;
+ 		} catch (e) {
+ 			loadError = (e as Error).message;
+@@ -138,16 +141,16 @@
+ 	<section class="block" aria-labelledby="sources-title">
+ 		<h2 id="sources-title">Les données sources</h2>
+ 		<p class="mono muted">
+-			{#if mises.length > SOURCE_LIMIT}
+-				{latestMises.length} dernières mises affichées sur {mises.length} au total.
++			{#if rawTally.total > SOURCE_LIMIT}
++				{latestMises.length} dernières mises affichées sur {rawTally.total} au total.
+ 			{:else}
+-				{mises.length} mise{mises.length > 1 ? 's' : ''} au total au registre.
++				{rawTally.total} mise{rawTally.total > 1 ? 's' : ''} au total au registre.
+ 			{/if}
+ 		</p>
+ 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+ 		<div class="table-wrap" tabindex="0" role="region" aria-label="Données sources des mises enregistrées">
+ 			<table>
+-				<caption>Registre brut des mises ({latestMises.length} affichée{latestMises.length > 1 ? 's' : ''} sur {mises.length} au total)</caption>
++				<caption>Registre brut des mises ({latestMises.length} affichée{latestMises.length > 1 ? 's' : ''} sur {rawTally.total} au total)</caption>
+ 				<thead>
+ 					<tr>
+ 						<th scope="col">Billet</th>
