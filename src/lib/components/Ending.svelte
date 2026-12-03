@@ -2,6 +2,7 @@
 	import { futureYears, memories, memoryById } from '#lib/collection.ts';
 	import { formatCote, formatShare } from '#lib/ledger.ts';
 	import { frenchDate, ics, inauguration } from '#lib/ics.ts';
+	import { PASTILLE_KEY } from '#lib/bluff.ts';
 	import type { Visit } from '#lib/visit.svelte.ts';
 
 	let { visit, onrestart }: { visit: Visit; onrestart: () => void } = $props();
@@ -10,6 +11,7 @@
 	const byYear = $derived(new Map(saved.map((m) => [m.year, m])));
 	const left = $derived(20 - saved.length);
 	const tapis = $derived(visit.tapis ? memoryById(visit.tapis) : null);
+	const pastille = typeof localStorage !== 'undefined' && localStorage.getItem(PASTILLE_KEY) === '1';
 	const icsHref = $derived(`data:text/calendar;charset=utf-8,${encodeURIComponent(ics(saved.map((m) => m.title)))}`);
 </script>
 
@@ -53,6 +55,7 @@
 					<p>{tapis.dossier}</p>
 				</div>
 			{/if}
+			{#if pastille}<p class="mono"><span class="dot"></span> Pastille d'honneur · Salle des hasards heureux</p>{/if}
 			<p class="inaug">Inauguration : {frenchDate(inauguration())} — 40ᵉ Nuit de l'Info</p>
 			<a class="label-btn" href={icsHref} download="inauguration-2046.ics">Ajouter au calendrier</a>
 		</article>
@@ -68,7 +71,7 @@
 						<li>
 							<p class="row"><span>{m.title}</span><span class="mono">{l.count} · {formatShare(l.share)}</span></p>
 							<span class="bar" style="--w: {l.share * 100}%"></span>
-							<p class="mono sub">{formatCote(l.cote)}{#if l.ia} · dont {l.ia} par une IA{/if}</p>
+							<p class="mono sub">{formatCote(l.cote)}{#if l.ia}{` · dont ${l.ia} par une IA`}{/if}</p>
 						</li>
 					{/each}
 				</ul>
@@ -111,8 +114,13 @@
 		padding: 0;
 		margin: 2rem 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+		grid-template-columns: repeat(5, 1fr);
 		gap: 0.4rem;
+	}
+	@media (min-width: 900px) {
+		.plaques {
+			grid-template-columns: repeat(10, 1fr);
+		}
 	}
 	.plaques li {
 		border: 1px solid var(--brass);
@@ -183,6 +191,9 @@
 	}
 	.total {
 		margin-bottom: 0.8rem;
+	}
+	.row .mono {
+		white-space: nowrap;
 	}
 	.row {
 		display: flex;

@@ -46,6 +46,11 @@ export class Visit {
 		if (this.placed === JETONS) this.rienNeVaPlus();
 	}
 
+	/** « Main du hasard »: the house deals your remaining jetons on memories still visible. */
+	mainDuHasard(random = Math.random) {
+		while (this.phase === 'souvenirs' && this.unplaced) this.place(this.alive[Math.floor(random() * this.alive.length)]);
+	}
+
 	take(id: string) {
 		if (this.phase !== 'souvenirs' || !this.jetons[id]) return;
 		if (--this.jetons[id] === 0) delete this.jetons[id];

@@ -59,6 +59,7 @@
 				{#each { length: 3 }, i (i)}<span class="dot" class:empty={i >= visit.unplaced}></span>{/each}
 			</p>
 			<button class="label-btn" aria-pressed={visit.frozen} onclick={() => (visit.frozen = !visit.frozen)}>{visit.frozen ? 'Le temps est figé' : 'Figer le temps'}</button>
+			<button class="label-btn" onclick={() => visit.mainDuHasard()}>Main du hasard</button>
 			<button class="label-btn accent" onclick={() => visit.rienNeVaPlus()}>Rien ne va plus</button>
 		</div>
 	{/if}
@@ -96,11 +97,14 @@
 		min-height: 15rem;
 		position: relative;
 	}
-	li.derniere {
-		border-style: solid none solid solid;
-	}
-	li.premiere {
-		border-style: solid solid solid none;
+	/* On a wide screen each frame opens towards its wall; on a phone that reads as clipped. */
+	@media (min-width: 761px) {
+		li.derniere {
+			border-style: solid none solid solid;
+		}
+		li.premiere {
+			border-style: solid solid solid none;
+		}
 	}
 	li.staked {
 		border-color: var(--vermilion);
