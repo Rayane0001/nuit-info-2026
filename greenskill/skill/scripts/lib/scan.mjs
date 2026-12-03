@@ -102,7 +102,7 @@ function* detectorHits(context) {
   }
 }
 
-function loopLookup(ranges) {
+export function loopLookup(ranges) {
   if (!ranges.length) return () => undefined;
   const points = [...new Set(ranges.flatMap(({ start, end }) => [start, end]))].sort((a, b) => a - b);
   const position = new Map(points.map((point, index) => [point, index]));
