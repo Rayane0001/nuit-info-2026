@@ -232,7 +232,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 	const walkTo = (x: number, z: number, then: NonNullable<Reach> | null = null) => ((legs = route(who.x, who.z, x, z)), (useOnArrival = then));
 	const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
 	function click(e: MouseEvent) {
-		if (commande.dragged || turned > 0.03 || !state) return;
+		if (commande.dragged || !state) return;
 		const box = canvas.getBoundingClientRect();
 		ndc.set(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2);
 		raycaster.setFromCamera(ndc, camera);
@@ -246,11 +246,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		walkTo(hit.point.x, hit.point.z);
 	}
 	canvas.addEventListener('click', click);
-	// A mouse turns the view only while its button is held; the drag goes on over the panels.
-	const press = (e: PointerEvent) => ((turned = 0), e.pointerType === 'mouse' && canvas.setPointerCapture(e.pointerId));
-	const track = (e: PointerEvent) => (held = e.pointerType !== 'mouse' || (e.buttons & 1) === 1);
-	canvas.addEventListener('pointerdown', press);
-	canvas.addEventListener('pointermove', track);
 
 	const resize = () => {
 		const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -266,7 +261,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 
 	// The opening shot: the whole hall from high above the entrance, then down behind the visitor.
 	let intro = opts.reduced ? 0 : 1;
-	let heading = 0, facing = 0, offer: number | null = null, deep = 0, held = false, turned = 0, raf = 0, paused = false, warm = false, last = performance.now();
+	let heading = 0, facing = 0, offer: number | null = null, deep = 0, raf = 0, paused = false, warm = false, last = performance.now();
 	const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
 	function frame(now: number) {
 		raf = requestAnimationFrame(frame);
@@ -281,9 +276,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		const o = commande.read();
 		const up = o.forward + stick.y, side = o.strafe + stick.x;
 		const push = Math.hypot(up, side);
-		// The visitor turns the view: a held mouse button, a dragging finger, or ← →. « Forward » is always up the screen.
-		const turn = (held ? o.lookX : 0) + o.turn * 1.9 * dt;
-		turned += Math.abs(turn);
+		// The visitor turns the view: a dragged mouse or finger (the shared commande only reports drags), or ← →. « Forward » is always up the screen.
+		const turn = o.lookX + o.turn * 1.9 * dt;
 		heading -= turn;
 		// Entering the doors' side or the corridor offers its natural view, but only while no key is held: the ground never turns under a stride. Turning the view by hand declines the offer.
 		const nowFacing = inCorridorZone(who.x) ? -1 : who.x < -HALL_X + (facing === 1 ? 6.5 : 4.5) ? 1 : 0;
@@ -398,8 +392,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 			cancelAnimationFrame(raf);
 			ro.disconnect();
 			canvas.removeEventListener('click', click);
-			canvas.removeEventListener('pointerdown', press);
-			canvas.removeEventListener('pointermove', track);
 			commande.dispose();
 			scene.traverse((o) => {
 				if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) {
