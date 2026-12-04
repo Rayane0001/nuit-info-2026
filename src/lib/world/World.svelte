@@ -372,6 +372,8 @@
 	.outils .label-btn:not(.accent, :hover, [aria-pressed='true']) { background: var(--paper); }
 	.marks { background: var(--paper); border: 2px solid var(--ink); padding: 0 0.6rem; }
 	.objet {
+		/* A gilt fillet inside the ink edge: the panel is a cartel of this gallery. */
+		outline: 2px solid #c9a24b; outline-offset: -6px;
 		position: absolute; z-index: 2; top: 0.7rem; left: clamp(0.6rem, 2.5vw, 1.25rem);
 		width: min(23rem, calc(100% - 1.2rem));
 		background: var(--paper); border: 2px solid var(--ink); padding: 0.7rem 0.9rem;

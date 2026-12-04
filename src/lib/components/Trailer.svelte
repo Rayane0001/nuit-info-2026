@@ -212,11 +212,11 @@
 	.trailer.live { background: transparent; }
 	.live .stage { display: none; }
 	.live::before, .live::after { content: ''; position: fixed; inset-inline: 0; height: 9vh; background: var(--ink); animation: bars 500ms ease-out both; }
-	.live::before { top: 0; }
-	.live::after { bottom: 0; }
+	.live::before { top: 0; border-bottom: 2px solid #c9a24b; }
+	.live::after { bottom: 0; border-top: 2px solid #c9a24b; }
 	.live .intro { place-items: end center; padding: 0 1rem clamp(2rem, 11vh, 6rem); }
 	.live .typewriter { max-width: none; min-height: 0; background: var(--ink); color: var(--paper); padding: 0.35em 0.7em; font-size: clamp(1.2rem, 3.2vw, 2.4rem); }
-	.card { position: relative; z-index: 6; max-width: min(34rem, calc(100% - 2.2rem)); padding: 2rem clamp(1rem, 5vw, 2.2rem); background: var(--paper); border: 2px solid var(--ink); box-shadow: 10px 10px 0 rgb(20 20 19 / 0.85); outline: 1px solid var(--brass); outline-offset: -9px; text-align: center; display: grid; justify-items: center; gap: 0.9rem; animation: card-in 450ms ease-out forwards; }
+	.card { position: relative; z-index: 6; max-width: min(34rem, calc(100% - 2.2rem)); padding: 2rem clamp(1rem, 5vw, 2.2rem); background: var(--paper); border: 2px solid var(--ink); box-shadow: 10px 10px 0 rgb(20 20 19 / 0.85); outline: 2px solid #c9a24b; outline-offset: -9px; text-align: center; display: grid; justify-items: center; gap: 0.9rem; animation: card-in 450ms ease-out forwards; }
 	.kicker { color: var(--ink-soft); border-bottom: 1px solid var(--brass); padding-bottom: 0.45rem; }
 	.card h2 { font-size: clamp(2.4rem, 6vw, 4.2rem); font-weight: 450; letter-spacing: -0.01em; }
 	.story { font-size: 1.12rem; color: var(--ink-soft); max-width: 38ch; }
