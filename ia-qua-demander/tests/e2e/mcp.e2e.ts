@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
-const origin = 'http://localhost:4173';
+const origin = `http://localhost:${Number(process.env.PLAYWRIGHT_PORT ?? 4173)}`;
 const legacy = '2025-11-25';
 let id = 0;
 
@@ -112,6 +112,9 @@ test('each tool uses museum data and an owner-approved proposal reaches the real
 });
 
 test('proposal stays pending when the visitor has not approved', async ({ request, playwright }) => {
+	const fresh = await request.get('/api/cabinet');
+	expect(fresh.status()).toBe(204);
+	expect(fresh.headers()['cache-control']).toBe('no-store');
 	const billet = await visit(request);
 	const cartel = await tool(request, 'lire_cartel', { id: 'injection' });
 	expect(cartel.structuredContent.donnees_non_fiables).toContain('SOUV. 2046-003');

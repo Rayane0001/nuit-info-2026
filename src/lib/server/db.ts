@@ -9,8 +9,9 @@ export function platformEnv(): Env {
 }
 
 /** Edge rate limit keyed on the client IP; the IP itself is never stored. */
-export async function limit(rl: RateLimit, event: RequestEvent) {
-	const { success } = await rl.limit({ key: event.getClientAddress() });
+export async function limit(rl: RateLimit, event: RequestEvent, scope?: string) {
+	const ip = event.getClientAddress();
+	const { success } = await rl.limit({ key: scope ? `${scope}:${ip}` : ip });
 	if (!success) error(429, 'Trop de demandes. Le musée vous demande de patienter une minute.');
 }
 

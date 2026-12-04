@@ -15,6 +15,8 @@ export async function POST(event) {
 }
 
 export async function GET(event) {
+	const cookie = event.cookies.get(COOKIE);
+	if (cookie === undefined) return new Response(null, { status: 204, headers });
 	const { DB } = platformEnv();
-	return json(await cabinetState(DB, await ownerVisit(DB, event.cookies.get(COOKIE))), { headers });
+	return json(await cabinetState(DB, await ownerVisit(DB, cookie)), { headers });
 }
