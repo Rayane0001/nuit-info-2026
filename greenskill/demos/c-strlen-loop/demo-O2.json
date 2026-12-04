@@ -1,0 +1,14 @@
+{
+  "name": "c-strlen-loop-O2",
+  "lang": "c",
+  "rule": "c.strlen-in-loop-condition",
+  "build": [
+    ["gcc", "-O2", "-o", "before_O2", "before.c"],
+    ["gcc", "-O2", "-o", "after_O2", "after.c"]
+  ],
+  "before": { "cmd": ["./before_O2"] },
+  "after": { "cmd": ["./after_O2"] },
+  "runs": 15,
+  "warmup": 3,
+  "timeoutMs": 30000
+}

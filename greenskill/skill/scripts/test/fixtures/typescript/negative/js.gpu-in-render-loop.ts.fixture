@@ -1,0 +1,1 @@
+const buffer = gl.createBuffer(); requestAnimationFrame(() => draw(buffer));

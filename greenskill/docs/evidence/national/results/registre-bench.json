@@ -1,0 +1,305 @@
+{
+	"schema": "greenskill.national-bench/1",
+	"name": "GET /api/registre — lectures bornées",
+	"env": {
+		"node": "v26.13.0",
+		"os": "Linux 7.2.14-200.fc44.x86_64",
+		"arch": "x64",
+		"cpuModel": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+		"cpus": 8,
+		"date": "2026-12-03T18:50:07.812Z"
+	},
+	"method": {
+		"runs": 31,
+		"warmup": 5,
+		"interleaved": true,
+		"journalEntries": 20,
+		"iaShare": 0.1,
+		"misesPerVisit": 3,
+		"roots": {
+			"before": "/tmp/greenskill-mission/national-baseline",
+			"after": "/tmp/greenskill-mission/national-snapshot"
+		}
+	},
+	"sizes": [
+		{
+			"visits": 100,
+			"mises": 300,
+			"equivalent": true,
+			"before": {
+				"counts": {
+					"bytes": 35365,
+					"queries": 2,
+					"rowsReturned": 320,
+					"fullscanStep": 318,
+					"sort": 1,
+					"vmStep": 4696
+				},
+				"sql": [
+					"SELECT ticket_id AS ticket, jeton, memory_id AS memory, source FROM mises ORDER BY created_at",
+					"SELECT id, mise_ref, decision, motif, prev_hash, hash, created_at FROM journal ORDER BY id"
+				],
+				"timing": {
+					"serverMs": {
+						"median": 0.5074840000000052,
+						"p25": 0.47303200000000345,
+						"p75": 0.5720215000000053,
+						"iqr": 0.09898950000000184,
+						"min": 0.4128019999999992,
+						"max": 0.7536619999999914,
+						"n": 31
+					},
+					"serverCpuMs": {
+						"median": 0.502,
+						"p25": 0.46950000000000003,
+						"p75": 0.568,
+						"iqr": 0.09849999999999992,
+						"min": 0.415,
+						"max": 1.128,
+						"n": 31
+					},
+					"clientMs": {
+						"median": 0.25777299999998604,
+						"p25": 0.22827249999998855,
+						"p75": 0.37012299999999243,
+						"iqr": 0.14185050000000388,
+						"min": 0.19410199999998667,
+						"max": 1.059033999999997,
+						"n": 31
+					}
+				}
+			},
+			"after": {
+				"counts": {
+					"bytes": 7546,
+					"queries": 4,
+					"rowsReturned": 45,
+					"fullscanStep": 41,
+					"sort": 0,
+					"vmStep": 357
+				},
+				"sql": [
+					"SELECT memory_id AS memory, source, n FROM totals",
+					"SELECT ticket_id AS ticket, jeton, memory_id AS memory, source FROM mises ORDER BY rowid DESC LIMIT ?",
+					"SELECT id, mise_ref, decision, motif, prev_hash, hash, created_at FROM journal ORDER BY id",
+					"SELECT ticket_id AS ticket, jeton, memory_id AS memory, source FROM mises WHERE memory_id = ? ORDER BY rowid LIMIT 1"
+				],
+				"timing": {
+					"serverMs": {
+						"median": 0.2463030000000117,
+						"p25": 0.2090364999999963,
+						"p75": 0.30181299999999567,
+						"iqr": 0.09277649999999937,
+						"min": 0.17904699999999707,
+						"max": 0.7850410000000068,
+						"n": 31
+					},
+					"serverCpuMs": {
+						"median": 0.251,
+						"p25": 0.2105,
+						"p75": 0.368,
+						"iqr": 0.1575,
+						"min": 0.181,
+						"max": 1.092,
+						"n": 31
+					},
+					"clientMs": {
+						"median": 0.04384200000001215,
+						"p25": 0.039949500000005855,
+						"p75": 0.052554500000013604,
+						"iqr": 0.012605000000007749,
+						"min": 0.031734999999997626,
+						"max": 0.11633199999999988,
+						"n": 31
+					}
+				}
+			}
+		},
+		{
+			"visits": 1000,
+			"mises": 3000,
+			"equivalent": true,
+			"before": {
+				"counts": {
+					"bytes": 300582,
+					"queries": 2,
+					"rowsReturned": 3020,
+					"fullscanStep": 3018,
+					"sort": 1,
+					"vmStep": 45196
+				},
+				"sql": [
+					"SELECT ticket_id AS ticket, jeton, memory_id AS memory, source FROM mises ORDER BY created_at",
+					"SELECT id, mise_ref, decision, motif, prev_hash, hash, created_at FROM journal ORDER BY id"
+				],
+				"timing": {
+					"serverMs": {
+						"median": 4.238248999999996,
+						"p25": 3.8007125000000315,
+						"p75": 4.5211759999999686,
+						"iqr": 0.7204634999999371,
+						"min": 3.532908999999904,
+						"max": 4.9172589999999445,
+						"n": 31
+					},
+					"serverCpuMs": {
+						"median": 4.386,
+						"p25": 3.836,
+						"p75": 4.59,
+						"iqr": 0.754,
+						"min": 3.512,
+						"max": 8.436,
+						"n": 31
+					},
+					"clientMs": {
+						"median": 2.0850770000000693,
+						"p25": 1.9710295000000144,
+						"p75": 2.462129500000003,
+						"iqr": 0.49109999999998877,
+						"min": 1.9010550000000421,
+						"max": 4.443304000000012,
+						"n": 31
+					}
+				}
+			},
+			"after": {
+				"counts": {
+					"bytes": 7570,
+					"queries": 4,
+					"rowsReturned": 45,
+					"fullscanStep": 42,
+					"sort": 0,
+					"vmStep": 360
+				},
+				"sql": [
+					"SELECT memory_id AS memory, source, n FROM totals",
+					"SELECT ticket_id AS ticket, jeton, memory_id AS memory, source FROM mises ORDER BY rowid DESC LIMIT ?",
+					"SELECT id, mise_ref, decision, motif, prev_hash, hash, created_at FROM journal ORDER BY id",
+					"SELECT ticket_id AS ticket, jeton, memory_id AS memory, source FROM mises WHERE memory_id = ? ORDER BY rowid LIMIT 1"
+				],
+				"timing": {
+					"serverMs": {
+						"median": 0.30186300000002575,
+						"p25": 0.25628100000005816,
+						"p75": 0.3443839999999909,
+						"iqr": 0.08810299999993276,
+						"min": 0.21915599999999813,
+						"max": 0.8414360000000443,
+						"n": 31
+					},
+					"serverCpuMs": {
+						"median": 0.312,
+						"p25": 0.2585,
+						"p75": 0.39249999999999996,
+						"iqr": 0.13399999999999995,
+						"min": 0.222,
+						"max": 1.25,
+						"n": 31
+					},
+					"clientMs": {
+						"median": 0.04597999999998592,
+						"p25": 0.041239500000017415,
+						"p75": 0.05620000000004666,
+						"iqr": 0.014960500000029242,
+						"min": 0.0352659999999787,
+						"max": 0.1103689999999915,
+						"n": 31
+					}
+				}
+			}
+		},
+		{
+			"visits": 10000,
+			"mises": 30000,
+			"equivalent": true,
+			"before": {
+				"counts": {
+					"bytes": 2951132,
+					"queries": 2,
+					"rowsReturned": 30020,
+					"fullscanStep": 30018,
+					"sort": 1,
+					"vmStep": 450196
+				},
+				"sql": [
+					"SELECT ticket_id AS ticket, jeton, memory_id AS memory, source FROM mises ORDER BY created_at",
+					"SELECT id, mise_ref, decision, motif, prev_hash, hash, created_at FROM journal ORDER BY id"
+				],
+				"timing": {
+					"serverMs": {
+						"median": 41.52947600000016,
+						"p25": 41.03038950000018,
+						"p75": 42.47360750000007,
+						"iqr": 1.443217999999888,
+						"min": 38.5950729999995,
+						"max": 56.83802700000024,
+						"n": 31
+					},
+					"serverCpuMs": {
+						"median": 43.443,
+						"p25": 42.4025,
+						"p75": 44.4985,
+						"iqr": 2.0959999999999965,
+						"min": 38.375,
+						"max": 79.528,
+						"n": 31
+					},
+					"clientMs": {
+						"median": 20.62100700000019,
+						"p25": 19.805048499999884,
+						"p75": 23.4279939999999,
+						"iqr": 3.6229455000000144,
+						"min": 18.791699999999764,
+						"max": 34.873499000000265,
+						"n": 31
+					}
+				}
+			},
+			"after": {
+				"counts": {
+					"bytes": 7577,
+					"queries": 4,
+					"rowsReturned": 45,
+					"fullscanStep": 46,
+					"sort": 0,
+					"vmStep": 372
+				},
+				"sql": [
+					"SELECT memory_id AS memory, source, n FROM totals",
+					"SELECT ticket_id AS ticket, jeton, memory_id AS memory, source FROM mises ORDER BY rowid DESC LIMIT ?",
+					"SELECT id, mise_ref, decision, motif, prev_hash, hash, created_at FROM journal ORDER BY id",
+					"SELECT ticket_id AS ticket, jeton, memory_id AS memory, source FROM mises WHERE memory_id = ? ORDER BY rowid LIMIT 1"
+				],
+				"timing": {
+					"serverMs": {
+						"median": 0.3708990000000085,
+						"p25": 0.2634259999999813,
+						"p75": 0.40743250000014086,
+						"iqr": 0.14400650000015958,
+						"min": 0.23331899999993766,
+						"max": 0.5745269999997618,
+						"n": 31
+					},
+					"serverCpuMs": {
+						"median": 0.384,
+						"p25": 0.261,
+						"p75": 0.451,
+						"iqr": 0.19,
+						"min": 0.236,
+						"max": 0.678,
+						"n": 31
+					},
+					"clientMs": {
+						"median": 0.05049400000007154,
+						"p25": 0.039099500000247644,
+						"p75": 0.05422400000020389,
+						"iqr": 0.015124499999956242,
+						"min": 0.03585700000030556,
+						"max": 0.09115700000029392,
+						"n": 31
+					}
+				}
+			}
+		}
+	]
+}

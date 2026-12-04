@@ -1,0 +1,92 @@
+# GreenSkill CI compatibility: directory-based 'node --test <dir>/' vs explicit test-file globs
+# 2026-12-03T23:45:16+01:00; host Linux, podman containers docker.io/library/node:22.23.5 and node:20 (v20.20.2), system Node v26.13.0.
+# Transcripts filtered with grep to commands, versions, counts, failures and exit codes; paths redacted (<repo>).
+
+## 1. Reproduce at 8e2d815 (old scripts) on Node 22.23.5 — CI steps: working-directory greenskill, npm test
+$ podman run --rm -v "$PWD":/w:Z -w /w/greenskill docker.io/library/node:22.23.5 sh -c "node --version; npm test"
+v22.23.5
+> node --test skill/scripts/
+# Error: Cannot find module '/w/greenskill/skill/scripts'
+#   code: 'MODULE_NOT_FOUND',
+# Node.js v22.23.5
+not ok 1 - skill/scripts
+  exitCode: 1
+# tests 1
+# pass 0
+# fail 1
+(container exit 1)
+
+## 2. New scripts on Node 22.23.5, CI steps exactly (npm test in greenskill/)
+### 2a. Stock node image: no zip binary, so the packaging test fails loudly (ubuntu-latest runners ship zip)
+$ podman run ... node:22.23.5 sh -c "node --version; which zip unzip; npm test"
+v22.23.5
+> node --test skill/scripts/test/*.test.mjs
+# tests 92
+# pass 92
+# fail 0
+> node --test tools/test/*.test.mjs
+# package.sh: zip is required
+not ok 8 - package.sh zip installs as greenskill-analyser and scans a foreign repo
+    package.sh: zip is required
+# tests 8
+# pass 7
+# fail 1
+(container exit 1)
+### 2b. Same with zip installed (apt-get install zip), mirroring the ubuntu-latest runner
+$ podman run ... node:22.23.5 sh -c "apt-get install -y zip; node --version; zip -v; npm test"
+v22.23.5
+This is Zip 3.0 (July 5th 2008), by Info-ZIP.
+> node --test skill/scripts/test/*.test.mjs
+# tests 92
+# pass 92
+# fail 0
+> node --test tools/test/*.test.mjs
+# tests 8
+# pass 8
+# fail 0
+npm test exit 0
+
+## 3. Root package.json test:skill command on Node 22.23.5 (from the repo root, through the symlink) and Node's own glob expansion (quoted)
+$ podman run ... -w /w node:22.23.5 sh -c "node --test .claude/skills/greenskill/scripts/test/*.test.mjs; cd greenskill && node --test \"skill/scripts/test/*.test.mjs\" \"tools/test/*.test.mjs\""
+# tests 92
+# pass 92
+# fail 0
+exit 0
+# package.sh: zip is required
+not ok 100 - package.sh zip installs as greenskill-analyser and scans a foreign repo
+    package.sh: zip is required
+# tests 100
+# pass 99
+# fail 1
+quoted exit 1
+(quoted run: 99/100, the one failure is the missing zip in the stock image, as in 2a)
+
+## 4. Node 20.20.2 (engines >=20), with zip installed
+$ podman run ... node:20 sh -c "apt-get install -y zip; node --version; npm test"
+v20.20.2
+> node --test skill/scripts/test/*.test.mjs
+# tests 92
+# pass 92
+# fail 0
+> node --test tools/test/*.test.mjs
+# tests 8
+# pass 8
+# fail 0
+npm test exit 0
+
+## 5. Node 26.13.0 (system)
+$ cd greenskill && npm test
+> node --test skill/scripts/test/*.test.mjs
+ℹ tests 92
+ℹ pass 92
+ℹ fail 0
+> node --test tools/test/*.test.mjs
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+npm test exit 0
+$ node --test .claude/skills/greenskill/scripts/test/*.test.mjs   # repo root
+ℹ tests 92
+ℹ pass 92
+ℹ fail 0
+exit 0

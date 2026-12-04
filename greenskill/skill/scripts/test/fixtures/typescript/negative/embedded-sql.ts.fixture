@@ -1,0 +1,7 @@
+export async function lookup(db: D1Database, id: number) {
+  await db.prepare('SELECT hash FROM journal ORDER BY id DESC LIMIT 1').first();
+  await db.prepare('SELECT hash FROM journal WHERE id = ?').bind(id).first();
+  await db.prepare('INSERT INTO journal (hash) SELECT hash FROM scratch').run();
+  console.log('SELECT * FROM journal');
+  // db.prepare('SELECT * FROM journal');
+}

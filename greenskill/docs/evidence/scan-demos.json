@@ -1,0 +1,235 @@
+{
+  "schema": "greenskill.scan/1",
+  "tool": {
+    "name": "greenskill",
+    "version": "2.0.0"
+  },
+  "root": "<repo>",
+  "durationMs": 18.64,
+  "files": {
+    "scanned": 14,
+    "unsupported": 19,
+    "skipped": [],
+    "excluded": {}
+  },
+  "languages": {
+    "c": 2,
+    "csharp": 2,
+    "java": 2,
+    "javascript": 4,
+    "python": 4
+  },
+  "findings": [
+    {
+      "id": "d4ed732f2364",
+      "rule": "c.strlen-in-loop-condition",
+      "lang": "c",
+      "file": "tools/greenskill/demos/c-strlen-loop/before.c",
+      "line": 17,
+      "endLine": 17,
+      "column": 26,
+      "resources": [
+        "cpu"
+      ],
+      "severity": "medium",
+      "confidence": "medium",
+      "message": "Longueur de chaîne dans la condition de boucle",
+      "snippet": "for (size_t i = 0; i < strlen(s); i++) {",
+      "fix": "Calculer la longueur une fois si la chaîne reste stable.",
+      "context": {
+        "inLoop": true,
+        "loopLine": 17,
+        "loopKind": "for"
+      }
+    },
+    {
+      "id": "1d5fec8e020c",
+      "rule": "cs.string-concat-loop",
+      "lang": "csharp",
+      "file": "tools/greenskill/demos/cs-string-concat/before/Program.cs",
+      "line": 8,
+      "endLine": 8,
+      "column": 5,
+      "resources": [
+        "cpu",
+        "memory"
+      ],
+      "severity": "medium",
+      "confidence": "high",
+      "message": "Concaténation de chaînes dans une boucle",
+      "snippet": "result += (i % 10).ToString(CultureInfo.InvariantCulture);",
+      "fix": "Employer StringBuilder puis appeler ToString une fois.",
+      "context": {
+        "inLoop": true,
+        "loopLine": 6,
+        "loopKind": "for"
+      }
+    },
+    {
+      "id": "14f3b006ffa0",
+      "rule": "java.string-concat-loop",
+      "lang": "java",
+      "file": "tools/greenskill/demos/java-string-concat-loop/Before.java",
+      "line": 7,
+      "endLine": 7,
+      "column": 7,
+      "resources": [
+        "cpu",
+        "memory"
+      ],
+      "severity": "medium",
+      "confidence": "high",
+      "message": "Concaténation de chaînes dans une boucle",
+      "snippet": "result = result + (i % 10);",
+      "fix": "Accumuler avec StringBuilder puis appeler toString après la boucle.",
+      "context": {
+        "inLoop": true,
+        "loopLine": 6,
+        "loopKind": "for"
+      }
+    },
+    {
+      "id": "d51795a5079a",
+      "rule": "js.await-in-loop",
+      "lang": "javascript",
+      "file": "tools/greenskill/demos/js-await-in-loop/before.mjs",
+      "line": 44,
+      "endLine": 44,
+      "column": 15,
+      "resources": [
+        "network"
+      ],
+      "severity": "medium",
+      "confidence": "medium",
+      "message": "Requête attendue à chaque itération",
+      "snippet": "rows.push(await fetchOne(port, id));",
+      "fix": "Vérifier l’ordre et les limites, puis grouper les requêtes ou borner la concurrence.",
+      "context": {
+        "inLoop": true,
+        "loopLine": 43,
+        "loopKind": "for"
+      }
+    },
+    {
+      "id": "229dd19dd451",
+      "rule": "js.json-deep-clone",
+      "lang": "javascript",
+      "file": "tools/greenskill/demos/js-json-deep-clone/before.mjs",
+      "line": 20,
+      "endLine": 20,
+      "column": 16,
+      "resources": [
+        "cpu",
+        "memory"
+      ],
+      "severity": "medium",
+      "confidence": "high",
+      "message": "Clonage par aller-retour JSON",
+      "snippet": "const copy = JSON.parse(JSON.stringify(root));",
+      "fix": "Vérifier les types et la sémantique avant de cibler la copie ou d’utiliser structuredClone.",
+      "context": {
+        "inLoop": true,
+        "loopLine": 19,
+        "loopKind": "for"
+      }
+    },
+    {
+      "id": "46c9e7c4434c",
+      "rule": "py.list-membership-loop",
+      "lang": "python",
+      "file": "tools/greenskill/demos/py-list-membership/before.py",
+      "line": 12,
+      "endLine": 12,
+      "column": 5,
+      "resources": [
+        "cpu"
+      ],
+      "severity": "medium",
+      "confidence": "medium",
+      "message": "Appartenance à une liste dans une boucle",
+      "snippet": "if needle in haystack:",
+      "fix": "Construire un set si les valeurs sont hachables.",
+      "context": {
+        "inLoop": true,
+        "loopLine": 11,
+        "loopKind": "for"
+      }
+    },
+    {
+      "id": "e93032134221",
+      "rule": "sql.unbounded-select",
+      "lang": "python",
+      "file": "tools/greenskill/demos/py-sqlite-n-plus-one/after.py",
+      "line": 18,
+      "endLine": 18,
+      "column": 22,
+      "resources": [
+        "db",
+        "network"
+      ],
+      "severity": "medium",
+      "confidence": "high",
+      "message": "Lecture de table sans filtre ni limite",
+      "snippet": "rows = conn.execute(\"SELECT id, name, score FROM items ORDER BY id\").fetchall()",
+      "fix": "Paginer les lectures interactives ou traiter les exports par flux.",
+      "context": {
+        "inLoop": false,
+        "loopLine": null,
+        "loopKind": null,
+        "embeddedSql": true
+      }
+    },
+    {
+      "id": "9eb7d55d49fa",
+      "rule": "py.query-in-loop",
+      "lang": "python",
+      "file": "tools/greenskill/demos/py-sqlite-n-plus-one/before.py",
+      "line": 20,
+      "endLine": 20,
+      "column": 11,
+      "resources": [
+        "db",
+        "io"
+      ],
+      "severity": "high",
+      "confidence": "medium",
+      "message": "Requête de base de données dans une boucle",
+      "snippet": "cur = conn.execute(",
+      "fix": "Regrouper les accès avec une jointure ou un filtre IN et respecter les limites de paramètres.",
+      "context": {
+        "inLoop": true,
+        "loopLine": 19,
+        "loopKind": "for"
+      }
+    }
+  ],
+  "suppressed": 0,
+  "summary": {
+    "byRule": {
+      "c.strlen-in-loop-condition": 1,
+      "cs.string-concat-loop": 1,
+      "java.string-concat-loop": 1,
+      "js.await-in-loop": 1,
+      "js.json-deep-clone": 1,
+      "py.list-membership-loop": 1,
+      "sql.unbounded-select": 1,
+      "py.query-in-loop": 1
+    },
+    "byResource": {
+      "cpu": 5,
+      "memory": 3,
+      "network": 2,
+      "db": 2,
+      "io": 1
+    },
+    "bySeverity": {
+      "medium": 7,
+      "high": 1
+    }
+  },
+  "selfCost": {
+    "bytesRead": 10218,
+    "outputBytes": 6316,
+    "estTokensIfPrinted": 1579
+  }
+}

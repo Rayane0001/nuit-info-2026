@@ -1,0 +1,5 @@
+async function list(ids) {
+    for (const id of ids) {
+        consume(await fetch(id));
+    }
+}

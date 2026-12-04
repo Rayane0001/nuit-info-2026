@@ -1,0 +1,25 @@
+let total = 0;
+const rows = [];
+async function fetchAndAdd(id) {
+  const r = await fetch(url + id);
+  total += (await r.json()).n;
+}
+
+const fetchAndAppend = async id => {
+  const r = await fetch(url + id);
+  rows.push(await r.json());
+};
+
+class Batch {
+  async fetchAndCount(id) {
+    await fetch(url + id);
+    ++this.total;
+  }
+
+  async run(ids) {
+    for (const id of ids) await this.fetchAndCount(id);
+  }
+}
+
+for (const id of ids) await fetchAndAdd(id);
+for (const id of ids) await fetchAndAppend(id);

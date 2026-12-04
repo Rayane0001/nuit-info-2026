@@ -1,0 +1,57 @@
+$ node greenskill/skill/scripts/gs.mjs bench --manifest greenskill/demos/cs-string-concat/demo.json  --out /tmp/gs-verify-out/cs-string-concat.json
+improved (cpuMs)
+wallMs: 386.56218100000115 → 30.635035999999673
+cpuMs: 370 → 20
+maxRssKb: 35324 → 29680
+exit 0
+
+$ node greenskill/skill/scripts/gs.mjs bench --manifest greenskill/demos/c-strlen-loop/demo.json  --out /tmp/gs-verify-out/c-strlen-loop.json
+improved (cpuMs)
+wallMs: 286.4093550000007 → 2.3692919999998594
+cpuMs: 280 → 0
+maxRssKb: 1808 → 1808
+exit 0
+
+$ node greenskill/skill/scripts/gs.mjs bench --manifest greenskill/demos/c-strlen-loop/demo-O2.json  --out /tmp/gs-verify-out/c-strlen-loop-O2.json
+no-gain (cpuMs)
+wallMs: 2.0167860000000246 → 1.8958629999999914
+cpuMs: 0 → 0
+maxRssKb: 1808 → 1808
+exit 2
+
+$ node greenskill/skill/scripts/gs.mjs bench --manifest greenskill/demos/java-string-concat-loop/demo.json  --out /tmp/gs-verify-out/java-string-concat-loop.json
+improved (cpuMs)
+wallMs: 270.9128350000001 → 24.503995999999916
+cpuMs: 300.00000000000006 → 30
+maxRssKb: 303804 → 39540
+exit 0
+
+$ node greenskill/skill/scripts/gs.mjs bench --manifest greenskill/demos/js-await-in-loop/demo.json --primary wallMs --out /tmp/gs-verify-out/js-await-in-loop.json
+improved (wallMs)
+wallMs: 380.39646300000004 → 131.7958549999994
+cpuMs: 180 → 139.99999999999997
+maxRssKb: 81160 → 83568
+exit 0
+
+$ node greenskill/skill/scripts/gs.mjs bench --manifest greenskill/demos/js-json-deep-clone/demo.json  --out /tmp/gs-verify-out/js-json-deep-clone.json
+trade-off (cpuMs)
+wallMs: 109.4681499999997 → 66.51625299999978
+cpuMs: 99.99999999999999 → 69.99999999999999
+maxRssKb: 68480 → 75452
+  maxRssKb: +6972 KiB (+10.18%)
+exit 4
+
+$ node greenskill/skill/scripts/gs.mjs bench --manifest greenskill/demos/py-list-membership/demo.json  --out /tmp/gs-verify-out/py-list-membership.json
+trade-off (cpuMs)
+wallMs: 579.9525119999998 → 18.741345000000365
+cpuMs: 570 → 10
+maxRssKb: 10736 → 13424
+  maxRssKb: +2688 KiB (+25.04%)
+exit 4
+
+$ node greenskill/skill/scripts/gs.mjs bench --manifest greenskill/demos/py-sqlite-n-plus-one/demo.json  --out /tmp/gs-verify-out/py-sqlite-n-plus-one.json
+improved (cpuMs)
+wallMs: 311.4628929999999 → 154.81582399999934
+cpuMs: 300 → 150.00000000000003
+maxRssKb: 31944 → 31896
+exit 0

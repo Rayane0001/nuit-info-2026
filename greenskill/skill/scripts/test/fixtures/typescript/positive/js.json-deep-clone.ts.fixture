@@ -1,0 +1,4 @@
+function snapshot(payload) {
+  const clone = JSON.parse(JSON.stringify(payload));
+  return clone;
+}

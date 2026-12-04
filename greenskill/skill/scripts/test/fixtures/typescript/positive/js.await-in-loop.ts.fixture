@@ -1,0 +1,12 @@
+async function fetchOne(port, id) {
+  const response = await fetch(`http://localhost:${port}/item/${id}`);
+  return response.json();
+}
+
+async function load(port, ids) {
+  const rows = [];
+  for (const id of ids) {
+    rows.push(await fetchOne(port, id));
+  }
+  return rows;
+}

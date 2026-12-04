@@ -1,0 +1,5 @@
+function draw() {
+  const buffer = gl.createBuffer();
+  render(buffer);
+  requestAnimationFrame(draw);
+}

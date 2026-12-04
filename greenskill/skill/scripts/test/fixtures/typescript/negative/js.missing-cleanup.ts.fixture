@@ -1,0 +1,1 @@
+useEffect(() => { const task = setInterval(tick, 1000); return () => clearInterval(task); }, []);

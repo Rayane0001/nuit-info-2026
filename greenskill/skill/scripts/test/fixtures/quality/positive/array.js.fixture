@@ -1,0 +1,9 @@
+const allowed = ["public", "private"];
+
+export function filterVisible(rows, allowed) {
+  const result = [];
+  for (const row of rows) {
+    if (allowed.includes(row.group)) result.push(row);
+  }
+  return result;
+}

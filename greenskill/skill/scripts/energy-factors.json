@@ -1,0 +1,35 @@
+{
+  "wattsPerVcpu": {
+    "value": {
+      "min": 0.74,
+      "max": 3.5
+    },
+    "unit": "W/vCPU",
+    "source": "https://raw.githubusercontent.com/cloud-carbon-footprint/cloud-carbon-footprint/trunk/packages/aws/src/domain/AwsFootprintEstimationConstants.ts",
+    "methodology": "https://www.cloudcarbonfootprint.org/docs/methodology/",
+    "retrievedAt": "2026-12-03",
+    "year": null,
+    "note": "CCF constants (SPECpower-derived) MIN_WATTS_AVG 0.74 / MAX_WATTS_AVG 3.5 W per vCPU, retrieved 2026-12-03; the source file carries no vintage year."
+  },
+  "gridIntensity": {
+    "fr": {
+      "value": 51.9,
+      "unit": "gCO2e/kWh",
+      "source": "https://data.ademe.fr/data-fair/api/v1/datasets/base-carboner/lines?qs=Identifiant_de_l_%27%C3%A9l%C3%A9ment%3A43642",
+      "retrievedAt": "2026-12-03",
+      "year": 2024,
+      "note": "ADEME Base Empreinte element 43642, « Électricité - 2024 - mix moyen - consommation », France continentale, updated 2025-04-24: 0.0519 kgCO2e/kWh.",
+      "elementId": 43642,
+      "scope": "lifecycle, 2021–2024 smoothed"
+    },
+    "world": {
+      "value": 435,
+      "unit": "gCO2/kWh",
+      "source": "https://www.iea.org/reports/electricity-2026/emissions",
+      "retrievedAt": "2026-12-03",
+      "year": 2025,
+      "scope": "direct generation emissions",
+      "note": "IEA Electricity 2026, 2025 global average. Replaces 445 gCO2/kWh (IEA Electricity 2025, 2024 data) used before 2026-12-03; the committed bench evidence was computed with the fr factor only, so it is unaffected."
+    }
+  }
+}

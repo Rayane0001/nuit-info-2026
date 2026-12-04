@@ -1,0 +1,14 @@
+{
+  "name": "cs-string-concat",
+  "lang": "cs",
+  "rule": "cs.string-concat-loop",
+  "build": [
+    ["dotnet", "build", "before/before.csproj", "-c", "Release", "-v", "q", "--nologo", "--disable-build-servers"],
+    ["dotnet", "build", "after/after.csproj", "-c", "Release", "-v", "q", "--nologo", "--disable-build-servers"]
+  ],
+  "before": { "cmd": ["dotnet", "exec", "before/bin/Release/net10.0/before.dll"] },
+  "after": { "cmd": ["dotnet", "exec", "after/bin/Release/net10.0/after.dll"] },
+  "runs": 15,
+  "warmup": 3,
+  "timeoutMs": 60000
+}

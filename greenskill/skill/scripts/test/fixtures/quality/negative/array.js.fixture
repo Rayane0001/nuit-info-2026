@@ -1,0 +1,15 @@
+const allowed = ["public", "private"];
+
+export function filterVisible(rows) {
+  const result = [];
+  for (const row of rows) {
+    if (allowed.includes(row.group)) result.push(row);
+  }
+  return result;
+}
+
+export function buildCustomGroups() {
+  const allowed = [];
+  allowed.push("custom");
+  return allowed;
+}

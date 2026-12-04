@@ -1,0 +1,10 @@
+{
+  "name": "js-await-in-loop",
+  "lang": "js",
+  "rule": "js.await-in-loop",
+  "before": { "cmd": ["node", "before.mjs"] },
+  "after": { "cmd": ["node", "after.mjs"] },
+  "runs": 15,
+  "warmup": 3,
+  "timeoutMs": 30000
+}

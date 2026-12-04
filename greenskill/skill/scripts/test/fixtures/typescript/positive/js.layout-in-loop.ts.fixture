@@ -1,0 +1,6 @@
+function measure(nodes) {
+  for (const node of nodes) {
+    node.style.padding = "8px";
+    use(node.getBoundingClientRect());
+  }
+}

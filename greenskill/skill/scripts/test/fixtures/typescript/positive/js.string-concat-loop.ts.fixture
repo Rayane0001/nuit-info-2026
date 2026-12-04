@@ -1,0 +1,7 @@
+function headline(words) {
+  let result = "";
+  for (const word of words) {
+    result = result + word;
+  }
+  return result;
+}

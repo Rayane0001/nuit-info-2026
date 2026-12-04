@@ -1,0 +1,29 @@
+# 2026-12-03T20:20:42+01:00 — node v26.13.0 — HEAD 9111fff —  11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz
+$ time node --test .claude/skills/greenskill/scripts/
+ℹ tests 88
+ℹ suites 0
+ℹ pass 88
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7303.478213
+
+real	0m7.336s
+user	0m5.203s
+sys	0m1.851s
+
+$ time node --test tools/greenskill/test/
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 223.477018
+
+real	0m0.256s
+user	0m0.283s
+sys	0m0.097s
+

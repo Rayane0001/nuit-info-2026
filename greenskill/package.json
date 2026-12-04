@@ -1,0 +1,16 @@
+{
+  "name": "greenskill",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Claude Code skill /greenskill-analyser: detect, fix and measure resource-wasting code.",
+  "license": "GPL-3.0",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "npm run test:skill && npm run test:tools",
+    "test:skill": "node --test skill/scripts/test/*.test.mjs",
+    "test:tools": "node --test tools/test/*.test.mjs",
+    "scan": "node skill/scripts/gs.mjs scan",
+    "package": "bash tools/package.sh"
+  }
+}
