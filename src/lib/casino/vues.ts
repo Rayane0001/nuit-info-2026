@@ -30,7 +30,9 @@ export function createVues(reduced: boolean) {
 	const look = new THREE.Vector3();
 	const jolt = (v: THREE.Vector3, shake: number) => v.set(v.x + (Math.random() - 0.5) * shake, v.y + (Math.random() - 0.5) * shake, v.z);
 
-	function update(dt: number, who: Regard, spot: Spot, seated: boolean, shake: number) {
+	const to = new THREE.Vector3();
+	let hidden = 0;
+	function update(dt: number, who: Regard, spot: Spot, seated: boolean, shake: number, close: boolean, cover: number) {
 		const glide = reduced ? 1 : 1 - Math.exp(-dt * 3);
 		focus.lerp(new THREE.Vector3(...SPOTS[spot].focus), glide);
 		zoom += (SPOTS[spot].zoom - zoom) * glide;
@@ -45,9 +47,12 @@ export function createVues(reduced: boolean) {
 
 		const seat = SPOTS[spot].seat;
 		if (seated && seat) {
-			seatEye.set(...seat.eye);
-			seatLook.set(...seat.look);
-			seatSpan = seat.span;
+			const shot = (close && seat.proche) || seat;
+			// Settled at the table, the camera glides between its wide shot and its close one; arriving, it takes the shot as it is.
+			const k = settled < 1 ? 1 : glide;
+			seatEye.lerp(to.set(...shot.eye), k);
+			seatLook.lerp(to.set(...shot.look), k);
+			seatSpan += (shot.span - seatSpan) * k;
 		}
 		settled = reduced ? Number(seated) : clamp(settled + (seated ? dt : -dt) * 1.5, 0, 1);
 		const [fx, fz] = [Math.sin(who.yaw), Math.cos(who.yaw)];
@@ -71,6 +76,10 @@ export function createVues(reduced: boolean) {
 		const sitting = clamp(seatSpan / (seatEye.distanceTo(seatLook) * aspect), 0.42, 1.3);
 		persp.fov = radToDeg(2 * Math.atan(lerp(walking, sitting, k)));
 		persp.aspect = aspect;
+		// The table's buttons cover the foot of the picture: past the third the seats were framed for, the table is slid up into what is left free.
+		hidden += (Math.max(0, cover - 0.35) - hidden) * glide;
+		if (k * hidden > 0.005) persp.setViewOffset(aspect * 1000, 1000, 0, k * hidden * 500, aspect * 1000, 1000);
+		else persp.clearViewOffset();
 		jolt(persp.position.copy(pos), shake);
 		persp.lookAt(look);
 		persp.updateProjectionMatrix();

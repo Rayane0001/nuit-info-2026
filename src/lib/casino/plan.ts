@@ -16,14 +16,14 @@ type Place = {
 	zoom: number;
 	/** Where the table's jetons come from. */
 	top: Vec3;
-	/** First and third person, once at the table: where the camera sits, what it looks at, the half-width it must keep in frame, and where the AI waits, in frame and out of the way. `pile`: the jetons leave the AI and stand there, where the camera sees them; small when it is on a table. */
-	seat?: { eye: Vec3; look: Vec3; span: number; orb: Vec3; pile?: Vec3 };
+	/** First and third person, once at the table: where the camera sits, what it looks at, the half-width it must keep in frame, and where the AI waits, in frame and out of the way. `pile`: the jetons leave the AI and stand there, where the camera sees them; small when it is on a table. `proche`: a closer shot the table can ask for, as the race does while the visitor picks an animal. */
+	seat?: { eye: Vec3; look: Vec3; span: number; orb: Vec3; pile?: Vec3; proche?: { eye: Vec3; look: Vec3; span: number } };
 };
 export const SPOTS: Record<Spot, Place> = {
 	entree: { stand: [-2.6, 3.4], focus: [0, 1.2, 0], zoom: 1, top: [-2.6, 1, 3.4] },
 	roulette: { stand: [-1, 2.9], focus: [0.5, 0.9, 1.6], zoom: 1.7, top: [1.3, 1.15, 1.3], seat: { eye: [-1.5, 3.1, 3.85], look: [1, 0.5, 1.6], span: 2.3, orb: [3.1, 1.8, 0.1], pile: [-0.5, 0, -0.7] } },
 	machine: { stand: [1.5, -3.3], focus: [2.3, 1.3, -4.3], zoom: 2.2, top: [2.4, 1.7, -4.5], seat: { eye: [2.4, 1.75, -2.75], look: [2.4, 1.45, -4.6], span: 1.5, orb: [1.2, 1.85, -5.1] } },
-	course: { stand: [-3.1, -1.2], focus: [-3.9, 0.8, -1.4], zoom: 1.6, top: [-5, 0.95, -1.5], seat: { eye: [-0.6, 3.2, -1.5], look: [-5, 0.5, -1.5], span: 3.2, orb: [-3, 1, -3.5] } },
+	course: { stand: [-3.1, -1.2], focus: [-3.9, 0.8, -1.4], zoom: 1.6, top: [-5, 0.95, -1.5], seat: { eye: [-0.6, 3.2, -1.5], look: [-5, 0.5, -1.5], span: 3.2, orb: [-3, 1, -3.5], proche: { eye: [-0.6, 2.2, -1.5], look: [-5, 1.15, -1.5], span: 2 } } },
 	// At the blackjack table the AI is the bank: it waits behind the straight edge, facing the visitor.
 	blackjack: { stand: [-1.5, -3.5], focus: [-1.5, 1, -4.6], zoom: 2, top: [-1.5, 1, -5.1], seat: { eye: [-1.5, 2.3, -2.8], look: [-1.5, 1.05, -5.05], span: 1.75, orb: [-1.5, 1.42, -5.6], pile: [-2.5, 0.93, -5.4] } },
 	// The cashier's desk, where the Gardien keeps the memory at stake.
@@ -72,12 +72,13 @@ export function collide(x: number, z: number): [number, number] {
 
 /** What the visitor can use from where they stand. */
 export function near(x: number, z: number): Lieu | null {
-	if (Math.hypot(x - DOOR[0], z - DOOR[1]) < 1.3) return 'porte';
+	if (Math.hypot(x - DOOR[0], z - DOOR[1]) < 1.1) return 'porte';
 	if (x > 4.2 && Math.abs(z - 1.1) < 1.5) return 'coffre';
 	if (Math.hypot(x - WHEEL.x, z - WHEEL.z) < 3.3) return 'roulette';
 	if (Math.hypot(x + 1.5, z + 4.4) < 1.7) return 'blackjack';
 	if (Math.hypot(x - 2.4, z + 4.3) < 2) return 'machine';
-	if (x < -2.7 && z > -4.9 && z < 1.9) return 'course';
+	// The race is reached from anywhere around its track: either side, and behind the starting line.
+	if (Math.hypot(Math.max(Math.abs(x + 5) - 0.9, 0), Math.max(Math.abs(z + 1.5) - 3.1, 0)) < 1.45) return 'course';
 	return null;
 }
 

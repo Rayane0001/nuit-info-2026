@@ -76,6 +76,8 @@ describe('what is within reach', () => {
 		expect(near(...SPOTS.entree.stand)).toBeNull();
 		for (const spot of ['roulette', 'machine', 'course'] as const) expect(near(...SPOTS[spot].stand)).toBe(spot);
 		expect(near(DOOR[0] + 0.3, DOOR[1])).toBe('porte');
+		// The race is reached from behind its starting line and all along its track, not only from the middle.
+		for (const [x, z] of [[-5, 2.2], [-4.2, 2.3], [-3.4, 1], [-3.4, -4]] as const) expect(near(...collide(x, z))).toBe('course');
 		expect(near(4.5, 4.8)).toBeNull();
 	});
 });

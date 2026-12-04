@@ -12,5 +12,5 @@ export function touche(e: KeyboardEvent, pause: boolean): string {
 
 /** A button clicked with the mouse gives the focus back: Space then plays the table, not that button a second time. */
 export function relache(e: MouseEvent) {
-	if (e.detail && (e.target as Element).closest?.('.jeu button')) (document.activeElement as HTMLElement | null)?.blur();
+	if (e.detail && (e.target as Element).closest?.('.jeu button, .outils button')) (document.activeElement as HTMLElement | null)?.blur();
 }

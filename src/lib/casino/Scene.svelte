@@ -81,6 +81,8 @@
 			if (!width || !height) return;
 			// At a table the cursor is needed again, for the lever, the pockets and the page.
 			if (commande.locked && !props.libre) commande.unlock();
+			if (aim) canvas.style.cursor = salle.hover(...aim) ? 'pointer' : '';
+			aim = null;
 			salle.update(dt, commande.read());
 			pass.camera = salle.camera;
 			composer.render();
@@ -93,13 +95,19 @@
 		}
 		raf = requestAnimationFrame(frame);
 
+		const point = (e: MouseEvent): [number, number] => {
+			const box = canvas.getBoundingClientRect();
+			return [((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2];
+		};
 		function click(e: MouseEvent) {
 			if (commande.dragged) return;
 			// With the mouse taken there is no cursor: a click acts on what the visitor is looking at.
 			if (commande.locked) return props.onpick(salle.pick(0, 0), true);
-			const box = canvas.getBoundingClientRect();
-			props.onpick(salle.pick(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2), false);
+			props.onpick(salle.pick(...point(e)), false);
 		}
+		// What can be clicked says so under the cursor; looked up once a frame, not once per mouse event.
+		let aim: [number, number] | null = null;
+		const move = (e: PointerEvent) => (aim = commande.locked || e.pointerType !== 'mouse' ? null : point(e));
 		// Links are left alone: they lead out of the room.
 		const anywhere = (e: MouseEvent) => !(e.target as Element).closest?.('a') && take();
 		const lost = (e: Event) => {
@@ -107,6 +115,7 @@
 			props.onlost();
 		};
 		canvas.addEventListener('click', click);
+		canvas.addEventListener('pointermove', move);
 		document.addEventListener('click', anywhere);
 		canvas.addEventListener('webglcontextlost', lost);
 		props.onready(salle);
@@ -114,6 +123,7 @@
 		return () => {
 			cancelAnimationFrame(raf);
 			canvas.removeEventListener('click', click);
+			canvas.removeEventListener('pointermove', move);
 			document.removeEventListener('click', anywhere);
 			canvas.removeEventListener('webglcontextlost', lost);
 			commande.unlock();

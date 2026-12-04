@@ -5,6 +5,9 @@ import { BANDE } from './rouleaux.ts';
 
 const SPIN = 4.2;
 const RACE = 6;
+/** Before a bet the runners stand in a row across the track, a step apart, turned toward the visitor. */
+const ROW = 0.78;
+const TURN = 0.95;
 const REEL = 22;
 const ease = (k: number) => 1 - Math.pow(1 - k, 4);
 
@@ -19,6 +22,12 @@ export function createTables(set: ReturnType<typeof decor>, reduced: boolean, on
 	/** Where each animal stands on the track (0 start, 1 finish) once a race is run. */
 	let lanes: number[] | null = null;
 	let raceRun: { start: number; rank: number[]; done: () => void } | null = null;
+	/** The animal under the pointer or a button, and the one the visitor has bet on. */
+	let hinted: number | null = null;
+	let chosen: number | null = null;
+	/** While the visitor chooses, the runners parade: n° 1 to 4 left to right, like their betting slips; `spread` eases them to the line and back. */
+	let parading = false;
+	let spread = 0;
 	let time = 0;
 
 	/** The ball circles against the wheel, slows, and drops into the pocket that was drawn. */
@@ -51,7 +60,8 @@ export function createTables(set: ReturnType<typeof decor>, reduced: boolean, on
 			lanes = placed(rank);
 			return Promise.resolve();
 		}
-		return new Promise((done) => (raceRun = { start: time, rank, done }));
+		// Runners still on parade get half a second to take their lanes.
+		return new Promise((done) => (raceRun = { start: time + (spread > 0.1 ? 0.5 : 0), rank, done }));
 	}
 
 	function update(dt: number, spot: Spot, shake: number) {
@@ -105,18 +115,32 @@ export function createTables(set: ReturnType<typeof decor>, reduced: boolean, on
 		});
 
 		// Race: the animals wait on the line, run with the lead changing hands, and finish in the order drawn.
-		set.course.runners.forEach(({ g, legs }, i) => {
+		const { mark } = set.course;
+		spread += ((parading && !raceRun && !lanes ? 1 : 0) - spread) * (reduced ? 1 : 1 - Math.exp(-dt * 6));
+		set.course.runners.forEach(({ g, legs, height }, i) => {
 			let p = lanes?.[i] ?? 0;
 			let running = false;
 			if (raceRun) {
-				const k = Math.min(1, (time - raceRun.start) / RACE);
+				const k = Math.min(1, Math.max(0, time - raceRun.start) / RACE);
 				const own = Math.min(1, k / (0.78 + raceRun.rank[i] * 0.07));
 				p = placed(raceRun.rank)[i] * own + 0.07 * Math.sin(k * 10 + i * 2.1) * Math.sin(own * Math.PI);
-				running = own < 1;
+				running = k > 0 && own < 1;
 			}
-			g.position.set((i - 1.5) * LANE, 0.71 + (running ? Math.abs(Math.sin(time * 13 + i)) * 0.05 : spot === 'course' ? 0 : Math.abs(Math.sin(time * 2 + i)) * 0.015 * calm), 2.6 - p * 5.4);
+			const [x, z] = [(i - 1.5) * LANE, 2.6 - p * 5.4];
+			g.position.set(x - x * spread, 0.71 + (running ? Math.abs(Math.sin(time * 13 + i)) * 0.05 : spot === 'course' ? 0 : Math.abs(Math.sin(time * 2 + i)) * 0.015 * calm), z + ((1.5 - i) * ROW - z) * spread);
+			g.rotation.y = Math.PI - spread * TURN;
 			legs.forEach((leg, n) => (leg.rotation.x = running ? Math.sin(time * 20 + n * Math.PI) * 0.7 : 0));
+			// The one bet on stands a little taller, and its arrow follows it down the track.
+			g.scale.setScalar(1.5 * (i === chosen ? 1.12 : 1));
+			if (i === chosen) {
+				mark.chosen.position.set(g.position.x, 0.716, g.position.z);
+				mark.arrow.position.set(g.position.x, g.position.y + height * 1.12 + 0.06 + Math.sin(time * 5) * 0.04 * calm, g.position.z);
+				mark.arrow.rotation.y = time * 2 * calm;
+			}
+			if (i === hinted) mark.hover.position.set(g.position.x, 0.714, g.position.z);
 		});
+		mark.chosen.visible = mark.arrow.visible = chosen !== null;
+		mark.hover.visible = hinted !== null && hinted !== chosen && !raceRun;
 		if (raceRun && time - raceRun.start >= RACE) {
 			const { rank, done } = raceRun;
 			lanes = placed(rank);
@@ -127,5 +151,5 @@ export function createTables(set: ReturnType<typeof decor>, reduced: boolean, on
 		set.signs.forEach((s, i) => s.material.color.setScalar(2.2 + Math.sin(time * 1.3 + i * 2.1) * 0.25 * calm));
 	}
 
-	return { spinTo, pull, race, lineUp: () => (lanes = null), update };
+	return { spinTo, pull, race, lineUp: () => (lanes = null), parade: (on: boolean) => (parading = on), hint: (n: number | null) => (hinted = n), choose: (n: number | null) => (chosen = n), update };
 }

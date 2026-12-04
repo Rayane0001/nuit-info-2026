@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { animal } from './animaux.ts';
 import { ANIMAUX } from './course.ts';
 import { BLOCK, BRASS, FELT, NEON, PAPER, block, glow, inked, matte, sign } from './matiere.ts';
 import { ORDER, couleur } from './roue.ts';
@@ -192,56 +193,6 @@ export function machine() {
 	return { g, reels, arm };
 }
 
-/** A figurine built from a few blocks, facing +z, in the coat its animal really wears. `legs` swing when it runs. */
-function animal(id: (typeof ANIMAUX)[number]['id']) {
-	const g = new THREE.Group();
-	const legs: THREE.Mesh[] = [];
-	const add = (w: number, h: number, d: number, x: number, y: number, z: number, hex: number, tilt = 0) => {
-		const m = block(w, h, d, x, y, z, matte(hex));
-		m.rotation.x = tilt;
-		g.add(m);
-		return m;
-	};
-	const four = (w: number, h: number, x: number, front: number, back: number, hex: number) => {
-		for (const [sx, z] of [[-1, front], [1, front], [-1, back], [1, back]]) legs.push(add(w, h, w, sx * x, h / 2, z, hex));
-	};
-	if (id === 'cheval') {
-		const [bay, mane] = [0x8a4f26, 0x241408];
-		add(0.13, 0.14, 0.36, 0, 0.31, 0, bay);
-		four(0.04, 0.25, 0.045, 0.14, -0.14, bay);
-		add(0.07, 0.2, 0.08, 0, 0.44, 0.18, bay, 0.55);
-		add(0.07, 0.08, 0.16, 0, 0.53, 0.27, bay, 0.25);
-		add(0.025, 0.18, 0.04, 0, 0.47, 0.13, mane, 0.55);
-		add(0.03, 0.18, 0.03, 0, 0.28, -0.2, mane, -0.35);
-	} else if (id === 'levrier') {
-		const [grey, muzzle] = [0xa3a19c, 0x6a6864];
-		add(0.09, 0.1, 0.34, 0, 0.25, 0, grey);
-		four(0.028, 0.2, 0.03, 0.14, -0.14, grey);
-		add(0.05, 0.12, 0.06, 0, 0.33, 0.17, grey, 0.7);
-		add(0.055, 0.055, 0.15, 0, 0.38, 0.26, muzzle, 0.1);
-		add(0.018, 0.16, 0.018, 0, 0.24, -0.21, muzzle, -0.9);
-	} else if (id === 'lievre') {
-		const [tawny, tail] = [0xc49a5e, 0xf5f0e6];
-		add(0.1, 0.11, 0.2, 0, 0.14, 0, tawny);
-		for (const x of [-0.045, 0.045]) legs.push(add(0.035, 0.1, 0.035, x, 0.05, 0.07, tawny), add(0.045, 0.09, 0.12, x, 0.045, -0.08, tawny));
-		add(0.085, 0.085, 0.1, 0, 0.24, 0.12, tawny);
-		for (const x of [-0.025, 0.025]) add(0.022, 0.15, 0.03, x, 0.35, 0.1, tawny, -0.2);
-		add(0.05, 0.05, 0.05, 0, 0.17, -0.12, tail);
-	} else {
-		const [shell, skin] = [0x4f8a4a, 0x8fae5d];
-		const dome = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), matte(shell));
-		dome.scale.set(1, 0.8, 1.25);
-		dome.position.y = 0.06;
-		g.add(inked(dome));
-		four(0.05, 0.07, 0.11, 0.12, -0.12, skin);
-		add(0.06, 0.06, 0.1, 0, 0.1, 0.22, skin);
-	}
-	g.scale.setScalar(1.3);
-	// The track runs toward −z.
-	g.rotation.y = Math.PI;
-	return { g, legs };
-}
-
 export const LANE = 0.36;
 export function course() {
 	const g = new THREE.Group();
@@ -271,13 +222,27 @@ export function course() {
 	flag.raycast = () => {};
 	g.add(arch, flag);
 	const runners = ANIMAUX.map((a, i) => {
-		const r = animal(a.id);
+		const r = animal(a.id, i + 1);
 		r.g.position.set((i - 1.5) * LANE, 0.71, 2.6);
 		r.g.userData = { part: 'coureur', n: i };
 		g.add(r.g);
 		return r;
 	});
-	return { g, runners };
+	// What points at an animal: a ring of light under the one looked at, a brighter one and an arrow for the one bet on.
+	const ring = (hex: number, gain: number) => {
+		const m = new THREE.Mesh(new THREE.RingGeometry(0.19, 0.25, 32), glow(hex, gain));
+		m.rotation.x = -Math.PI / 2;
+		m.visible = false;
+		m.raycast = () => {};
+		return m;
+	};
+	const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.17, 4), glow(NEON, 2));
+	arrow.rotation.x = Math.PI;
+	arrow.visible = false;
+	arrow.raycast = () => {};
+	const mark = { hover: ring(PAPER, 1.4), chosen: ring(BRASS, 2.4), arrow };
+	g.add(mark.hover, mark.chosen, arrow);
+	return { g, runners, mark };
 }
 
 /** A half-moon table against the wall: the bank behind its straight edge, the visitor in front of the curve. */

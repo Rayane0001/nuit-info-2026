@@ -318,6 +318,16 @@ Retour de Mirac après essai : les tables détournées étaient trop expliquées
 - **Détournement gardé.** L'enjeu est un souvenir du musée et non de l'argent ; le casino affiche ce que la maison garde (roulette 2,7 %, machine 4 %, course 4 à 12 %, blackjack conseillé environ 1,2 % mesuré sur 400 000 mains simulées avec le moteur du jeu) ; les tables détournées `/hasards/dates` et `/hasards` restent liées depuis la carte d'accueil.
 - **Limites connues.** Le conseil du blackjack est une table de décision (stratégie de base, sans partage ni abandon), pas un modèle de langage. Le modèle en direct ne joue plus dans la salle 3D, seulement à `/hasards/dates`.
 
+## 17. Version 8 : mise, tapis et course plus lisibles (4 déc., 1 h 45)
+
+Retour de Mirac après essai : la mise n'était ni belle ni pratique, la roulette changeait d'interface quand on cliquait « Pair », le choix de l'animal n'était pas évident, et la piste ne se laissait pas aborder depuis le départ.
+
+- **Règle retenue pour toutes les tables.** Rien ne change de place ni de nom pendant qu'on joue : tous les boutons d'une table sont présents dès l'arrivée, ils s'activent ou se grisent. « Quitter » et « Règles » montent dans la barre du haut.
+- **Mise.** Quatre jetons de casino (5, 10, 25, 50) au lieu d'un compteur à flèches : on prend le jeton, il se soulève et se cercle ; `←` `→` restent. Un jeton que la pile ne peut pas payer se grise.
+- **Roulette.** Un tapis de vraie table : le zéro, trois rangées de douze numéros, six chances simples (`1` à `6`). On clique une case, le jeton s'y pose avec son montant. Le numéro sorti et les chances gagnantes se cerclent de laiton. Les mises restent sur le tapis pour le coup suivant (si la pile peut les payer), « Effacer » ou `Retour arrière` les retire. La caméra remonte la roue dans ce que le tapis laisse libre.
+- **Course.** On s'assoit depuis tout le tour de la piste. Animaux refaits (cheval bai à crinière et balzanes noires, lévrier gris, lièvre fauve aux oreilles à pointe noire, tortue verte à écailles), dossard numéroté sur chacun. Pendant le choix ils se présentent en rang, tournés vers le visiteur, dans l'ordre des quatre fiches de pari ; survoler une fiche ou un animal l'éclaire d'un anneau, l'animal choisi grandit et porte une flèche, sa fiche écrit « Votre pari ». Au départ ils prennent leur couloir et la caméra recule sur toute la piste.
+- **Écarté.** Maestro pour les tests : outil pensé pour les applications mobiles, il demande une machine Java et ne ferait pas gagner de temps sur une suite Playwright qui joue les 44 scénarios en une minute.
+
 ## Sources consultées (3 déc. 2026)
 
 - [Timeline, présentation du jeu (Université de Tulsa)](https://utulsa.edu/news/timeline-board-game/) et [mécanique de Timeline (Programming Historian)](https://programminghistorian.org/en/lessons/designing-a-timeline-tabletop-simulator)

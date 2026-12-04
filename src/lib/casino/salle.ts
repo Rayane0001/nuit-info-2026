@@ -133,6 +133,10 @@ export function createSalle({ reduced, light, onson, onnear }: SalleOptions) {
 	let jumps = 0;
 	let shake = 0;
 	let reach: Lieu | null = null;
+	/** The table in play asked for its close shot. */
+	let close = false;
+	/** How much of the picture's height the table's buttons cover, from the bottom. */
+	let cover = 0;
 
 	function setVue(vue: Vue) {
 		vues.set(vue);
@@ -367,7 +371,7 @@ export function createSalle({ reduced, light, onson, onnear }: SalleOptions) {
 		(wave.material as THREE.MeshBasicMaterial).opacity = 1 - ripple;
 
 		shake = Math.max(0, shake - dt * 0.35);
-		vues.update(dt, { ...who, bob: moving ? Math.abs(Math.sin(hop)) * 0.04 * calm : 0 }, spot, seated, shake);
+		vues.update(dt, { ...who, bob: moving ? Math.abs(Math.sin(hop)) * 0.04 * calm : 0 }, spot, seated, shake, close, cover);
 	}
 
 	function dispose() {
@@ -401,6 +405,21 @@ export function createSalle({ reduced, light, onson, onnear }: SalleOptions) {
 		pull: tables.pull,
 		race: tables.race,
 		lineUp: tables.lineUp,
+		/** The race points at an animal: the one looked at, the one bet on, and frames the starting line while the visitor chooses. */
+		montrer: tables.hint,
+		choisir: tables.choose,
+		zoom(on: boolean) {
+			close = on;
+			tables.parade(on);
+		},
+		covered: (part: number) => void (cover = part),
+		/** The pointer moves over the room: is there something to click, and which animal does it light. */
+		hover(x: number, y: number) {
+			const hit = pick(x, y);
+			const part = hit && hit.lieu === spot ? hit.part : null;
+			if (spot === 'course') tables.hint(part?.kind === 'coureur' ? part.n : null);
+			return part !== null || (hit !== null && hit.lieu !== spot);
+		},
 		/** The hands on the table the visitor sits at: the blackjack table, or the Gardien's desk. */
 		cards(joueur: Carte[], banque: Carte[], cachee: boolean) {
 			if (spot === 'coffre') cartes.place(ambiance.counter, 0.85);

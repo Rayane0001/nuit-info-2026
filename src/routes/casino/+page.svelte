@@ -47,6 +47,9 @@
 	const lues = new Set<Jeu>();
 	/** The memory is bought back and the visitor chose to keep playing. */
 	let suite = $state(false);
+	/** Heights of the picture and of the table's buttons over its foot. */
+	let haut = $state(0);
+	let pied = $state(0);
 	/** The four walking keys as this keyboard prints them. */
 	let keys = $state('ZQSD / WASD');
 	const roaming = $derived(spot === 'entree');
@@ -85,6 +88,8 @@
 	// The desk opens when the visitor can pay, and stays open while they sit at it.
 	$effect(() => partie.salle?.guichet((partie.pret || spot === 'coffre') && !partie.rachete));
 	$effect(() => void (partie.pause = regles !== null));
+	// The camera is told how much of the picture the table's buttons cover, and keeps the table above them.
+	$effect(() => partie.salle?.covered(roaming || carton || !haut ? 0 : pied / haut));
 
 	function enter() {
 		entered = true;
@@ -162,7 +167,7 @@
 <svelte:window onkeydown={key} onclick={relache} />
 
 <main class="salle">
-	<div class="plateau">
+	<div class="plateau" bind:clientHeight={haut}>
 		<div class="scene">
 			{#if Scene}
 				<Scene {reduced} {libre} onson={(kind) => sound.play(kind)} onready={ready} onpick={picked} onnear={(lieu) => (near = lieu)} onuse={use} onview={cycle} onleave={leave} onlock={(on) => (locked = on)} onlost={lost} />
@@ -173,11 +178,16 @@
 
 		<div class="hud">
 			<Compteur {partie} />
-			<p class="mono outils">
-				<a class="label-btn" href="/">← Couloir</a>
+			<p class="mono outils" class:assis={!roaming && !carton}>
+				{#if !roaming && !carton}
+					<!-- Leaving and the rules sit with the way out, at the top: the foot of the picture is left to the game. -->
+					<button class="label-btn" disabled={partie.busy} onclick={leave}>{#if !tactile}<kbd>Échap</kbd>{/if} Quitter <span class="long">la table</span></button>
+					<button class="label-btn" onclick={() => (regles = spot as Jeu)}>{#if !tactile}<kbd>R</kbd>{/if} Règles</button>
+				{/if}
+				<a class="label-btn marche" href="/">← Couloir</a>
 				<button class="label-btn" aria-pressed={sound.on} onclick={() => sound.toggle()}>Son</button>
 				{#if webgl === 'ok'}
-					<button class="label-btn" onclick={cycle} aria-label="Changer de vue, touche V. Vue actuelle : {VUES[vue]}">{VUES[vue]}</button>
+					<button class="label-btn marche" onclick={cycle} aria-label="Changer de vue, touche V. Vue actuelle : {VUES[vue]}">{VUES[vue]}</button>
 				{/if}
 			</p>
 		</div>
@@ -227,7 +237,7 @@
 					</div>
 				</div>
 			{:else}
-				<section class="jeu" aria-label={LIEUX[spot as Jeu]}>
+				<section class="jeu" aria-label={LIEUX[spot as Jeu]} bind:clientHeight={pied}>
 					{#key partie.seed}
 						{#if spot === 'roulette'}
 							<JeuRoulette {partie} />
@@ -239,10 +249,6 @@
 							{#key spot}<JeuBlackjack {partie} duel={spot === 'coffre'} />{/key}
 						{/if}
 					{/key}
-					<div class="barre communs">
-						<button class="label-btn" onclick={() => (regles = spot as Jeu)}><kbd>R</kbd> Règles</button>
-						<button class="label-btn" disabled={partie.busy} onclick={leave}>{#if !tactile}<kbd>Échap</kbd>{/if} Quitter la table</button>
-					</div>
 				</section>
 			{/if}
 		</div>

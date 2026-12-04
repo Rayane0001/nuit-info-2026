@@ -58,7 +58,20 @@
 	.label-btn.accent strong {
 		color: inherit;
 	}
-	.communs {
-		font-size: 0.85em;
+	/* On a phone the tools keep to one or two short lines: the table needs the top of the picture. */
+	@media (max-width: 44rem) {
+		.outils {
+			gap: 0.35rem;
+		}
+		.outils .label-btn {
+			padding: 0.4em 0.6em;
+			font-size: 0.68rem;
+			letter-spacing: 0.03em;
+		}
+		/* Seated, the way out of the room and the choice of view wait for the visitor to stand up: the table needs the room. */
+		.outils .long,
+		.outils.assis .marche {
+			display: none;
+		}
 	}
 }

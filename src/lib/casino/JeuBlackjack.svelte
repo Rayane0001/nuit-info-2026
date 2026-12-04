@@ -153,17 +153,15 @@
 </p>
 {#if avis}<p class="avis" aria-live="polite">{avis}</p>{/if}
 {#if !duel && suivi.demandes && phase === 'mise'}<p class="mono suivi">Conseils de l'IA suivis : {suivi.suivis} sur {suivi.demandes}</p>{/if}
+<!-- Every button keeps its place from the deal to the last card: only what can be pressed changes. -->
 <div class="barre">
-	{#if phase === 'mise'}
-		{#if !duel}<Mise {partie} />{/if}
-		<button class="label-btn accent" disabled={partie.busy || ferme || partie.rachete} onclick={distribuer}><kbd>Espace</kbd> {duel ? (manches.moi || manches.lui ? 'Manche suivante' : 'Défier le Gardien') : 'Distribuer'}</button>
-	{:else}
-		<button class="label-btn accent" disabled={phase !== 'joueur'} onclick={() => jouer('tirer')}><kbd>T</kbd> Tirer</button>
-		<button class="label-btn" disabled={phase !== 'joueur'} onclick={() => jouer('rester')}><kbd>S</kbd> Rester</button>
-		{#if !duel}
-			<button class="label-btn" disabled={!peutDoubler} onclick={() => jouer('doubler')}><kbd>D</kbd> Doubler</button>
-			<button class="label-btn" disabled={phase !== 'joueur'} onclick={demander}><kbd>C</kbd> Conseil de l'IA</button>
-		{/if}
+	{#if !duel}<Mise {partie} fige={phase !== 'mise' || partie.busy} />{/if}
+	<button class="label-btn" class:accent={phase === 'mise'} disabled={phase !== 'mise' || partie.busy || ferme || partie.rachete} onclick={distribuer}><kbd>Espace</kbd> {duel ? (manches.moi || manches.lui ? 'Manche suivante' : 'Défier le Gardien') : 'Distribuer'}</button>
+	<button class="label-btn" class:accent={phase === 'joueur'} disabled={phase !== 'joueur'} onclick={() => jouer('tirer')}><kbd>T</kbd> Tirer</button>
+	<button class="label-btn" disabled={phase !== 'joueur'} onclick={() => jouer('rester')}><kbd>S</kbd> Rester</button>
+	{#if !duel}
+		<button class="label-btn" disabled={!peutDoubler} onclick={() => jouer('doubler')}><kbd>D</kbd> Doubler</button>
+		<button class="label-btn" disabled={phase !== 'joueur'} onclick={demander}><kbd>C</kbd> Conseil de l'IA</button>
 	{/if}
 </div>
 
