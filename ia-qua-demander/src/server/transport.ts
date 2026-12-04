@@ -7,11 +7,15 @@ import { billetSchema, boundedRequest, checkOrigin } from '../security/http.ts';
 import { museumServer } from './museum.ts';
 
 const journalCall = z.object({
+	jsonrpc: z.literal('2.0'),
+	id: z.union([z.string(), z.number()]),
 	method: z.enum(['tools/call', 'prompts/get']),
 	params: z.object({ name: z.string(), arguments: z.object({ billet: billetSchema }) })
 });
 const labels = new Map([
 	['parcourir_collection', 'Consultation de la collection.'],
+	['lire_cartel', 'Lecture d’un cartel.'],
+	['consulter_registre', 'Consultation du registre public.'],
 	['etat_de_la_visite', 'Consultation de la visite.'],
 	['proposer_mise', 'Demande de proposition au Cabinet.'],
 	['visite_guidee', 'Demande de visite guidée.']

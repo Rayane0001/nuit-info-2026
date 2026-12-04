@@ -23,7 +23,7 @@ const origin = 'https://musee.example';
 let testDb: ReturnType<typeof testDatabase>;
 let visit: Awaited<ReturnType<typeof createVisit>>;
 
-function event(
+function event<T extends RequestEvent>(
 	path: string, { cookie, from = origin, body, type = 'application/json', id }: {
 		cookie?: string; from?: string; body?: object; type?: string; id?: string;
 	} = {}
@@ -34,7 +34,7 @@ function event(
 		headers: { origin: from, 'content-type': type },
 		body: body ? JSON.stringify(body) : undefined
 	});
-	return { url, request, params: { id }, cookies: { get: () => cookie }, getClientAddress: () => '127.0.0.1' } as unknown as RequestEvent;
+	return { url, request, params: { id }, cookies: { get: () => cookie }, getClientAddress: () => '127.0.0.1' } as unknown as T;
 }
 
 function decision(

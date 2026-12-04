@@ -57,7 +57,7 @@ export async function decide(
 	for (;;) {
 		const places = await stakes(db, visit);
 		const now = Date.now();
-		const available = souvenirs(visit, places, now).find((s) => s.id === row.memory_id)?.statut !== 'efface';
+		const available = souvenirs(visit, places, now).some(({ id, statut }) => id === row.memory_id && statut !== 'efface');
 		const raison = input.decision === 'refuser' ? undefined
 			: places.some(({ jeton }) => jeton === row.jeton) ? 'Ce jeton a déjà été misé.'
 			: available ? undefined : 'Ce souvenir s’est effacé.';
