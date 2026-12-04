@@ -124,7 +124,7 @@
 	{/if}
 	<header class="hero" class:compact={phase === 'visite'}>
 		<p class="mono muted">Cabinet du Conservateur · défi « IA qu'à demander »</p>
-		<h1>Votre IA visite le musée.<br />Seul ce navigateur peut signer.</h1>
+		<h1>Votre IA visite le musée.<br />Seul ce navigateur peut approuver.</h1>
 		<p class="lead">
 			Une IA branchée sur le musée peut lire chaque cartel et proposer ses trois mises. Aucune n'entre au registre sans une approbation donnée depuis ce navigateur, sur cette page.
 		</p>
