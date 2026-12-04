@@ -54,6 +54,12 @@ test('jury path: the 3D hall → inventory of 8 objects → the pawn walks over 
 	await expect(page.getByText(/^Passeport · 1 \/ 4 tampons$/)).toBeVisible();
 	for (const door of ['Salle des hasards heureux', 'Récolement', 'Boutique du musée']) await expect(page.getByRole('link', { name: door })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Salle des hasards heureux' })).toHaveAttribute('href', '/casino');
+
+	// The ticket is handed over inside the museum: the visit goes on behind it, and the ticket stays one button away.
+	await page.getByRole('button', { name: /Continuer la visite/ }).click();
+	await expect(page.getByText(/Visite libre/)).toBeVisible();
+	await page.getByRole('button', { name: 'Billet', exact: true }).click();
+	await expect(page.locator('.sceau')).toBeVisible();
 	noErrors();
 });
 

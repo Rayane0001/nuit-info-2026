@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { createCommande } from '#lib/casino/commande.ts';
 import { FRAME_UNITS, GHOST_UNITS, HAND_UNITS, drawFrame, drawGhost, drawHand } from '#lib/gallery-textures.ts';
-import { BRASS, INK, PAPER, VERMILION, block, createDecor, inked, matte } from './decor.ts';
-import { GAP_Z, HALL_X, HALL_Z, SPAWN, frameX, gapX, inCorridorZone, memoryX, memoryZ, move, reach, route, standFor, type Layout, type Reach } from './plan.ts';
+import { BRASS, INK, VERMILION, block, createDecor, inked, matte } from './decor.ts';
+import { beacon, createGuide } from './guide.ts';
+import { DOORS, GAP_Z, HALL_X, HALL_Z, SPAWN, frameX, gapX, inCorridorZone, memoryX, memoryZ, move, reach, route, standFor, type Layout, type Reach } from './plan.ts';
 import { pool } from './ornements.ts';
 import { MEMORY_PX, drawMemory, type MemoryCard } from './textures.ts';
+import { createVisiteur } from './visiteur.ts';
 
 type Item = { id: string; year: number; title: string; kind: 'reussite' | 'nuit'; verdict?: boolean };
 export type WorldState = {
@@ -13,11 +15,15 @@ export type WorldState = {
 	current: { id: string; title: string; kind: 'reussite' | 'nuit' } | null;
 	ink: number;
 	lineOpen: boolean;
+	/** The frames can be read: the inventory is over. */
+	read: boolean;
+	/** What the arrows on the floor lead to. */
+	guide: 'gaps' | 'line' | 'memories' | null;
 	memories: (MemoryCard & { id: string })[];
 };
 export type WorldEvents = { reach(r: Reach): void; use(r: NonNullable<Reach>): void; zone(corridor: boolean): void };
 
-const SPEED = 3.6, FRAME_W = 1.4, FRAME_H = 1.87, FRAME_Y = 2.05;
+const EASEL = 0x4a372a, SPEED = 3.6, FRAME_W = 1.4, FRAME_H = 1.87, FRAME_Y = 2.05;
 const lerp = THREE.MathUtils.lerp;
 const same = (a: Reach, b: Reach) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -50,34 +56,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 	});
 	scene.add(root);
 
-	// The visitor: a paper pawn wearing the museum's red pastille.
-	const pawn = new THREE.Group();
-	// The visitor stays clean paper: no hatching on the one thing the eye follows.
-	const skin = new THREE.MeshLambertMaterial({ color: PAPER });
-	const body = inked(new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.5, 6, 16), skin));
-	body.position.y = 0.55;
-	const head = inked(new THREE.Mesh(new THREE.SphereGeometry(0.25, 20, 14), skin));
-	head.position.y = 1.2;
-	const pastille = new THREE.Mesh(new THREE.CircleGeometry(0.08, 16), new THREE.MeshBasicMaterial({ color: VERMILION }));
-	pastille.position.set(0, 0.7, 0.275);
-	// A vermilion beret, tilted: the visitor is an artist of their own museum.
-	const beret = new THREE.Mesh(new THREE.SphereGeometry(0.27, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), matte(VERMILION));
-	beret.scale.y = 0.42;
-	beret.position.set(0.03, 1.36, -0.02);
-	beret.rotation.z = -0.28;
-	const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.07, 6), matte(INK));
-	stalk.position.y = 0.27;
-	beret.add(stalk);
-	pawn.add(body, head, pastille, beret);
-	for (const x of [-0.09, 0.09]) {
-		const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), matte(INK));
-		eye.position.set(x, 1.24, 0.22);
-		pawn.add(eye);
-	}
+	const visiteur = createVisiteur(), pawn = visiteur.group;
 	const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.38, 20), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: 0.18, depthWrite: false }));
 	shadow.rotation.x = -Math.PI / 2;
 	scene.add(pawn, shadow);
-	const who = { x: SPAWN[0], z: SPAWN[1], yaw: Math.PI, bob: 0 };
+	const who = { x: SPAWN[0], z: SPAWN[1], yaw: Math.PI };
 
 	// The object carried over the pawn's head, with its ink running out underneath.
 	const handTex = canvasTex(HAND_UNITS[0], HAND_UNITS[1]);
@@ -90,10 +73,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 	let handKey = '';
 
 	// The timeline: one frame per item, sliding along the north wall as the frise grows.
-	type Frame = { group: THREE.Group; tex: THREE.CanvasTexture; key: string; x: number; flying: number };
+	type Frame = { group: THREE.Group; plate: THREE.Mesh; tex: THREE.CanvasTexture; key: string; x: number; flying: number };
 	const frames = new Map<string, Frame>();
 	const frameGeo = new THREE.PlaneGeometry(FRAME_W, FRAME_H), boxGeo = new THREE.BoxGeometry(FRAME_W + 0.12, FRAME_H + 0.12, 0.08);
-	const frameAt = (item: Item, x: number) => {
+	const frameAt = (item: Item, x: number, index: number) => {
 		let f = frames.get(item.id);
 		if (!f) {
 			const tex = canvasTex(FRAME_UNITS[0] * 0.75, FRAME_UNITS[1] * 0.75);
@@ -108,12 +91,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 			floorPool.position.set(0, -FRAME_Y + 0.02, 0.9);
 			group.add(wash, floorPool, inked(new THREE.Mesh(boxGeo, matte(INK))), plate, block(0.7, 0.05, 0.12, 0, FRAME_H / 2 + 0.16, 0.08, BRASS));
 			scene.add(group);
-			f = { group, tex, key: '', x, flying: frames.size >= 2 && !opts.reduced ? 1 : 0 };
+			f = { group, plate, tex, key: '', x, flying: frames.size >= 2 && !opts.reduced ? 1 : 0 };
 			if (f.flying) group.position.set(who.x, 2.2, who.z);
 			else group.position.set(x, FRAME_Y, -HALL_Z + 0.06);
 			frames.set(item.id, f);
 		}
 		f.x = x;
+		f.plate.userData = { kind: 'frame', index };
 		const key = `${item.year}|${item.title}|${item.verdict}|${fontsReady}`;
 		if (key !== f.key) {
 			f.key = key;
@@ -125,6 +109,14 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		}
 	};
 
+	const guide = createGuide(), marks: THREE.Mesh[] = [];
+	scene.add(guide.arrows);
+	for (const d of DOORS) {
+		const mark = beacon(BRASS);
+		mark.position.set(-HALL_X + 0.7, 3.2, d.z);
+		marks.push(mark);
+		scene.add(mark);
+	}
 	// Open gaps: a dashed vermilion slot on the wall and a ring on the floor where to stand.
 	const ghostTex = canvasTex(GHOST_UNITS[0] / 2, GHOST_UNITS[1] / 2);
 	const slots = Array.from({ length: 3 }, () => {
@@ -140,14 +132,17 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		const hit = new THREE.Mesh(new THREE.CircleGeometry(0.75, 20), new THREE.MeshBasicMaterial({ visible: false }));
 		hit.rotation.x = -Math.PI / 2;
 		hit.position.copy(ring.position);
-		group.add(dash, ghost, ring, hit);
+		const mark = beacon();
+		mark.position.set(0, FRAME_H / 2 + 0.5, 0.2);
+		marks.push(mark);
+		group.add(dash, ghost, ring, hit, mark);
 		group.visible = false;
 		scene.add(group);
 		return { group, ghost, ring, hit, gap: 0 };
 	});
 
 	// The memories of 2046 along the corridor, each under its own lamp.
-	const memories = new Map<string, { tex: THREE.CanvasTexture; key: string; lamp: THREE.Mesh; chips: THREE.Group; plate: THREE.Mesh; glow: THREE.Mesh }>();
+	const memories = new Map<string, { tex: THREE.CanvasTexture; key: string; lamp: THREE.Mesh; chips: THREE.Group; plate: THREE.Mesh; glow: THREE.Mesh; mark: THREE.Mesh }>();
 	const chipGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.04, 20);
 	const ensureMemory = (m: WorldState['memories'][number], i: number) => {
 		let e = memories.get(m.id);
@@ -159,17 +154,23 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 			const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.6), new THREE.MeshBasicMaterial({ map: tex }));
 			plate.position.z = 0.05;
 			plate.userData = { kind: 'memory', id: m.id };
+			const mark = beacon();
+			mark.position.set(0, 1.55, 0.1);
+			marks.push(mark);
 			const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff1cf }));
 			lamp.position.set(0, 1.12, 0.25);
 			const chips = new THREE.Group();
 			chips.position.set(0, -1.02, 0.25);
-			g.add(inked(new THREE.Mesh(new THREE.BoxGeometry(1.32, 1.72, 0.08), matte(INK))), plate, lamp, block(0.9, 0.05, 0.36, 0, -1.08, 0.18, BRASS), chips);
+			// Each memory stands on a wooden easel, so it reads as a picture and not as a piece of wall.
+			const rear = block(0.06, 2.68, 0.06, 0, -0.52, -0.27, EASEL);
+			rear.rotation.x = 0.14;
+			g.add(inked(new THREE.Mesh(new THREE.BoxGeometry(1.32, 1.72, 0.08), matte(INK))), plate, lamp, mark, block(0.06, 2.9, 0.06, -0.52, -0.4, -0.08, EASEL), block(0.06, 2.9, 0.06, 0.52, -0.4, -0.08, EASEL), rear, block(1.3, 0.06, 0.2, 0, -0.9, 0.1, EASEL), chips);
 			g.position.set(memoryX(i), 1.85, z + inward * 0.45);
 			g.rotation.y = face;
 			const glow = pool(1.8, 1.8, 0.5);
 			glow.position.set(memoryX(i), 0.02, z + inward * 0.9);
 			scene.add(g, glow);
-			e = { tex, key: '', lamp, chips, plate, glow };
+			e = { tex, key: '', lamp, chips, plate, glow, mark };
 			memories.set(m.id, e);
 		}
 		const key = `${m.alive}|${m.jetons}|${fontsReady}`;
@@ -189,13 +190,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 
 	let fontsReady = false;
 	let state: WorldState | null = null;
-	let layout: Layout = { count: 2, open: [], lineOpen: false, memories: [] };
+	let layout: Layout = { count: 2, open: [], lineOpen: false, read: false, memories: [] };
 	function update(s: WorldState) {
 		state = s;
-		layout = { count: s.timeline.length, open: s.open, lineOpen: s.lineOpen, memories: s.memories.map((m) => ({ id: m.id, wall: m.wall, alive: m.alive })) };
+		layout = { count: s.timeline.length, open: s.open, lineOpen: s.lineOpen, read: s.read, memories: s.memories.map((m) => ({ id: m.id, wall: m.wall, alive: m.alive })) };
 		const ids = new Set(s.timeline.map((t) => t.id));
 		for (const [id, f] of frames) if (!ids.has(id)) (scene.remove(f.group), f.tex.dispose(), frames.delete(id));
-		s.timeline.forEach((item, i) => frameAt(item, frameX(i, s.timeline.length)));
+		s.timeline.forEach((item, i) => frameAt(item, frameX(i, s.timeline.length), i));
 		slots.forEach((sl, k) => {
 			const g = s.open[k];
 			sl.group.visible = g !== undefined;
@@ -213,6 +214,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		}
 		rope.visible = !s.lineOpen;
 		s.memories.forEach(ensureMemory);
+		for (const m of s.memories) memories.get(m.id)!.mark.visible = m.alive && s.guide === 'memories';
 	}
 	document.fonts?.ready.then(() => ((fontsReady = true), state && update(state)));
 
@@ -269,7 +271,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		const fx = -Math.sin(heading), fz = -Math.cos(heading), rx = -fz, rz = fx;
 		let up = o.forward + stick.y, side = o.strafe + o.turn + stick.x;
 		const push = Math.hypot(up, side);
-		let dx = 0, dz = 0;
+		let dx = 0, dz = 0, moved = 0;
 		if (push > 0.05) {
 			intro = 0;
 			legs = [];
@@ -286,10 +288,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 			const [nx, nz] = move(who.x, who.z, dx, dz, layout.lineOpen);
 			if (nx === who.x && nz === who.z) legs = [];
 			who.yaw = Math.atan2(nx - who.x, nz - who.z);
+			moved = Math.hypot(nx - who.x, nz - who.z);
 			[who.x, who.z] = [nx, nz];
-			who.bob += dt * 14;
-		} else who.bob = 0;
-		pawn.position.set(who.x, Math.abs(Math.sin(who.bob)) * 0.08, who.z);
+		}
+		pawn.position.set(who.x, 0, who.z);
 		pawn.rotation.y = lerp(pawn.rotation.y, pawn.rotation.y + Math.atan2(Math.sin(who.yaw - pawn.rotation.y), Math.cos(who.yaw - pawn.rotation.y)), Math.min(1, dt * 12));
 		shadow.position.set(who.x, 0.01, who.z);
 
@@ -302,8 +304,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		}
 		if (inCorridorZone(who.x) !== corridor) ((corridor = !corridor), opts.on.zone(corridor));
 
-		const tall = camera.aspect < 1, back = tall ? 6.4 : 6.6, high = tall ? 5.4 : 5;
-		tmp.set(who.x - fx * back, high, who.z - fz * back);
+		// Between the corridor's tall walls the camera comes down and closer, to walk among the easels, and keeps to the middle so the easels already passed do not stand in front of the visitor.
+		const tall = camera.aspect < 1, inside = heading / (-Math.PI / 2), back = lerp(tall ? 6.4 : 6.6, 5.6, inside), high = lerp(tall ? 5.4 : 5, 3.9, inside);
+		tmp.set(who.x - fx * back, high, (who.z - fz * back) * lerp(1, 0.35, inside));
 		const ease = opts.reduced ? 1 : Math.min(1, dt * (intro > 0 ? 1.4 : 4));
 		intro = Math.max(0, intro - dt / 2.5);
 		camPos.lerp(tmp, ease);
@@ -311,10 +314,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		camera.position.copy(camPos);
 		camera.lookAt(camLook);
 
-		const carrying = state?.current && !inCorridorZone(who.x);
-		hand.visible = Boolean(carrying);
+		const carrying = Boolean(state?.current) && !inCorridorZone(who.x);
+		visiteur.pose(moved, carrying, dt, now);
+		hand.visible = carrying;
 		if (carrying) {
-			hand.position.set(who.x, 2.25 + Math.sin(now / 400) * 0.03, who.z);
+			hand.position.set(who.x, 2.45 + Math.sin(now / 400) * 0.03, who.z);
 			hand.quaternion.copy(camera.quaternion);
 			inkBar.scale.x = Math.max(0.001, state!.ink);
 			(inkBar.material as THREE.MeshBasicMaterial).color.setHex(state!.ink < 0.3 ? VERMILION : INK);
@@ -326,6 +330,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 			f.group.position.z = lerp(f.group.position.z, -HALL_Z + 0.06, k);
 			if (f.flying && Math.abs(f.group.position.z + HALL_Z) < 0.1) f.flying = 0;
 		}
+		for (const mk of marks) ((mk.position.y = (mk.userData.y ??= mk.position.y) + Math.sin(now / 260) * 0.08), (mk.rotation.y = now / 700));
+		const targets: [number, number][] = state?.guide === 'gaps' ? layout.open.map((gap) => standFor({ kind: 'gap', gap }, layout)) : state?.guide === 'line' ? [[HALL_X + 2.5, 0]] : [];
+		guide.trace(who.x, who.z, targets.filter(([tx, tz]) => Math.hypot(tx - who.x, tz - who.z) > 1.2), now);
 		for (const sl of slots) {
 			const on = sl.group.visible && here?.kind === 'gap' && here.gap === sl.gap;
 			sl.ghost.visible = on;

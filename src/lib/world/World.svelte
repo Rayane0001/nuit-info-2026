@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { memories, memoryById } from '#lib/collection.ts';
+	import { memories, memoryById, plaquesSource } from '#lib/collection.ts';
 	import { IDLE_MS } from '#lib/clock.ts';
 	import { ROUND } from '#lib/inventory.ts';
 	import { STAMPS } from '#lib/passport.svelte.ts';
 	import { sound } from '#lib/sound.svelte.ts';
 	import { Visit } from '#lib/visit.svelte.ts';
+	import Cartel from '#lib/components/Cartel.svelte';
 	import Ending from '#lib/components/Ending.svelte';
 	import Registre from '#lib/components/Registre.svelte';
 	import Manette from '#lib/casino/Manette.svelte';
@@ -30,7 +31,12 @@
 	let registre = $state(false);
 	let coached = $state(false);
 	let showEnding = $state(false);
+	let inCorridor = $state(false);
+	/** The frame on the wall whose cartel is being read. */
+	let reading = $state<number | null>(null);
 	let lastInput = Date.now();
+	// The first object waits for the visitor: its ink runs only once they have touched a key, or shown they will not.
+	let started = false, enteredAt = Date.now();
 
 	const score = $derived(visit.results.filter(Boolean).length);
 	const corridorOpen = $derived(visit.phase === 'souvenirs');
@@ -41,8 +47,19 @@
 			const g = here.gap;
 			return `Poser ici · entre ${inv.timeline[g - 1]?.year} et ${inv.timeline[g]?.year}`;
 		}
+		if (here.kind === 'frame') return `Lire le cartel · ${inv.timeline[here.index]?.year}`;
 		if (here.kind === 'door') return `Entrer · ${STAMPS[here.id]}`;
 		return corridorOpen && visit.unplaced ? `Miser un jeton · ${memoryById(here.id).title}` : null;
+	});
+	/** What to do now, in one sentence: the visitor is never left to guess. */
+	const objectif = $derived.by(() => {
+		if (visit.phase === 'fin') return 'Visite libre : lisez les cartels du mur, ou poussez une des trois portes, à gauche.';
+		if (corridorOpen) return visit.unplaced ? `Approchez un souvenir encore éclairé et misez dessus : ${visit.unplaced} jeton${visit.unplaced > 1 ? 's' : ''} à poser.` : 'Vos trois jetons sont posés : annoncez « Rien ne va plus ».';
+		if (visit.inventoryDone) return 'Suivez les flèches : franchissez la ligne rouge, à droite, vers 2046.';
+		return "Suivez une flèche : portez l'objet jusqu'à l'anneau rouge situé entre ses deux dates.";
+	});
+	$effect(() => {
+		if (here?.kind !== 'frame') reading = null;
 	});
 
 	$effect(() => {
@@ -52,6 +69,8 @@
 			current: inv.current && !visit.inventoryDone ? { id: inv.current.id, title: inv.current.title, kind: inv.current.kind } : null,
 			ink: inv.ink,
 			lineOpen: visit.inventoryDone,
+			read: visit.inventoryDone,
+			guide: inv.current && !visit.inventoryDone ? 'gaps' : visit.inventoryDone && visit.phase === 'expo' ? 'line' : corridorOpen && visit.unplaced ? 'memories' : null,
 			memories: cards
 		});
 	});
@@ -62,6 +81,7 @@
 	function use(r: NonNullable<Reach>) {
 		lastInput = Date.now();
 		if (r.kind === 'gap') inv.place(r.gap);
+		else if (r.kind === 'frame') reading = reading === r.index ? null : r.index;
 		else if (r.kind === 'door') goto(DOORS.find((d) => d.id === r.id)!.href);
 		else visit.place(r.id);
 	}
@@ -78,7 +98,7 @@
 		tactile = matchMedia('(pointer: coarse)').matches;
 		visit.start();
 		visit.resume(sessionStorage.getItem(VISIT_KEY));
-		const onInput = () => (lastInput = Date.now());
+		const onInput = () => ((lastInput = Date.now()), (started ||= !behind));
 		const events = ['keydown', 'pointerdown', 'touchstart'] as const;
 		for (const ev of events) addEventListener(ev, onInput, { passive: true });
 
@@ -93,13 +113,17 @@
 					on: {
 						reach: (r) => (here = r),
 						use,
-						zone: (inCorridor) => inCorridor && visit.inventoryDone && visit.crossLine()
+						zone: (corridor) => ((inCorridor = corridor), corridor && visit.inventoryDone && visit.crossLine())
 					}
 				});
 			});
 		} else ((webgl = 'absent'), (registre = true));
 
-		const drip = setInterval(() => !behind && !visit.frozen && visit.phase === 'expo' && inv.drain(100), 100);
+		const drip = setInterval(() => {
+			if (behind) return void (enteredAt = Date.now());
+			if (inv.step === 0 && !started && Date.now() - enteredAt < IDLE_MS) return;
+			if (!visit.frozen && visit.phase === 'expo') inv.drain(100);
+		}, 100);
 		// The guided visit: a judge who does nothing is walked over the line, then the house closes the bets.
 		const heartbeat = setInterval(() => {
 			if (behind || visit.frozen || !visit.inventoryDone || visit.phase === 'fin') return;
@@ -135,11 +159,16 @@
 			showEnding = true;
 			registre = false;
 			await tick();
-			document.getElementById('fin')?.focus();
+			document.getElementById('fin')?.focus({ preventScroll: true });
 		}, reduced || !world ? 0 : 1400);
 		const poll = setInterval(() => visit.refresh(), POLL_MS);
 		return () => (clearTimeout(show), clearInterval(poll));
 	});
+
+	function closeEnding() {
+		showEnding = false;
+		canvas?.focus();
+	}
 
 	function restart() {
 		sessionStorage.removeItem(VISIT_KEY);
@@ -174,6 +203,7 @@
 			{#if visit.phase === 'expo' && !visit.inventoryDone}
 				<button class="label-btn" aria-pressed={visit.frozen} onclick={() => (visit.frozen = !visit.frozen)}>Figer <span class="long">le temps</span></button>
 			{/if}
+			{#if visit.phase === 'fin' && !showEnding}<button class="label-btn accent" onclick={() => (showEnding = true)}>Billet</button>{/if}
 			<button class="label-btn" aria-pressed={sound.on} onclick={() => sound.toggle()}>Son</button>
 			<button class="label-btn" aria-expanded={registre} aria-controls="tiroir" onclick={() => (registre = !registre)}>Registre</button>
 		</div>
@@ -184,7 +214,20 @@
 		{#if visit.inventoryDone}Inventaire terminé : {score} / {ROUND} bien placés.{/if}
 	</p>
 
-	{#if visit.phase === 'expo'}
+	{#if reading !== null && inv.timeline[reading]}
+		{@const c = inv.timeline[reading]}
+		<section class="objet lecture" aria-label="Cartel">
+			{#if c.kind === 'reussite'}
+				<Cartel exhibit={c.exhibit} />
+			{:else}
+				<p class="mono kind">Nuit de l'Info · {c.year}</p>
+				<h2>{c.title}</h2>
+				<p>{c.plaque.participants ? `${c.plaque.participants} participants, ${c.plaque.teams} équipes : une nuit entière, du coucher au lever du soleil, pour y répondre.` : 'La 20ᵉ édition : celle de cette nuit.'}</p>
+				<a class="mono" href={plaquesSource} target="_blank" rel="noopener">Source : nuitdelinfo.com ↗</a>
+			{/if}
+			<button class="label-btn" onclick={() => (reading = null)}>Fermer</button>
+		</section>
+	{:else if visit.phase === 'expo'}
 		<section class="objet" aria-label="Objet à inventorier">
 			{#if !visit.inventoryDone && inv.current}
 				<p class="mono meta"><span>Objet {inv.step + 1} / {ROUND}</span><span>Série : {inv.streak}</span></p>
@@ -195,7 +238,7 @@
 				{:else}
 					<div class="encre" aria-hidden="true"><span style:transform="scaleX({inv.ink})" class:bas={inv.ink < 0.3}></span></div>
 				{/if}
-				{#if inv.step === 0 && !inv.pending}<p class="aide">Portez-le à sa date sur le mur, avant que l'encre ne s'efface. Une erreur efface un souvenir de 2046.</p>{/if}
+				{#if inv.step === 0 && !inv.pending}<p class="aide">Son encre s'efface : placez-le à temps. Une erreur efface un souvenir de 2046.</p>{/if}
 			{:else if visit.inventoryDone}
 				<h2>Inventaire terminé&nbsp;: {score}&nbsp;/&nbsp;{ROUND} bien placés</h2>
 				<p>Souvenirs du futur encore intacts : <strong>{visit.alive.length} sur {memories.length}</strong>. La ligne du 3 décembre 2026 est ouverte, à l'est.</p>
@@ -209,18 +252,32 @@
 	<div class="bas">
 		{#if tactile && world}<Manette onsteer={(x, y) => world?.steer(x, y)} />{/if}
 		<div class="centre">
+			{#if !showEnding}
+				<div class="objectif">
+					<p><span class="mono">Objectif</span> {objectif}</p>
+					{#if world}
+						<p class="mono touches">
+							{#if tactile}Joystick, ou touchez le sol, pour marcher · touchez le bouton rouge pour agir
+							{:else}<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> marcher · <kbd>E</kbd> agir · ou cliquez où aller{/if}
+						</p>
+					{/if}
+				</div>
+			{/if}
 			{#if here && prompt}
 				<button class="label-btn accent invite" onclick={() => here && use(here)}>{#if !tactile}<kbd>E</kbd>{/if} {prompt}</button>
 			{:else if visit.phase === 'expo' && visit.inventoryDone}
 				<button class="label-btn accent invite" onclick={passLine}>Passer la ligne du 3 décembre 2026 →</button>
-			{:else if world && visit.phase === 'expo' && inv.step === 0}
-				<p class="mono hint">{tactile ? 'Joystick ou touchez le sol pour marcher' : 'ZQSD / flèches pour marcher · E pour agir · ou cliquez où aller'}</p>
 			{/if}
 			{#if corridorOpen}
 				<Souvenirs {visit} {coached} oncoached={() => (coached = true)} />
 			{/if}
 		</div>
 	</div>
+
+	{#if world && !inCorridor && !showEnding}
+		<button class="panneau gauche mono" onclick={() => world?.walkToPoint(-HALL_X + 2.4, 0)}>← Trois portes</button>
+		<button class="panneau droite mono" disabled={!visit.inventoryDone} onclick={passLine}>{visit.inventoryDone ? 'Couloir 2046 →' : 'Couloir 2046 · après l\'inventaire'}</button>
+	{/if}
 
 	<aside id="tiroir" class="tiroir" hidden={!registre} aria-label="Registre écrit">
 		{#if visit.phase === 'expo'}
@@ -245,8 +302,12 @@
 	</aside>
 
 	{#if showEnding}
+		<!-- The ticket is handed over inside the museum: the visit goes on behind it, and after it. -->
 		<div class="feuille">
-			<Ending {visit} onrestart={restart} />
+			<div class="billet">
+				<p class="billet-barre"><span class="mono">Votre billet de visite</span><button class="label-btn accent" onclick={closeEnding}>Continuer la visite →</button></p>
+				<Ending {visit} onrestart={restart} />
+			</div>
 		</div>
 	{/if}
 </main>
@@ -293,7 +354,20 @@
 	.centre { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; }
 	.invite { font-size: clamp(0.8rem, 3.2vw, 1rem); padding: 0.7rem 1.1rem; max-width: 100%; }
 	kbd { font-family: var(--mono); border: 1px solid currentColor; padding: 0 0.35em; margin-right: 0.3em; }
-	.hint { background: rgb(20 20 19 / 0.8); color: var(--paper); padding: 0.3rem 0.7rem; text-transform: none; text-align: center; }
+	.objectif { max-width: 44rem; background: var(--paper); border: 2px solid var(--ink); border-left: 0.5rem solid var(--vermilion); padding: 0.5rem 0.9rem; display: grid; gap: 0.25rem; }
+	.objectif > p:first-child { font-size: clamp(0.95rem, 2.6vw, 1.15rem); line-height: 1.25; }
+	.objectif .mono:first-child { color: var(--vermilion); margin-right: 0.4em; }
+	.touches { color: var(--ink-soft); text-transform: none; font-size: 0.7rem; }
+	.touches kbd { color: var(--ink); background: #fff; border-radius: 3px; border-bottom-width: 2px; margin-right: 0.15em; }
+	.lecture { z-index: 3; max-height: calc(100% - 9rem); overflow-y: auto; }
+	.lecture .label-btn { justify-self: start; }
+	.panneau {
+		position: absolute; z-index: 2; top: 46%; padding: 0.45rem 0.7rem; cursor: pointer;
+		background: var(--vermilion); color: var(--paper); border: 2px solid var(--ink); font-size: 0.72rem;
+	}
+	.panneau.gauche { left: 0; border-left: 0; background: var(--brass); color: var(--ink); }
+	.panneau.droite { right: 0; border-right: 0; }
+	.panneau:disabled { background: var(--paper); color: var(--ink-soft); cursor: default; }
 	.tiroir {
 		position: absolute; z-index: 4; top: 3.4rem; right: 0; bottom: 0;
 		width: min(26rem, 100%); overflow-y: auto; background: var(--paper);
@@ -305,7 +379,9 @@
 	.portes { display: grid; gap: 0.3rem; border-top: var(--rule); padding-top: 0.6rem; }
 	.replay { justify-self: start; background: none; border: none; padding: 0; text-decoration: underline; cursor: pointer; color: inherit; }
 	.portes a::before { content: '→ '; color: var(--vermilion); }
-	.feuille { position: absolute; inset: 0; z-index: 5; overflow-y: auto; background: var(--paper); animation: appear 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+	.feuille { position: absolute; inset: 0; z-index: 5; overflow-y: auto; background: rgb(20 20 19 / 0.62); padding: clamp(0rem, 3vw, 2.2rem); animation: appear 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+	.billet { max-width: 70rem; margin: 0 auto; background: var(--paper); border: 2px solid var(--ink); box-shadow: 0 1.2rem 3.5rem rgb(0 0 0 / 0.55); }
+	.billet-barre { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.9rem; background: var(--paper); border-bottom: 2px solid var(--ink); }
 	@media (max-width: 599px) {
 		.long { display: none; }
 		h1 { font-size: 0.9rem; }
@@ -313,5 +389,7 @@
 		.outils { gap: 0.25rem; }
 		.outils .label-btn { padding: 0.3em 0.5em; font-size: 0.6rem; letter-spacing: 0.04em; }
 		.objet { top: 3.2rem; padding: 0.55rem 0.7rem; }
+		.panneau { top: 40%; font-size: 0.58rem; padding: 0.35rem 0.45rem; max-width: 6.5rem; text-align: left; }
+		.objectif { padding: 0.4rem 0.6rem; }
 	}
 </style>

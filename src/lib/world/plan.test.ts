@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { GAP_Z, HALL_X, gapX, memoryX, move, reach, route, standFor, type Layout } from './plan.ts';
+import { GAP_Z, HALL_X, frameX, gapX, memoryX, move, reach, route, standFor, type Layout } from './plan.ts';
 
 const layout = (over: Partial<Layout> = {}): Layout => ({
 	count: 4,
 	open: [1, 3],
 	lineOpen: false,
+	read: false,
 	memories: [
 		{ id: 'a', wall: 'premiere', alive: true },
 		{ id: 'b', wall: 'derniere', alive: false }
@@ -33,6 +34,12 @@ describe('the museum floor plan', () => {
 		expect(reach(-HALL_X + 0.6, 0, l)).toEqual({ kind: 'door', id: 'recolement' });
 		expect(reach(memoryX(0), -1.2, l)).toEqual({ kind: 'memory', id: 'a' });
 		expect(reach(memoryX(1), 1.2, l)).toBeNull();
+	});
+
+	it('lets the visitor read a frame on the wall once the inventory is over, never while a gap is open there', () => {
+		expect(reach(frameX(2, 4), GAP_Z + 0.3, layout())).toBeNull();
+		expect(reach(frameX(2, 4), GAP_Z + 0.3, layout({ read: true, open: [] }))).toEqual({ kind: 'frame', index: 2 });
+		expect(reach(gapX(1, 4), GAP_Z + 0.3, layout({ read: true }))).toEqual({ kind: 'gap', gap: 1 });
 	});
 
 	it('stands the pawn where it can use what it walked to', () => {

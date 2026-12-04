@@ -10,7 +10,8 @@ export const CORRIDOR_Z = 2.6;
 export const BODY = 0.35;
 /** Frames on the timeline wall, centre to centre. */
 export const SPACING = 1.9;
-export const SPAWN: [number, number] = [0, 3.2];
+// Off the hall's axis, so the arrows to the first gap are not hidden behind the visitor's own back.
+export const SPAWN: [number, number] = [-2.6, 3.2];
 
 export const DOORS: { id: Exclude<StampId, 'couloir'>; href: string; z: number }[] = [
 	{ id: 'hasards', href: '/casino', z: -2.6 },
@@ -27,8 +28,9 @@ export const GAP_Z = -HALL_Z + 1.1;
 export const memoryX = (i: number) => 12.5 + i * 2.1;
 export const memoryZ = (wall: 'premiere' | 'derniere') => (wall === 'premiere' ? -CORRIDOR_Z : CORRIDOR_Z);
 
-export type Reach = { kind: 'gap'; gap: number } | { kind: 'door'; id: (typeof DOORS)[number]['id'] } | { kind: 'memory'; id: string } | null;
-export type Layout = { count: number; open: number[]; lineOpen: boolean; memories: { id: string; wall: 'premiere' | 'derniere'; alive: boolean }[] };
+export type Reach = { kind: 'gap'; gap: number } | { kind: 'frame'; index: number } | { kind: 'door'; id: (typeof DOORS)[number]['id'] } | { kind: 'memory'; id: string } | null;
+/** `read`: the inventory is over, so the frames on the wall can be read one by one. */
+export type Layout = { count: number; open: number[]; lineOpen: boolean; read: boolean; memories: { id: string; wall: 'premiere' | 'derniere'; alive: boolean }[] };
 
 /** Furniture the pawn walks round: two benches mid-hall, a palm in each corner. Centre x, z and half-sizes. */
 export const OBSTACLES = [
@@ -50,11 +52,13 @@ export function move(x: number, z: number, dx: number, dz: number, lineOpen: boo
 	return [x, z];
 }
 
-/** What the pawn can use from where it stands: the nearest open gap, door or living memory. */
+/** What the pawn can use from where it stands: the nearest open gap, a frame to read, a door or a living memory. */
 export function reach(x: number, z: number, l: Layout): Reach {
 	if (z < GAP_Z + 0.8 && x < HALL_X) {
 		const g = l.open.map((g) => ({ g, d: Math.abs(gapX(g, l.count) - x) })).sort((a, b) => a.d - b.d)[0];
 		if (g && g.d < 0.75) return { kind: 'gap', gap: g.g };
+		const i = Math.round(x / SPACING + (l.count - 1) / 2);
+		if (l.read && i >= 0 && i < l.count && Math.abs(frameX(i, l.count) - x) < 0.6) return { kind: 'frame', index: i };
 	}
 	if (x < -HALL_X + 1.4) {
 		const door = DOORS.find((d) => Math.abs(d.z - z) < 0.9);
@@ -70,9 +74,10 @@ export function reach(x: number, z: number, l: Layout): Reach {
 /** Where the pawn stands to use something, for a tap or the guided visit to walk it there. */
 export function standFor(r: NonNullable<Reach>, l: Layout): [number, number] {
 	if (r.kind === 'gap') return [gapX(r.gap, l.count), GAP_Z + 0.3];
+	if (r.kind === 'frame') return [frameX(r.index, l.count), GAP_Z + 0.3];
 	if (r.kind === 'door') return [-HALL_X + 0.9, DOORS.find((d) => d.id === r.id)!.z];
 	const i = l.memories.findIndex((m) => m.id === r.id);
-	return [memoryX(i), Math.sign(memoryZ(l.memories[i].wall)) * 1.2];
+	return [memoryX(i), Math.sign(memoryZ(l.memories[i].wall)) * 0.9];
 }
 
 /** The legs of a walk to (tx, tz): through the doorway when it crosses the east wall. */

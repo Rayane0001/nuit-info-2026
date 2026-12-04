@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { plaques } from '#lib/collection.ts';
-import { BRASS, INK, PAPER, VERMILION, block, engrave, inked, matte } from './decor.ts';
+import { BRASS, INK, PAPER, VERMILION, WALL_H, block, inked, matte } from './decor.ts';
 import { CORRIDOR_END, CORRIDOR_Z, DOORS, HALL_X, HALL_Z, OBSTACLES } from './plan.ts';
 
 const WOOD = 0x3a2a20;
@@ -32,9 +32,38 @@ export function marble(w: number, d: number) {
 		g.strokeRect(128, 128, 128, 128);
 	}, [w / (tile * 2), d / (tile * 2)]);
 	tex.rotation = Math.PI / 4;
-	const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), engrave(new THREE.MeshLambertMaterial({ map: tex })));
+	const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({ map: tex }));
 	m.rotation.x = -Math.PI / 2;
 	m.receiveShadow = true;
+	return m;
+}
+
+/** Plaster the colour of old paper, plain or with moulded panels every PERIOD metres: one drawing, repeated along each wall. */
+const PERIOD = 2.4;
+const plaster = (panelled: boolean) => canvasTexture(256, 512, (g) => {
+	g.fillStyle = '#efe7d6';
+	g.fillRect(0, 0, 256, 512);
+	g.fillStyle = 'rgba(20,20,19,0.03)';
+	for (let i = 0; i < 900; i++) g.fillRect(Math.random() * 256, Math.random() * 512, 2, 2);
+	if (!panelled) return;
+	// One tall panel between the dado and the crown: a shadow line, a highlight beside it, a fine inner fillet.
+	const top = (1 - 4.7 / WALL_H) * 512, bottom = (1 - 1.45 / WALL_H) * 512;
+	for (const [inset, style, width] of [[26, 'rgba(20,20,19,0.3)', 3], [29, 'rgba(255,255,255,0.7)', 2], [40, 'rgba(20,20,19,0.16)', 1.5]] as const) {
+		g.strokeStyle = style;
+		g.lineWidth = width;
+		g.strokeRect(inset, top + inset - 26, 256 - inset * 2, bottom - top - (inset - 26) * 2);
+	}
+});
+// Drawn on first use: this module and decor.ts import each other, and WALL_H is not set yet while it loads.
+const plasters: { plain?: THREE.CanvasTexture; panels?: THREE.CanvasTexture } = {};
+export function wall(w: number, h: number, d: number, x: number, y: number, z: number, panelled = true) {
+	const tex = (plasters[panelled ? 'panels' : 'plain'] ??= plaster(panelled)).clone();
+	tex.wrapS = THREE.RepeatWrapping;
+	tex.repeat.set(Math.max(w, d) / PERIOD, 1);
+	tex.needsUpdate = true;
+	const face = new THREE.MeshLambertMaterial({ map: tex }), side = matte(0xefe7d6);
+	const m = inked(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), w > d ? [side, side, side, side, face, face] : [face, face, side, side, side, side]));
+	m.position.set(x, y, z);
 	return m;
 }
 
@@ -124,10 +153,10 @@ function nuitPlaques() {
 /** Everything that makes the hall a museum rather than a box: stone, wood, brass, benches, palms, light. */
 export function createOrnements() {
 	const root = new THREE.Group();
-	root.add(panelling(-HALL_X, -HALL_Z, HALL_X, -HALL_Z, 0, 1, 5.4));
-	const edges = [-HALL_Z, ...DOORS.flatMap((d) => [d.z - 0.85, d.z + 0.85]), HALL_Z];
-	for (let i = 0; i < edges.length; i += 2) root.add(panelling(-HALL_X, edges[i], -HALL_X, edges[i + 1], 1, 0, 5.4));
-	for (const [a, b] of [[-HALL_Z, -CORRIDOR_Z], [CORRIDOR_Z, HALL_Z]]) root.add(panelling(HALL_X, a, HALL_X, b, -1, 0, 5.4));
+	root.add(panelling(-HALL_X, -HALL_Z, HALL_X, -HALL_Z, 0, 1, WALL_H));
+	const edges = [-HALL_Z, ...DOORS.flatMap((d) => [d.z - 0.85, d.z + 0.85]), HALL_Z * 3];
+	for (let i = 0; i < edges.length; i += 2) root.add(panelling(-HALL_X, edges[i], -HALL_X, edges[i + 1], 1, 0, WALL_H));
+	for (const [a, b] of [[-HALL_Z, -CORRIDOR_Z], [CORRIDOR_Z, HALL_Z * 3]]) root.add(panelling(HALL_X, a, HALL_X, b, -1, 0, WALL_H));
 	for (const o of OBSTACLES) root.add(o.hx > 0.5 ? bench(o.x, o.z) : palm(o.x, o.z));
 	root.add(nuitPlaques());
 
@@ -144,6 +173,6 @@ export function createOrnements() {
 		rail.position.set(HALL_X + len / 2, 0.012, z);
 		root.add(rail);
 	}
-	for (const [z, hex] of [[-CORRIDOR_Z + 0.07, WOOD], [CORRIDOR_Z - 0.07, WOOD]] as const) root.add(shade(block(len, 0.9, 0.06, HALL_X + len / 2, 0.45, z, hex)));
+	root.add(panelling(HALL_X, -CORRIDOR_Z, CORRIDOR_END, -CORRIDOR_Z, 0, 1, WALL_H), panelling(HALL_X, CORRIDOR_Z, CORRIDOR_END, CORRIDOR_Z, 0, -1, WALL_H));
 	return root;
 }

@@ -5,20 +5,23 @@
 	let { onend }: { onend: () => void } = $props();
 
 	const INTRO = "Un soir, vous avez tapé n'importe quoi dans une IA obscure.";
-	const TOTAL_MS = 15_500;
+	/** The first cut ran 15.5 s and visitors found it long: every time below is that cut, scaled by K. */
+	const K = 0.6;
+	const TOTAL_MS = 15_500 * K;
 	const BEATS = [
-		{ at: 0, caption: INTRO },
-		{ at: 3000, caption: 'Les réussites de l’Humanité ont perdu leur date.' },
-		{ at: 8000, caption: '3 décembre 2026' },
-		{ at: 10000, caption: 'Sept souvenirs du futur. Chaque erreur en efface un.' },
-		{ at: 13000, caption: 'Inventaire avant oubli. Remettez chaque objet à sa date.' }
+		{ at: 0 * K, caption: INTRO },
+		{ at: 3000 * K, caption: 'Les réussites de l’Humanité ont perdu leur date.' },
+		{ at: 8000 * K, caption: '3 décembre 2026' },
+		{ at: 10000 * K, caption: 'Sept souvenirs du futur. Chaque erreur en efface un.' },
+		{ at: 13000 * K, caption: 'Inventaire avant oubli. Remettez chaque objet à sa date.' }
 	] as const;
 
 	const ARCHES = Array.from({ length: 11 }, (_, i) => 550 + i * 700);
 	const LINE_Z = 4300;
 
 	/** Time (ms) when the camera reaches corridor depth d (matches @keyframes fly). */
-	function passMs(d: number): number {
+	const passMs = (d: number) => Math.round(fullPassMs(d) * K);
+	function fullPassMs(d: number): number {
 		if (d <= 3750) return Math.round(2945 + (d / 3750) * 5053);
 		if (d <= 4400) return Math.round(7998 + ((d - 3750) / 650) * 1503);
 		if (d <= 4750) return Math.round(9501 + ((d - 4400) / 350) * 497);
@@ -51,7 +54,7 @@
 		const timers: ReturnType<typeof setTimeout>[] = [];
 		let typer: ReturnType<typeof setInterval> | undefined;
 		if (!reduced) {
-			typer = setInterval(() => ++typed >= INTRO.length && clearInterval(typer), 34);
+			typer = setInterval(() => ++typed >= INTRO.length && clearInterval(typer), 34 * K);
 			for (let i = 1; i < BEATS.length; i++) {
 				timers.push(setTimeout(() => {
 					beat = i;
@@ -70,7 +73,7 @@
 	});
 </script>
 
-<div class="trailer" role="dialog" aria-modal="true" aria-label="Bande-annonce" style:--total="{TOTAL_MS}ms">
+<div class="trailer" role="dialog" aria-modal="true" aria-label="Bande-annonce" style:--total="{TOTAL_MS}ms" style:--k={K}>
 	{#if !reduced}<div class="progress" aria-hidden="true"></div>{/if}
 	<button type="button" class="label-btn skip" bind:this={skipBtn} onclick={finish}>Passer</button>
 	<p class="sr-only" aria-live="polite" aria-atomic="true">{announced}</p>
@@ -92,25 +95,25 @@
 				<div class="ceiling" aria-hidden="true"></div>
 
 				{#each ARCHES as d (d)}
-					<div class="arch" style:--z="-{d}px" style:--delay="{passMs(d) - 3400}ms" aria-hidden="true"></div>
+					<div class="arch" style:--z="-{d}px" style:--delay="{passMs(d) - 3400 * K}ms" aria-hidden="true"></div>
 				{/each}
 
 				{#each exhibits as e, i (e.id)}
 					{@const d = 900 + i * 520}
-					<article class="frame past" style:--s={i % 2 ? 1 : -1} style:--z="-{d}px" style:--delay="{passMs(d) - 2100}ms">
+					<article class="frame past" style:--s={i % 2 ? 1 : -1} style:--z="-{d}px" style:--delay="{passMs(d) - 2100 * K}ms">
 						<p class="mono meta"><span>Date : ?</span><span>{e.inv}</span></p>
 						<h3>{e.title}</h3>
 						<p class="mono tag">Date perdue</p>
 					</article>
 				{/each}
 
-				<div class="threshold" style:--z="-{LINE_Z}px" style:--delay="{passMs(LINE_Z) - 2900}ms">
+				<div class="threshold" style:--z="-{LINE_Z}px" style:--delay="{passMs(LINE_Z) - 2900 * K}ms">
 					<span class="mono lintel">3 décembre 2026</span>
 				</div>
 
 				{#each memories as m, i (m.id)}
 					{@const d = 5150 + i * 370}
-					<article class="frame future" style:--s={i % 2 ? 1 : -1} style:--z="-{d}px" style:--delay="{passMs(d) - 1750}ms">
+					<article class="frame future" style:--s={i % 2 ? 1 : -1} style:--z="-{d}px" style:--delay="{passMs(d) - 1750 * K}ms">
 						<p class="mono meta"><span class="v">{m.year}</span><span>{m.inv}</span></p>
 						<h3>{m.title}</h3>
 						<p class="mono tag">Souvenir en effacement</p>
@@ -174,10 +177,10 @@
 	.arch, .threshold {
 		width: calc(var(--hw) * 2); height: calc(var(--hh) * 2);
 		transform: translate(-50%, -50%) translateZ(var(--z));
-		opacity: 0; animation: pass 3700ms linear var(--delay) forwards;
+		opacity: 0; animation: pass calc(var(--k) * 3700ms) linear var(--delay) forwards;
 	}
 	.arch { border: 1px solid color-mix(in srgb, var(--ink) 18%, var(--paper)); border-top-color: color-mix(in srgb, var(--brass) 60%, var(--paper)); }
-	.threshold { border: 3px solid var(--vermilion); border-bottom: 0; display: flex; justify-content: center; align-items: flex-start; animation-duration: 3200ms; }
+	.threshold { border: 3px solid var(--vermilion); border-bottom: 0; display: flex; justify-content: center; align-items: flex-start; animation-duration: calc(var(--k) * 3200ms); }
 	.lintel { background: var(--vermilion); color: var(--paper); padding: 0.4em 1em; transform: translateY(-50%); font-size: 0.85rem; }
 	.frame {
 		top: 49%; width: clamp(195px, 24vw, 310px); padding: 0.9rem 1.05rem;
@@ -185,8 +188,8 @@
 		outline: 1px solid var(--brass); outline-offset: -6px; opacity: 0;
 		transform: translate(-50%, -50%) translateX(calc(var(--s) * var(--fx))) translateZ(var(--z)) rotateY(calc(-1 * var(--s) * var(--angle)));
 	}
-	.frame.past { animation: pass 2400ms linear var(--delay) forwards; }
-	.frame.future { border: 1px dashed var(--ink); outline: none; animation: future-frame 2000ms linear var(--delay) forwards; }
+	.frame.past { animation: pass calc(var(--k) * 2400ms) linear var(--delay) forwards; }
+	.frame.future { border: 1px dashed var(--ink); outline: none; animation: future-frame calc(var(--k) * 2000ms) linear var(--delay) forwards; }
 	.meta { display: flex; justify-content: space-between; gap: 0.5rem; color: var(--ink-soft); margin-bottom: 0.45rem; }
 	.meta .v { color: var(--vermilion); }
 	.frame h3 { font-size: clamp(0.95rem, 1.55vw, 1.25rem); line-height: 1.2; margin-bottom: 0.55rem; }
