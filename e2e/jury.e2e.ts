@@ -130,3 +130,16 @@ test('the clock waits for « Compris »: no ink runs while the rule is on screen
 	await expect(ink).not.toHaveAttribute('style', /scaleX\(1\)/);
 	await expect(start).toBeHidden();
 });
+
+test('the visitor can look through their own eyes: the « Vue » button and V swap the view', async ({ page }) => {
+	const noErrors = failOnConsoleErrors(page);
+	await page.addInitScript(() => sessionStorage.setItem('bande-annonce', '1'));
+	await page.goto('/', { waitUntil: 'networkidle' });
+	const vue = page.getByRole('button', { name: 'Vue', exact: true });
+	await vue.click();
+	await expect(vue).toHaveAttribute('aria-pressed', 'true');
+	await page.locator('canvas').focus();
+	await page.keyboard.press('KeyV');
+	await expect(vue).toHaveAttribute('aria-pressed', 'false');
+	noErrors();
+});

@@ -32,6 +32,7 @@
 	let coached = $state(false);
 	let showEnding = $state(false);
 	let zone = $state<Zone>('hall');
+	let eye = $state(false);
 	let lucarne = $state<{ x: number; y: number; w: number; h: number } | null>(null);
 	/** The frame on the wall whose cartel is being read. */
 	let reading = $state<number | null>(null);
@@ -136,6 +137,7 @@
 					on: {
 						reach: (r) => (here = r),
 						glance: (b) => (lucarne = b),
+						view: () => world?.eye((eye = !eye)),
 						use,
 						zone: (z) => ((zone = z), z === 'couloir' && visit.inventoryDone && (jump(), visit.crossLine()))
 					}
@@ -214,7 +216,7 @@
 			id="commencer"
 			bind:this={canvas}
 			tabindex="0"
-			aria-label="Le musée en 3D. Z, Q, S, D pour marcher, flèches gauche et droite ou glisser pour tourner la vue, E pour agir, ou touchez un endroit pour y aller. Tout se joue aussi au clavier avec le bouton « Version texte »."
+			aria-label="Le musée en 3D. Z, Q, S, D pour marcher, flèches gauche et droite ou glisser pour tourner la vue, E pour agir, V pour voir par les yeux du visiteur, ou touchez un endroit pour y aller. Tout se joue aussi au clavier avec le bouton « Version texte »."
 		></canvas>
 	{:else}
 		<p class="veille">Votre appareil n'affiche pas le musée en 3D : tout se joue ici, en version texte.</p>
@@ -231,6 +233,7 @@
 			<button class="label-btn" aria-pressed={visit.frozen} onclick={() => (visit.frozen = !visit.frozen)}>Figer <span class="long">le temps</span></button>
 		{/if}
 		{#if visit.phase === 'fin' && !showEnding}<button class="label-btn accent" onclick={() => (showEnding = true)}>Billet</button>{/if}
+		{#if world}<button class="label-btn" aria-pressed={eye} title="Voir par les yeux du visiteur (V)" onclick={() => world?.eye((eye = !eye))}>Vue</button>{/if}
 		<button class="label-btn" aria-pressed={sound.on} onclick={() => sound.toggle()}>Son</button>
 		<button class="label-btn" aria-expanded={registre} aria-controls="tiroir" onclick={() => (registre = !registre)}>Version texte</button>
 	</div>
@@ -286,7 +289,7 @@
 				{#if world}
 					<p class="mono touches">
 						{#if tactile}Joystick pour marcher · glissez pour tourner la vue
-						{:else}<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> marcher · <kbd>←</kbd><kbd>→</kbd> ou glisser : tourner la vue · <kbd>E</kbd> poser{/if}
+						{:else}<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> marcher · <kbd>←</kbd><kbd>→</kbd> ou glisser : tourner la vue · <kbd>E</kbd> poser · <kbd>V</kbd> voir par ses yeux{/if}
 					</p>
 				{/if}
 				<button class="label-btn accent" onclick={() => (briefed = true)}>Compris, lancer le chrono{#if !tactile} <kbd>Entrée</kbd>{/if}</button>

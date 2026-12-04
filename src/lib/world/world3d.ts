@@ -4,7 +4,7 @@ import { FRAME_UNITS, GHOST_UNITS, HAND_UNITS, drawFrame, drawGhost, drawHand } 
 import { BRASS, INK, PAPER, VERMILION, block, createDecor, inked, matte } from './decor.ts';
 import { SHOTS } from './film.ts';
 import { beacon, createBurst, createGuide } from './guide.ts';
-import { CORRIDOR_END, DOORS, GAP_Z, HALL_X, HALL_Z, SPAWN, frameX, gapX, inCorridorZone, memoryX, memoryZ, move, reach, route, standFor, zoneOf, type Layout, type Reach, type Zone } from './plan.ts';
+import { CORRIDOR_END, CORRIDOR_Z, DOORS, GAP_Z, HALL_X, HALL_Z, SPAWN, frameX, gapX, inCorridorZone, memoryX, memoryZ, move, reach, route, standFor, zoneOf, type Layout, type Reach, type Zone } from './plan.ts';
 import { pool } from './ornements.ts';
 import { MEMORY_PX, drawMemory, type MemoryCard } from './textures.ts';
 import { createVisiteur } from './visiteur.ts';
@@ -29,6 +29,8 @@ export type WorldEvents = {
 	zone(zone: Zone): void;
 	/** A window opens on 2046 (canvas pixels) while a memory is un-drawn there, then closes. */
 	glance(box: { x: number; y: number; w: number; h: number } | null): void;
+	/** V was pressed: the visitor asks for the other view. */
+	view(): void;
 };
 
 const EASEL = 0x4a372a, SPEED = 3.6, FRAME_W = 1.4, FRAME_H = 1.87, FRAME_Y = 2.05;
@@ -255,7 +257,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 	const stick = { x: 0, y: 0 };
 	let legs: [number, number][] = [], useOnArrival: NonNullable<Reach> | null = null;
 	let here: Reach = null, zone: Zone = 'hall';
-	const commande = createCommande(canvas, { use: () => here && opts.on.use(here), view() {}, leave() {}, lock() {}, gesture() {} });
+	const commande = createCommande(canvas, { use: () => here && opts.on.use(here), view: () => opts.on.view(), leave() {}, lock() {}, gesture() {} });
 	const walkTo = (x: number, z: number, then: NonNullable<Reach> | null = null) => ((legs = route(who.x, who.z, x, z)), (useOnArrival = then));
 	const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
 	function click(e: MouseEvent) {
@@ -274,12 +276,15 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 	}
 	canvas.addEventListener('click', click);
 
+	// Through the visitor's eyes: 0 the view from behind, 1 from the head; `pitch` looks up and down there.
+	let eye = false, view = 0, pitch = 0, wide0 = 50;
 	const resize = () => {
 		const w = canvas.clientWidth, h = canvas.clientHeight;
 		if (!w || !h) return;
 		renderer.setSize(w, h, false);
 		camera.aspect = w / h;
-		camera.fov = camera.aspect < 1 ? 62 : 50;
+		wide0 = camera.aspect < 1 ? 62 : 50;
+		camera.fov = lerp(wide0, 72, view);
 		camera.updateProjectionMatrix();
 	};
 	const ro = new ResizeObserver(resize);
@@ -312,7 +317,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		// Entering the doors' side or the corridor offers its natural view, but only while no key is held: the ground never turns under a stride. Turning the view by hand declines the offer.
 		const nowFacing = inCorridorZone(who.x) ? -1 : who.x < -HALL_X + (facing === 1 ? 6.5 : 4.5) ? 1 : 0;
 		if (nowFacing !== facing) offer = (facing = nowFacing) * (Math.PI / 2);
-		if (turn) offer = null;
+		if (turn || eye) offer = null;
+		pitch = eye && !shot ? clamp(pitch + o.lookY, -0.5, 0.5) : 0;
+		if (Math.abs(view - Number(eye)) > 0.001) ((view = opts.reduced ? Number(eye) : lerp(view, Number(eye), Math.min(1, dt * 4))), resize());
 		if (offer !== null && push <= 0.05) {
 			const gap = Math.atan2(Math.sin(offer - heading), Math.cos(offer - heading));
 			heading += gap * (opts.reduced ? 1 : Math.min(1, dt * 3));
@@ -354,10 +361,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 
 		// Between the corridor's tall walls the camera comes down and closer, to walk among the easels.
 		deep = lerp(deep, inCorridorZone(who.x) ? 1 : 0, opts.reduced ? 1 : Math.min(1, dt * 3));
-		const tall = camera.aspect < 1, back = lerp(tall ? 6.4 : 6.6, 5.6, deep), high = lerp(tall ? 5.4 : 5, 3.9, deep);
+		const tall = camera.aspect < 1, back = lerp(lerp(tall ? 6.4 : 6.6, 5.6, deep), 0, view), high = lerp(lerp(tall ? 5.4 : 5, 3.9, deep), 1.62, view);
 		// The camera stays inside the building: it slides along a wall rather than look at its back.
 		// …and in the corridor it keeps near the axis, so no easel stands between it and the visitor.
-		const inCorridor = inCorridorZone(who.x), wide = 0.9;
+		const inCorridor = inCorridorZone(who.x), wide = lerp(0.9, CORRIDOR_Z, view);
 		// 2046 fades to blank paper: the fewer memories are left, the nearer the white comes down the corridor.
 		const film = shot && SHOTS[shot.i], white = film ? Boolean(film.white) : inCorridor;
 		const haze = opts.reduced || film ? 1 : Math.min(1, dt * 2), alive = layout.memories.filter((m) => m.alive).length;
@@ -369,7 +376,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 			high,
 			inCorridor ? clamp(who.z - cz * back, -wide, wide) : clamp(who.z - cz * back, -HALL_Z + 0.35, HALL_Z * 3 - 0.35)
 		);
-		const ease = opts.reduced ? 1 : Math.min(1, dt * (intro > 0 ? 1.4 : 4));
+		const ease = opts.reduced ? 1 : Math.min(1, dt * (intro > 0 ? 1.4 : lerp(4, 30, view)));
 		intro = Math.max(0, intro - dt / 2.5);
 		if (film) {
 			const k = Math.min(1, (shot!.t += dt) / film.s), lost = state?.memories[3];
@@ -385,7 +392,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 			}
 		} else {
 			camPos.lerp(tmp, ease);
-			camLook.lerp(tmp.set(who.x + cx * 2.2, 1.3, who.z + cz * 2.2), ease);
+			camLook.lerp(tmp.set(who.x + cx * 2.2, lerp(1.3, 1.62 - pitch * 2.2, view), who.z + cz * 2.2), ease);
 		}
 		camera.position.copy(camPos);
 		// A wrong frame jolts the picture as it hits the wall.
@@ -394,9 +401,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 
 		const carrying = Boolean(state?.current) && !inCorridorZone(who.x);
 		visiteur.pose(moved, carrying, dt, now);
+		pawn.visible = shadow.visible = view < 0.8;
 		hand.visible = carrying;
 		if (carrying) {
-			hand.position.set(who.x, 2.45 + Math.sin(now / 400) * 0.03, who.z);
+			// Seen from the head, the object is held out low in front instead of overhead.
+			hand.position.set(who.x + cx * 0.95 * view, lerp(2.45, 1.14, view) + Math.sin(now / 400) * 0.03, who.z + cz * 0.95 * view);
+			hand.scale.setScalar(lerp(1, 0.3, view));
 			hand.quaternion.copy(camera.quaternion);
 			inkBar.scale.x = Math.max(0.001, state!.ink);
 			(inkBar.material as THREE.MeshBasicMaterial).color.setHex(state!.ink < 0.3 ? VERMILION : INK);
@@ -454,6 +464,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		walkToPoint: (x: number, z: number) => walkTo(x, z),
 		respawn: () => (([who.x, who.z] = SPAWN), (legs = []), (useOnArrival = null)),
 		setPaused: (p: boolean) => ((paused = p), (last = performance.now())),
+		/** Through the visitor's eyes, or from behind them. */
+		eye: (on: boolean) => (eye = on),
 		/** Films shot `i` of the trailer; `null` hands the camera back, which then comes down behind the visitor. */
 		film(i: number | null) {
 			if (i === (shot?.i ?? null)) return;
