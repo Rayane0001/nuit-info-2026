@@ -106,9 +106,9 @@
 <main class="cabinet">
 	<header class="hero">
 		<p class="mono muted">Cabinet du Conservateur · défi « IA qu'à demander »</p>
-		<h1>Votre IA visite le musée.<br />Vous seul·e signez.</h1>
+		<h1>Votre IA visite le musée.<br />Seul ce navigateur peut signer.</h1>
 		<p class="lead">
-			Une IA branchée sur le musée peut lire chaque cartel et proposer ses trois mises. Aucune n'entre au registre sans votre approbation, ici.
+			Une IA branchée sur le musée peut lire chaque cartel et proposer ses trois mises. Aucune n'entre au registre sans une approbation donnée depuis ce navigateur, sur cette page.
 		</p>
 	</header>
 
