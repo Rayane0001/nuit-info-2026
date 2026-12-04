@@ -109,14 +109,14 @@
 			<h3>Ce qu'ont choisi tous les visiteurs, humains ou IA</h3>
 			{#if visit.tally}
 				{@const t = visit.tally}
-				<p class="mono total">{t.total} jeton{t.total > 1 ? 's' : ''} posé{t.total > 1 ? 's' : ''} par tous les visiteurs</p>
+				<p class="mono total">{t.total} jeton{t.total > 1 ? 's' : ''} posé{t.total > 1 ? 's' : ''} par tous les visiteurs{t.established ? ' · cotes au pari mutuel' : ''}</p>
 				<ul>
 					{#each memories as m (m.id)}
 						{@const l = t.lines[m.id]}
 						<li>
 							<p class="row"><span>{m.title}</span><span class="mono">{l.count} · {formatShare(l.share)}</span></p>
 							<span class="bar" style="--w: {l.share * 100}%"></span>
-							<p class="mono sub">{l.cote === null ? '' : `rapporte × ${l.cote.toFixed(1).replace('.', ',')}`}{#if l.ia}{` · dont ${l.ia} par une IA`}{/if}</p>
+							<p class="mono sub">{l.cote === null ? '' : `cote × ${l.cote.toFixed(1).replace('.', ',')}`}{#if l.ia}{` · dont ${l.ia} par une IA`}{/if}</p>
 						</li>
 					{/each}
 				</ul>
