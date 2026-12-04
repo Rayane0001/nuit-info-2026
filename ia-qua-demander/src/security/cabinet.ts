@@ -7,6 +7,7 @@ import { billetSchema, hashSchema, sameHash } from './http.ts';
 
 export const COOKIE = 'cabinet';
 export const VISIT_SECONDS = 7200;
+export const VISIT_MS = VISIT_SECONDS * 1000;
 export const JETONS = [1, 2, 3];
 export const PROPOSAL_MS = 180_000;
 
@@ -38,6 +39,7 @@ async function findVisit(db: D1Database, billet: string) {
 export async function getVisit(db: D1Database, billet: string): Promise<Visit> {
 	const visit = await findVisit(db, billet);
 	if (!visit) error(404, 'Billet du Cabinet inconnu.');
+	if (Date.now() >= visit.started_at + VISIT_MS) error(410, 'Ce billet du Cabinet a expiré.');
 	return { id: visit.id, started_at: visit.started_at };
 }
 
@@ -47,7 +49,7 @@ export async function ownerVisit(db: D1Database, cookie: string | undefined): Pr
 		error(401, 'Billet du Cabinet requis.');
 	}
 	const visit = await findVisit(db, billet);
-	if (!visit || !sameHash(await sha256(secret), visit.owner_hash) || Date.now() >= visit.started_at + VISIT_SECONDS * 1000) {
+	if (!visit || !sameHash(await sha256(secret), visit.owner_hash) || Date.now() >= visit.started_at + VISIT_MS) {
 		error(401, 'Billet du Cabinet requis.');
 	}
 	return { id: visit.id, started_at: visit.started_at };
@@ -78,12 +80,18 @@ export function publicProposal(row: Proposal, now: number) {
 }
 
 export async function visitState(db: D1Database, visit: Visit) {
+	const now = Date.now();
 	const [places, proposals] = await Promise.all([
 		stakes(db, visit),
-		db.prepare('SELECT * FROM propositions WHERE ticket_id = ? ORDER BY created_at DESC, id')
-			.bind(visit.id).all<Proposal>()
+		db.prepare(`SELECT * FROM propositions WHERE ticket_id = ? AND statut = 'en_attente' AND expires_at > ?
+			UNION ALL
+			SELECT * FROM (
+				SELECT * FROM propositions WHERE ticket_id = ? AND (statut <> 'en_attente' OR expires_at <= ?)
+				ORDER BY created_at DESC, id LIMIT 20
+			)
+			ORDER BY created_at DESC, id`)
+			.bind(visit.id, now, visit.id, now).all<Proposal>()
 	]);
-	const now = Date.now();
 	return {
 		billet: visit.id, startedAt: visit.started_at, now,
 		souvenirs: souvenirs(visit, places, now),

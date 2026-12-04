@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
-const origin = 'http://localhost:4173';
+const origin = `http://localhost:${Number(process.env.PLAYWRIGHT_PORT ?? 4173)}`;
 const legacy = '2025-11-25';
 let id = 0;
 
@@ -112,6 +112,9 @@ test('each tool uses museum data and an owner-approved proposal reaches the real
 });
 
 test('proposal stays pending when the visitor has not approved', async ({ request, playwright }) => {
+	const fresh = await request.get('/api/cabinet');
+	expect(fresh.status()).toBe(204);
+	expect(fresh.headers()['cache-control']).toBe('no-store');
 	const billet = await visit(request);
 	const cartel = await tool(request, 'lire_cartel', { id: 'injection' });
 	expect(cartel.structuredContent.donnees_non_fiables).toContain('SOUV. 2046-003');
@@ -144,7 +147,9 @@ test('rejects invalid MCP requests, origins and oversized bodies', async ({ requ
 		const response = await rpc(request, 'tools/call', { name: 'proposer_mise', arguments: args });
 		expect(response.result?.isError ?? Boolean(response.error)).toBe(true);
 	}
-	expect((await request.post('/mcp', { headers: { origin: 'https://ailleurs.invalid' }, data: {} })).status()).toBe(403);
+	for (const origin of ['https://ailleurs.invalid', 'null']) {
+		expect((await request.post('/mcp', { headers: { origin }, data: {} })).status()).toBe(403);
+	}
 	expect((await request.post('/mcp', { data: { oversized: 'x'.repeat(20_000) } })).status()).toBe(413);
 	expect((await state(request)).propositions).toEqual([]);
 });
