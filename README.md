@@ -244,16 +244,16 @@ cd greenskill && npm test    # le skill, ses démos et son archive
 
 ### Résultats mesurés
 
-Recette finale du 4 décembre 2026 sur `main` (`0bf928e`), poste Windows :
+Recette finale du 4 décembre 2026, poste Windows. Types, tests unitaires et build : `main` après la fusion de la salle du Récolement. Attaques MCP et production : `0bf928e`, la version en ligne à 07:20.
 
 | Vérification | Résultat |
 |---|---|
 | Types (`svelte-check`) | 0 erreur, 0 avertissement |
-| Tests unitaires (Vitest) | 142 réussis sur 142 (23 fichiers) |
+| Tests unitaires (Vitest) | 159 réussis sur 159 (25 fichiers) |
 | Build de production (`vite build`) | réussi |
 | Attaques MCP (Playwright, projet `mcp-attacks`, API seule) | 8 réussies sur 8 |
 | GreenSkill | CI GitHub Actions `greenskill` verte (Ubuntu, Node 22) ; sur le poste Windows 113 sur 118, les 5 échecs portant sur des liens symboliques et des droits POSIX |
-| Production | Les fichiers servis par le site en ligne sont identiques au build de `main` ; toutes les pages listées ci-dessus répondent ; `/mcp` annonce ses cinq outils |
+| Production | À 07:20, les fichiers servis par le site en ligne sont identiques au build de `0bf928e` ; toutes les pages listées ci-dessus répondent ; `/mcp` annonce ses cinq outils |
 | Cabinet et MCP en production | Une visite ouverte, une proposition créée par MCP puis refusée : approbation sans le cookie du Cabinet refusée (401), origine étrangère refusée (403), rejeu refusé (409), registre public inchangé |
 | Parcours en production (bureau et 375 px) | Bande-annonce, musée 3D, casino, récolement, boutique, Cabinet : aucune erreur dans la console, aucun défilement horizontal |
 

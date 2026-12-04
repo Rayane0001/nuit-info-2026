@@ -13,9 +13,9 @@
 ## Active Branches & Ownership
 | Branch | Owner | Scope | Status |
 |---|---|---|---|
-| `main` | Shared | Production deploys only | Full app, in production: on 4 Dec 07:15 the public site served exactly the build of `0bf928e` (same hashed assets) |
+| `main` | Shared | Production deploys only | Full app, in production at `0bf928e` (4 Dec 07:20: same hashed assets as that build). `main` has since received the 3D Récolement room and the golden arrows from `dev` (types 0 errors, Vitest 159/159, build OK): **production needs `npm run deploy` before 08:01 to show them** |
 | `feat/corridor` | Rayane | National core + 5 défis; since the last merge: the walkable 3D museum, new trailer, Récolement in three steps, plain-word ticket | Merged into `main` |
-| `dev` | Mirac | CGI casino room, linked to the museum (`feat/corridor` merged in) | Casino merged into `main` and live. On 4 Dec 07:15 `dev` is 2 commits ahead of `main` (`16beb0b` Récolement in three tables, merge `f499d5b`): not on `main`, not in production |
+| `dev` | Mirac | CGI casino room, linked to the museum (`feat/corridor` merged in) | Casino merged into `main` and live. `dev` up to `2613cae` (Récolement in three tables, golden arrows) merged into `main` on 4 Dec 07:25; not in production until the next deploy |
 | `defi/mcp` | Oussama | MCP server in `ia-qua-demander/`: the AI proposes, the Cabinet approves; host allow-list (`ALLOWED_HOSTS` is a deploy prerequisite) | Merged into `main` on 4 Dec ~06:40 CET by fast-forward (`main` = `defi/mcp` tip at delivery, see `git log`; the earlier `ee50976` landed via `de3d598` at 05:45). Includes the audit remediation (clock starts at the AI's first call, Bearer billet, rate limits, Cabinet door in the 3D hall, proposal cap), reviewed r5 APPROVED. Deploy prerequisites closed in `8873004` (`ALLOWED_HOSTS`, real `database_id`); checked on production 4 Dec 07:20: `/mcp` lists its 5 tools, a visit opens, a proposal is created then refused, the registry total is unchanged |
 | `defi/greenskill` (from `gs/integration`) | GreenSkill workers | `greenskill/`, `.claude/skills/greenskill-analyser`, CI `greenskill.yml` | Merged into `main`; CI `greenskill` green |
 
