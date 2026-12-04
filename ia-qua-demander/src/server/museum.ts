@@ -55,7 +55,7 @@ export function museumServer(event: RequestEvent, env: Env) {
 	const server = new McpServer({ name: 'inventaire-avant-oubli', version: '1.0.0' });
 
 	async function withVisit<T>(
-		billet: string, outil: string, resume: string, run: (visit: Awaited<ReturnType<typeof getVisit>>) => Promise<T>
+		billet: string, outil: string, resume: string | null, run: (visit: Awaited<ReturnType<typeof getVisit>>) => Promise<T>
 	) {
 		await limit(env.RL_MISES, event, outil === 'proposer_mise' ? undefined : 'cabinet-consultation');
 		const visit = await getVisit(db, billet);
@@ -66,7 +66,7 @@ export function museumServer(event: RequestEvent, env: Env) {
 			await recordActivity(db, billet, outil, isHttpError(cause) ? 'Demande refusée.' : 'Demande interrompue.');
 			throw cause;
 		}
-		await recordActivity(db, billet, outil, resume);
+		if (resume !== null) await recordActivity(db, billet, outil, resume);
 		return data;
 	}
 
@@ -109,7 +109,7 @@ export function museumServer(event: RequestEvent, env: Env) {
 		outputSchema: z.object({ proposition: propositionMcp, cabinet: z.literal('/cabinet') }),
 		annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
 	}, ({ billet, souvenir, motif }) => reply(async () => {
-		const pending = await withVisit(billet, 'proposer_mise', 'Proposition transmise au Cabinet.', (visit) =>
+		const pending = await withVisit(billet, 'proposer_mise', null, (visit) =>
 			propose(db, visit, souvenir, motif));
 		return {
 			content: [{ type: 'text' as const, text: `Proposition en attente pour le jeton ${pending.jeton}. La personne doit décider dans le Cabinet (/cabinet).` }],

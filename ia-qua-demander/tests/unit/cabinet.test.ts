@@ -106,6 +106,18 @@ describe('Cabinet approvals', () => {
 		expect((await currentState()).registre.total).toBe(1);
 	});
 
+	it('rolls back a proposal when its success journal entry fails', async () => {
+		testDb.sqlite.exec("CREATE TRIGGER broken_journal BEFORE INSERT ON cabinet_activite BEGIN SELECT RAISE(ABORT, 'journal unavailable'); END;");
+		await expect(proposeFirst()).rejects.toThrow('journal unavailable');
+		expect(await currentState()).toMatchObject({ propositions: [], activite: [] });
+
+		testDb.sqlite.exec('DROP TRIGGER broken_journal');
+		expect((await proposeFirst()).jeton).toBe(1);
+		expect((await currentState()).activite).toEqual([
+			expect.objectContaining({ outil: 'proposer_mise', resume: 'Proposition transmise au Cabinet.' })
+		]);
+	});
+
 	it('rolls back approval when the ledger insert fails', async () => {
 		const pending = await proposeFirst();
 		testDb.sqlite.exec("CREATE TRIGGER broken_ledger BEFORE INSERT ON mises BEGIN SELECT RAISE(ABORT, 'ledger unavailable'); END;");

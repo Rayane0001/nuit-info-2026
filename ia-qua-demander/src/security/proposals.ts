@@ -35,7 +35,11 @@ export async function propose(db: D1Database, visit: Awaited<ReturnType<typeof g
 				SELECT ?, ?, ?, ?, ?, ?, ?, ?
 				WHERE NOT EXISTS (SELECT 1 FROM mises WHERE ticket_id = ? AND jeton = ?)
 				ON CONFLICT DO NOTHING`)
-				.bind(id, billet, jeton, souvenir, cleanMotif, empreinte, now, expiresAt, billet, jeton)
+				.bind(id, billet, jeton, souvenir, cleanMotif, empreinte, now, expiresAt, billet, jeton),
+			// A conflict on this jeton changes zero rows and must leave no success entry.
+			db.prepare(`INSERT INTO cabinet_activite (ticket_id, at, outil, resume)
+				SELECT ?, ?, 'proposer_mise', 'Proposition transmise au Cabinet.' WHERE changes() = 1`)
+				.bind(billet, now)
 		]);
 		if (result.meta.changes) {
 			return publicProposal({
