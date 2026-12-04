@@ -2,8 +2,6 @@
 
 Une IA externe visite le **vrai** musée « Inventaire avant oubli » par MCP. Elle lit et **propose** des mises ; seule la personne qui a ouvert la visite les approuve, dans le **Cabinet du Conservateur** (`/cabinet`) du même site. Une mise approuvée entre dans le registre réel (source `ia`) et apparaît dans le couloir et le registre comme celle de n'importe quel visiteur.
 
-> Marqueur `⟨phase 2⟩` : fait à confirmer sur le code fusionné avant la remise.
-
 ## Vue d'ensemble
 
 ```
@@ -26,7 +24,7 @@ Une IA externe visite le **vrai** musée « Inventaire avant oubli » par MCP. E
 
 ## Parcours d'une mise d'IA
 
-1. **Humain** — `/cabinet` → « Ouvrir une visite pour mon IA » → `POST /api/cabinet` crée un billet (source `ia`) et un secret propriétaire de 32 octets ; seul son SHA-256 est stocké. Le navigateur reçoit le cookie `cabinet` (HttpOnly, SameSite=Strict, Secure, 2 h) ; la page affiche le **billet** à donner à l'IA.
+1. **Humain** — `/cabinet` → « Ouvrir une visite pour mon IA » → `POST /api/cabinet` crée un billet (source `ia`) et un secret propriétaire de 32 octets ; seul son SHA-256 est stocké. Le navigateur reçoit le cookie `cabinet` (HttpOnly, SameSite=Strict, `Path=/api/cabinet`, 2 h ; Secure par défaut de SvelteKit hors `http://localhost`) ; la page affiche le **billet** à donner à l'IA.
 2. **IA** — `parcourir_collection`, `lire_cartel`, `etat_de_la_visite` (lecture), puis `proposer_mise({billet, souvenir, motif})` : crée une proposition `en_attente` (3 min), **ne mise pas**. Le serveur choisit le plus petit jeton libre ; une seule proposition en attente par (billet, jeton).
 3. **Humain** — le Cabinet interroge `GET /api/cabinet` toutes les 2 s, affiche la proposition (souvenir, jeton, empreinte, compte à rebours, motif « message de l'IA, non vérifié »). « Approuver » envoie `POST /api/cabinet/propositions/{id}` avec `{decision, empreinte}`.
 4. **Serveur** — vérifie cookie (comparaison à temps constant), `Origin` identique, `content-type`, empreinte = SHA-256(`billet|jeton|souvenir|id`) ; bascule le statut par un `UPDATE … WHERE statut='en_attente' AND expires_at>?` atomique (une seule décision gagne : 409 sinon, 410 si expirée) ; revalide le domaine (souvenir encore visible ou déjà misé, jeton libre) puis appelle le `placeMise` existant avec la source `ia`. Si la revalidation échoue : `caduque` avec une raison en français.
@@ -46,13 +44,13 @@ SDK `@modelcontextprotocol/server` **2.4.0** (paquet `core` 2.4.0), `createMcpHa
 | Ressource | `musee://collection` | Collection en JSON | — |
 | Prompt | `visite_guidee({billet})` | Fait de l'assistant un guide qui propose, n'impose pas | — |
 
-Entrées : schémas zod stricts ; sorties : `structuredContent` + `outputSchema` et un texte français `⟨phase 2 : confirmer ce que la version du SDK expose⟩`. Aucun outil n'approuve, aucun outil SQL / fichier / shell / réseau.
+Entrées : schémas zod stricts (`souvenir` est une énumération des identifiants réels, `motif` 1–280 caractères). Sorties : chaque outil renvoie un `structuredContent` validé par son `outputSchema`, plus un texte en français. Chaque appel portant un billet ajoute une ligne au journal d'activité de la visite (50 dernières), visible dans le Cabinet ; les lectures sont limitées par `RL_MISES` sous une clé séparée. Aucun outil n'approuve, aucun outil SQL / fichier / shell / réseau.
 
 ## Protocole et transport
 
 - **Révisions servies par le SDK 2.4.0** (lu dans `node_modules/@modelcontextprotocol/*/dist`) : `2026-07-28` (ère « moderne », sans état, `FIRST_MODERN_PROTOCOL_VERSION`) et, par repli sans état, l'ère 2025 : `2025-11-25` (`LATEST_PROTOCOL_VERSION`), `2025-06-18`, `2025-03-26`, `2024-11-05`, `2024-10-07`. Une requête `initialize` est classée « legacy » ; la révision 2026-07-28 n'a plus de sessions (`Mcp-Session-Id` ignoré) et exige les en-têtes `MCP-Protocol-Version`, `Mcp-Method` (et `Mcp-Name` pour `tools/call`).
-- Version négociée observée par `demos/client-scripte.mjs` sur le serveur de départ (13295be) : `2025-11-25`. Sur le code fusionné : `⟨phase 2⟩`.
-- Le point d'entrée du SDK est « volontairement sans validation » (doc de `createMcpHandler`) : la garde `Origin` est donc posée devant, dans l'adaptateur `/mcp`. Taille de corps par défaut du SDK : 4 Mio ; plafond du musée : `⟨phase 2⟩`.
+- Vérifié sur le code fusionné : `initialize` négocie `2025-11-25` (client scripté, Claude Code 2.1.336, Codex CLI 0.173.0 : `docs/evidence/`) ; la découverte et `tools/list` en `2026-07-28` sont couvertes par le test e2e « discovers and serves the 2026-07-28 protocol ».
+- Le point d'entrée du SDK est « volontairement sans validation » (doc de `createMcpHandler`) : la garde `Origin` est donc posée devant, dans l'adaptateur `/mcp`. Taille de corps par défaut du SDK : 4 Mio ; plafond du musée : 16 384 octets (`boundedRequest`, `src/security/http.ts`), refus au-delà testé en e2e.
 
 ## Décisions
 
@@ -67,7 +65,7 @@ Entrées : schémas zod stricts ; sorties : `structuredContent` + `outputSchema`
 
 ## Code
 
-Canonique dans `ia-qua-demander/` ; adaptateurs minces hors du dossier, chacun justifié dans le `README.md` : `migrations/0002_cabinet.sql`, `src/routes/mcp/+server.ts`, `src/routes/api/cabinet/**`, `src/routes/cabinet/+page.svelte`, le 403 de `/api/mises`, l'alias `#mcp/*`, les chemins de test, un lien de navigation. Arborescence exacte : `⟨phase 2⟩`.
+Canonique dans `ia-qua-demander/` ; adaptateurs minces hors du dossier, chacun justifié dans le `README.md` : `migrations/0002_cabinet.sql`, `src/routes/mcp/+server.ts`, `src/routes/api/cabinet/**`, `src/routes/cabinet/+page.svelte`, le 403 de `/api/mises`, l'alias `#mcp/*`, les chemins de test, une porte « Cabinet du Conservateur » dans `Ending.svelte`. Arborescence : `README.md`.
 
 ## Sources primaires (lues le 4 déc. 2026)
 

@@ -1,65 +1,132 @@
-# IA qu'à demander — Le Cabinet du Conservateur
+# IA qu'à demander · Le Cabinet du Conservateur
 
-Défi Cyberg, Nuit de l'Info 2026. Serveur MCP du musée « Inventaire avant oubli » : une IA visite le vrai site, lit les cartels et **propose** des mises ; la personne décide dans `/cabinet`. Licence GPL-3.0 (`LICENSE`).
+Défi Cyberg, Nuit de l'Info 2026. Le serveur MCP du musée « Inventaire avant oubli ». Une IA visite le vrai site, lit les cartels et **propose** des mises. La personne qui lui a confié son billet décide dans `/cabinet`, et les mises approuvées rejoignent le registre public. Licence GPL-3.0 ([LICENSE](LICENSE)).
 
-> Squelette (phase 1). Les marqueurs `⟨phase 2⟩` sont remplis avec des commandes et chiffres réellement exécutés.
+Ajoutez l'URL du musée suivie de `/mcp` à votre client MCP, avec le transport HTTP Streamable. Ouvrez `/cabinet` dans le musée et transmettez le billet à votre assistant. Il peut visiter le musée et proposer des mises. Approuvez ou refusez chaque proposition dans le Cabinet.
 
-## En bref
-
-- Point d'entrée MCP : `<origine>/mcp` (HTTP streamable, sans état).
-- Cabinet humain : `<origine>/cabinet`.
-- 5 outils, 1 ressource, 1 prompt : voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#surface-mcp).
-- Sécurité : [docs/SECURITY.md](docs/SECURITY.md). Rapport jury : [docs/RAPPORT.md](docs/RAPPORT.md). Démo 90 s : [docs/DEMO.md](docs/DEMO.md).
+- **Point d'entrée MCP** : `<origine>/mcp`, en HTTP streamable sans état. Le SDK `@modelcontextprotocol/server` 2.4.0 sert les révisions `2026-07-28` et 2025.
+- **Surface** : 5 outils, la ressource `musee://collection` et le prompt `visite_guidee` (voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#surface-mcp)).
+- **Documents** : sécurité dans [docs/SECURITY.md](docs/SECURITY.md), rapport jury dans [docs/RAPPORT.md](docs/RAPPORT.md), démo de 90 s dans [docs/DEMO.md](docs/DEMO.md), transcriptions dans [docs/evidence/](docs/evidence/).
 
 ## Architecture
 
-Résumé + schéma : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+```
+client MCP ──POST /mcp (billet)──► garde Origin + 16 Kio ──► outils (sans état) ──► D1 : propositions en attente
+navigateur ──/cabinet (cookie propriétaire)──► /api/cabinet/propositions/{id} ──► placeMise (source 'ia') ──► registre public
+```
+
+Les détails, les décisions et les sources primaires sont dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Arborescence
 
-`⟨phase 2 : arbre réel de ia-qua-demander/ + adaptateurs hors dossier, une ligne de justification chacun⟩`
+```
+ia-qua-demander/
+├── src/server/    museum.ts (outils, ressource, prompt) · collection.ts (schémas, cartel non fiable) · transport.ts (/mcp)
+├── src/security/  cabinet.ts (visite, cookie propriétaire) · proposals.ts (propositions, approbation atomique) · http.ts (Origin, taille, comparaison à temps constant)
+├── src/ui/        Cabinet, Billet, Visite, Propositions, Registre, Pourquoi (.svelte) · cabinet-api.ts
+├── tests/unit/    cabinet.test.ts (18 tests) · d1.ts (D1 sur node:sqlite avec les vraies migrations)
+├── tests/e2e/     mcp.e2e.ts (6) · cabinet.e2e.ts (mobile + bureau)
+├── demos/         client-scripte.mjs (client scripté, pas une IA)
+└── docs/          ARCHITECTURE · SECURITY · RAPPORT · DEMO · evidence/
+```
+
+Adaptateurs minces hors du dossier, chacun nécessaire :
+
+| Fichier | Pourquoi il est là |
+|---|---|
+| `migrations/0002_cabinet.sql` | Wrangler applique les migrations depuis un seul dossier. Celle-ci complète le registre D1 partagé (Cabinet, propositions, journal d'activité). |
+| `src/routes/mcp/+server.ts` | SvelteKit route depuis `src/routes`. Le fichier ne fait que monter `transport.ts`. |
+| `src/routes/api/cabinet/**` | API du Cabinet : création de visite, état, décision. |
+| `src/routes/cabinet/+page.svelte` | Page `/cabinet`, qui monte `src/ui/Cabinet.svelte`. |
+| `src/lib/server/db.ts` | `placeMise` refuse en 403 les billets `ia` non approuvés, ce qui ferme le contournement par `/api/mises`. |
+| `src/lib/components/Ending.svelte` | Une porte « Cabinet du Conservateur » en fin de visite. |
+| `package.json`, `tsconfig.json`, `vite.config.ts`, `playwright.config.ts` | L'alias `#mcp/*` et les chemins de tests relient ce dossier à l'outillage du musée. |
 
 ## Prérequis
 
-Node `⟨phase 2⟩`, dépendances installées à la racine du dépôt (`npm install`). Aucune dépendance propre : `package.json` ne contient que des scripts qui délèguent à l'outillage racine.
+Node 22 ou plus récent (vérifié avec Node 26). Installez les dépendances à la racine du dépôt. Ce dossier n'a aucune dépendance propre : son `package.json` ne contient que des scripts qui délèguent à la racine.
 
-## Installer et lancer
+## Installer et lancer en local
 
 ```bash
-npm install                 # à la racine
-⟨phase 2 : migration D1 locale, build, preview⟩
+npm install
+npx vite build      # « npm run build » échoue hors ligne sur « wrangler types --check » : on lance vite build directement
+npm run preview     # migrations D1 locales + Worker sur http://localhost:4173
 ```
 
 ## Brancher un client MCP
 
-**Claude Code**
+Avant de brancher un client, ouvrez `/cabinet`, cliquez sur « Ouvrir une visite pour mon IA » et copiez le billet.
+
+**Claude Code** (vérifié, voir `docs/evidence/claude-code.txt`) :
 
 ```bash
-claude mcp add --transport http musee <origine>/mcp
+claude mcp add --transport http musee http://localhost:4173/mcp
 ```
 
-**Claude Desktop** `⟨phase 2 : configuration vérifiée⟩`
+Pour un usage ponctuel, passez un fichier de configuration avec `claude -p "…" --mcp-config mcp.json --strict-mcp-config`. Configuration JSON générique :
 
-**MCP Inspector** : `npx @modelcontextprotocol/inspector`, transport *Streamable HTTP*, URL `<origine>/mcp`.
+```json
+{ "mcpServers": { "musee": { "type": "http", "url": "http://localhost:4173/mcp" } } }
+```
 
-**Client scripté (pas une IA)** : `node ia-qua-demander/demos/client-scripte.mjs --url <origine> --billet <billet>`.
+**Codex CLI** (vérifié, voir `docs/evidence/codex.txt`) : `codex exec -c 'mcp_servers.musee.url="http://localhost:4173/mcp"' "…"`.
 
-Ensuite : ouvrez `/cabinet`, « Ouvrir une visite pour mon IA », donnez le billet à l'IA.
+**Claude Desktop** (non testé cette nuit) : ajoutez l'URL publique `https://…/mcp` comme connecteur personnalisé.
+
+**MCP Inspector** (non testé cette nuit, pas en cache hors ligne) : lancez `npx @modelcontextprotocol/inspector`, choisissez le transport *Streamable HTTP* et l'URL `…/mcp`.
+
+**Client scripté, pas une IA** (vérifié, voir `docs/evidence/client-scripte.txt`) :
+
+```bash
+node ia-qua-demander/demos/client-scripte.mjs --url http://localhost:4173 --billet <billet>
+```
 
 ## Flux de sécurité
 
-Billet (IA : lire, proposer) ≠ cookie propriétaire (humain : approuver). Approbation liée à l'action exacte, à usage unique, expirant en 3 min, revalidée. Détails et modèle de menaces : [docs/SECURITY.md](docs/SECURITY.md).
+Le billet et le cookie propriétaire ne donnent pas les mêmes droits :
+
+- **Billet** : il est donné à l'IA, permet de lire et de proposer, et vaut 2 h.
+- **Cookie propriétaire** : il reste dans le navigateur, il est HttpOnly et SameSite=Strict, et c'est le seul moyen d'approuver.
+
+Chaque approbation respecte quatre règles :
+
+1. Elle est liée à l'action exacte par une empreinte.
+2. Elle ne sert qu'une fois : un rejeu reçoit 409.
+3. Elle expire au bout de 3 min : 410 ensuite.
+4. L'état du musée est revérifié au moment de miser. Sinon, la proposition passe à `caduque`.
+
+Aucun outil MCP n'approuve, et `/api/mises` refuse les billets IA. Le modèle de menaces est dans [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Tests
 
-`⟨phase 2 : commandes exactes et nombres de tests réellement exécutés⟩`
+Tests exécutés le 4 décembre 2026 vers 03:15, tous hors ligne :
+
+| Commande | Résultat |
+|---|---|
+| `npx vitest --run` | 52/52 tests, dont 18 dans `tests/unit/cabinet.test.ts` |
+| `npx svelte-check --tsconfig ./tsconfig.json` | 0 erreur, 0 avertissement |
+| `PLAYWRIGHT_PORT=4231 npx playwright test` | 28/28 : parcours mobile et bureau, Cabinet, 6 tests MCP. Le test d'inondation passe en dernier. |
+| `cd greenskill && npm test` | 118 + 9 |
+
+Deux contraintes pour les relances :
+
+- Le test d'inondation épuise la limite de visites par IP (30 par minute). Attendez environ 70 s entre deux exécutions complètes.
+- `npm test` dans ce dossier lance les tests unitaires du dossier et le projet Playwright `mcp-attacks`.
 
 ## Déploiement
 
-`⟨phase 2 : prérequis — base D1, migrations distantes, liaisons de limites de débit ; déploiement uniquement depuis main⟩`
+Le déploiement se fait uniquement depuis `main`, en trois étapes :
+
+1. Lancez `wrangler d1 create inventaire` et reportez le `database_id` dans `wrangler.jsonc`.
+2. Appliquez les migrations distantes : `npx wrangler d1 migrations apply inventaire --remote`. La migration `0002_cabinet.sql` en fait partie.
+3. Vérifiez les liaisons de limites de débit `RL_BILLETS` (30/60 s) et `RL_MISES` (90/60 s), déjà déclarées.
+
+Le cookie propriétaire est `Secure` par défaut en HTTPS.
 
 ## Limites
 
-- Pas d'OAuth (autorisation optionnelle dans la spécification MCP ; voie de production dans `docs/SECURITY.md`).
-- Billet au porteur, valable 2 h, sans droit d'approbation.
-- Limites de débit par IP et par emplacement Cloudflare.
+- **Pas d'OAuth** : l'autorisation est optionnelle dans la spécification MCP. La voie de production, avec `@cloudflare/workers-oauth-provider`, est décrite dans `docs/SECURITY.md`.
+- **Billet au porteur** : valable 2 h, il permet de proposer mais jamais d'approuver.
+- **Limites de débit** : comptées par IP et par emplacement Cloudflare. Un jury qui partage une même IP partage aussi les limites.
+- **Activité visible dans le Cabinet** : seuls les appels qui portent un billet y apparaissent. `lire_cartel` n'en prend pas.

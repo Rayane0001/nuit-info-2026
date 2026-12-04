@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { failOnConsoleErrors } from '../../../e2e/console.ts';
 
 type Etat = {
 	billet: string;
@@ -19,14 +20,6 @@ async function mcp(request: APIRequestContext, name: string, args: Record<string
 	const data = JSON.parse(body.slice(body.indexOf('{')));
 	expect(data.result.isError ?? false).toBe(false);
 	return data.result;
-}
-
-/** Zero tolerance: with no visit yet the server answers 204, so not even a network error may be logged. */
-function failOnConsoleErrors(page: Page) {
-	const errors: string[] = [];
-	page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-	page.on('pageerror', (e) => errors.push(e.message));
-	return () => expect(errors).toEqual([]);
 }
 
 const etat = async (page: Page) => (await (await page.request.get('/api/cabinet')).json()) as Etat;

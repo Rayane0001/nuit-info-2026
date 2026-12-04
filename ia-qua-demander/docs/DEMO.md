@@ -2,7 +2,7 @@
 
 Deux fenêtres côte à côte : à gauche le site (`/cabinet`), à droite un terminal avec un client MCP (Claude Code, ou `demos/client-scripte.mjs` sans réseau d'IA).
 
-**Préparation** (hors chrono) : `claude mcp add --transport http musee <origine>/mcp`. Origine locale : `⟨phase 2 : URL de prévisualisation⟩`.
+**Préparation** (hors chrono) : `claude mcp add --transport http musee <origine>/mcp`. Origine locale : `http://localhost:4173` après `npx vite build && npm run preview` (voir `README.md`).
 
 | Temps | Écran | Ce qu'on dit |
 |---|---|---|

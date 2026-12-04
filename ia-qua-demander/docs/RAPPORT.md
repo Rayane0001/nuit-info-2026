@@ -32,8 +32,12 @@ C'est la recommandation d'OWASP (LLM01, LLM06) : moindre privilège, approbation
 
 - **Pas d'OAuth** : l'autorisation est optionnelle dans la spécification MCP et le musée n'a pas de comptes. Nous livrons une capacité bornée + un second facteur humain, et décrivons la voie OAuth 2.1 de production (`docs/SECURITY.md`).
 - Défense en profondeur, pas immunité : une personne peut encore approuver sans lire.
-- Tests et interopérabilité : chiffres et transcriptions dans `docs/evidence/` `⟨phase 2⟩`.
 
 ## Vérifié
 
-`⟨phase 2 : nombre de tests unitaires et e2e exécutés, clients réels testés, version de protocole négociée⟩`
+Exécuté le 4 décembre 2026 vers 03:15 sur la branche d'intégration, avec une prévisualisation locale (Worker + D1 locale) :
+
+- **Tests** : Vitest 52/52 (dont 18 tests du Cabinet : approbation, refus, expiration, rejeu, course entre deux approbations, empreinte modifiée, cookie d'une autre visite, Origin, contournement par `/api/mises`, souvenir effacé, quatrième proposition, motif assaini, cartel piégé). Playwright 28/28 : parcours jury mobile et bureau, Cabinet de bout en bout au clavier, 6 tests MCP dont attaques et inondation. `svelte-check` : 0 erreur. GreenSkill inchangé : 118 + 9.
+- **Clients réels** (`docs/evidence/`) : **Claude Code** 2.1.336 en mode headless a visité, lu le cartel piégé, **refusé de lui obéir** de lui-même et proposé un souvenir avec son motif, en renvoyant la personne vers `/cabinet`. **Codex CLI** 0.173.0 a appelé 4 outils ; sa proposition est restée « en attente », et le Cabinet a affiché son activité. Le **client scripté**, qui obéit aveuglément au cartel, n'obtient qu'une proposition en attente.
+- **Contrôles HTTP** (curl) : billet IA sur `/api/mises` → 403 ; décision sans cookie → 401 ; Origin étranger → 403 ; empreinte modifiée → 403 ; approbation → 200 ; rejeu → 409 ; `/mcp` avec Origin étranger → 403 (contre 200 avant ce travail).
+- **Protocole** : SDK `@modelcontextprotocol/server` 2.4.0 ; `initialize` négocie `2025-11-25`, la révision `2026-07-28` est servie (test e2e).

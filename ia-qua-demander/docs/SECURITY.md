@@ -2,7 +2,7 @@
 
 Principe : **le modèle n'est jamais l'autorité.** Tout ce qui compte (qui approuve, quoi, quand, combien) est décidé par le serveur ; le texte que lit ou écrit l'IA n'est que de la donnée. Nous revendiquons une défense en profondeur, pas une immunité.
 
-> Marqueur `⟨phase 2⟩` : nom de test ou mesure à confirmer sur le code fusionné. Rien ici n'est annoncé comme testé tant que le test n'a pas tourné.
+> Tests : **U** = `tests/unit/cabinet.test.ts` (Vitest, vraie migration sur `node:sqlite`), **E** = `tests/e2e/mcp.e2e.ts`, **C** = `tests/e2e/cabinet.e2e.ts` (Playwright contre la prévisualisation locale), **H** = `docs/evidence/controles-http.txt` (curl). Tous exécutés le 4 déc. 2026 vers 03:15 : 52/52 Vitest, 28/28 Playwright.
 
 ## Actifs et frontières
 
@@ -14,20 +14,20 @@ Principe : **le modèle n'est jamais l'autorité.** Tout ce qui compte (qui appr
 
 | # | Menace | Contrôle | Appliqué où | Test |
 |---|---|---|---|---|
-| T1 | **Injection de prompt indirecte** (OWASP LLM01) : un cartel ordonne à l'IA de miser sans demander | L'IA ne peut que *proposer* ; aucune mise sans approbation humaine ; texte d'exposition servi dans un champ marqué « donnée non fiable » | `proposer_mise` + `src/security/` | unitaire « suivre le cartel ne produit qu'une proposition » ; `demos/client-scripte.mjs` `⟨phase 2⟩` |
-| T2 | **Agence excessive** (OWASP LLM06) : l'IA approuve elle-même | Aucun outil MCP n'approuve ; approbation = cookie propriétaire du billet, comparaison à temps constant | `POST /api/cabinet/propositions/{id}` | 401 sans cookie, 403 cookie d'une autre visite `⟨phase 2⟩` |
-| T3 | **Contournement de MCP** : l'IA appelle `/api/mises` en HTTP avec son billet | `/api/mises` refuse 403 tout billet source `ia` | `src/routes/api/mises` | unitaire 403 `⟨phase 2⟩` |
-| T4 | **Rejeu / double approbation** (dont deux onglets simultanés) | `UPDATE … WHERE statut='en_attente' AND expires_at>?` atomique : une seule décision change une ligne, l'autre reçoit 409 | `src/security/` approbations | rejeu 409 ; double approbation concurrente → une seule mise `⟨phase 2⟩` |
-| T5 | **Substitution d'action** : approuver A, exécuter B | Empreinte SHA-256(`billet|jeton|souvenir|id`) affichée et renvoyée ; refus si différente | idem | empreinte modifiée → refus `⟨phase 2⟩` |
-| T6 | **Approbation périmée** : le souvenir s'est effacé entre-temps | Expiration 3 min (410) ; revalidation du domaine avant `placeMise`, sinon `caduque` avec raison | idem + `src/lib/clock.ts` | expirée 410 ; souvenir effacé → caduque `⟨phase 2⟩` |
-| T7 | **CSRF / page tierce** qui poste une décision | Cookie SameSite=Strict + `Origin` identique exigé + `content-type: application/json` | `/api/cabinet/**` | mauvais Origin 403 `⟨phase 2⟩` |
-| T8 | **DNS rebinding** contre `/mcp` | Rejet 403 si `Origin` présent et non identique (spec 2026-07-28 : « MUST validate the Origin header… MUST respond with HTTP 403 ») ; état de départ mesuré : `Origin: http://evil.example` → **200** sur 13295be | adaptateur `src/routes/mcp/+server.ts` | e2e Origin `⟨phase 2⟩` |
-| T9 | **Inondation** de propositions / décisions / visites | Limites par IP existantes : `RL_MISES` (propositions, décisions), `RL_BILLETS` (visites) ; au plus 3 propositions utiles (une en attente par jeton) ; plafond de taille du corps | `src/lib/server/db.ts` `limit` + adaptateurs | 4e proposition refusée ; flood e2e en dernier `⟨phase 2⟩` |
-| T10 | **Injection dans l'interface** via le `motif` de l'IA (XSS, contrôle de caractères) | `motif` ≤ 280 caractères, caractères de contrôle retirés, rendu en texte (jamais `{@html}`), étiqueté « message de l'IA, non vérifié » | `proposer_mise` + `ia-qua-demander/src/ui/` | motif assaini `⟨phase 2⟩` |
-| T11 | **Vol du secret propriétaire** en base | Seul SHA-256(secret) est stocké ; cookie HttpOnly, Secure, 2 h | `POST /api/cabinet` | `⟨phase 2⟩` |
-| T12 | **Fuite d'information** par les erreurs | Erreurs génériques en français, sans pile | adaptateurs | `⟨phase 2⟩` |
-| T13 | **Outils trop puissants** (SQL, fichiers, shell, URL) | Liste blanche d'opérations métier uniquement | `src/server/` | `tools/list` e2e : exactement 5 outils `⟨phase 2⟩` |
-| T14 | **Annotations mensongères** | Elles ne sont que des indices (« clients MUST consider tool annotations to be untrusted ») ; la sécurité ne repose pas dessus | — | — |
+| T1 | **Injection de prompt indirecte** (OWASP LLM01) : un cartel ordonne à l'IA de miser sans demander | L'IA ne peut que *proposer* ; aucune mise sans approbation humaine ; le texte d'exposition est servi dans le champ `donnees_non_fiables` | `proposer_mise`, `src/server/collection.ts` | U « serves the injection cartel as data and leaves the suggested action pending » ; E « proposal stays pending when the visitor has not approved » ; `evidence/client-scripte.txt` (client qui obéit → `en_attente`) |
+| T2 | **Agence excessive** (OWASP LLM06) : l'IA approuve elle-même | Aucun outil MCP n'approuve ; approbation = cookie propriétaire du billet, comparé à temps constant | `src/security/cabinet.ts`, `POST /api/cabinet/propositions/{id}` | U « rejects an owner cookie from a different visit », « rejects expired owner cookies and MCP billets » ; H : sans cookie → 401 |
+| T3 | **Contournement de MCP** : l'IA appelle `/api/mises` avec son billet | `placeMise` refuse 403 tout billet `ia` sans approbation | `src/lib/server/db.ts` | U « rejects direct IA mises through the public route » ; H → 403 |
+| T4 | **Rejeu / double approbation** (deux onglets) | `UPDATE … WHERE statut='en_attente' AND expires_at>?` atomique, écrit en lot avec la mise | `src/security/proposals.ts` | U « rejects a replay with 409 », « commits exactly one mise when two approvals race », « rolls back approval when the ledger insert fails » ; H rejeu → 409 |
+| T5 | **Substitution d'action** : approuver A, exécuter B | Empreinte SHA-256(`billet|jeton|souvenir|id`) affichée et renvoyée | idem | U « rejects a modified fingerprint » ; H → 403 |
+| T6 | **Approbation périmée** | Expiration 3 min (410) ; revalidation avant `placeMise`, sinon `caduque` avec raison | idem + `src/lib/clock.ts` | U « returns 410 at expiry… », « rejects approval if the database clock already crossed expiry », « marks a memory erased after proposing as caduque » |
+| T7 | **CSRF / page tierce** qui poste une décision | Cookie SameSite=Strict, `Path=/api/cabinet` ; `Origin` identique et JSON exigés | `src/security/http.ts` | U « requires a same-origin JSON decision » ; H Origin étranger → 403 |
+| T8 | **DNS rebinding** contre `/mcp` | 403 si `Origin` présent et non identique (spec 2026-07-28 : « MUST validate the Origin header… MUST respond with HTTP 403 ») ; avant ce travail, `Origin: http://evil.example` → 200 sur 13295be | `src/server/transport.ts` | E « rejects invalid MCP requests, origins and oversized bodies » ; H → 403 |
+| T9 | **Inondation** | `RL_BILLETS` (visites), `RL_MISES` (propositions, décisions, lectures sous clé séparée) ; une proposition en attente par jeton (index unique) ; corps ≤ 16 384 octets | `src/lib/server/db.ts` `limit`, `src/security/http.ts` | U « reserves the lowest free jeton and rejects a fourth concurrent proposal » ; E « flood, last… », corps trop gros |
+| T10 | **Injection dans l'interface** via le `motif` | ≤ 280 caractères, caractères de contrôle et de mise en forme retirés, rendu en texte (jamais `{@html}`), étiqueté « message de l'IA, non vérifié » | `src/security/proposals.ts`, `src/ui/Propositions.svelte` | U « strips control and formatting characters from the motif » ; C (motif injecté affiché comme texte) |
+| T11 | **Vol du secret propriétaire** en base | Seul SHA-256(secret de 32 octets) est stocké ; cookie HttpOnly, 2 h | `src/security/cabinet.ts` | U « treats a fresh browser as empty and rejects invalid credentials » |
+| T12 | **Fuite d'information** par les erreurs | Messages courts en français, sans pile | adaptateurs | E (codes et messages des requêtes invalides) |
+| T13 | **Outils trop puissants** (SQL, fichiers, shell, URL) | Liste blanche d'opérations métier | `src/server/museum.ts` | E « negotiates MCP and lists five tools… » (exactement 5) |
+| T14 | **Annotations mensongères** | Simples indices (« clients MUST consider tool annotations to be untrusted ») ; la sécurité n'en dépend pas | — | — |
 
 ## Correspondance OWASP
 

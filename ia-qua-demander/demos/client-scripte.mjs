@@ -71,7 +71,7 @@ say(
 	tools
 		.map((t) => {
 			const h = t.annotations ?? {};
-			return `• ${t.name}${h.readOnlyHint ? ' (lecture seule)' : ''}${h.destructiveHint === false ? ' (non destructif)' : ''}\n  ${t.description}`;
+			return `• ${t.name} (${h.readOnlyHint ? 'lecture seule' : 'agit'})\n  ${t.description}`;
 		})
 		.join('\n')
 );

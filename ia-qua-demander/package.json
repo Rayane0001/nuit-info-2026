@@ -1,4 +1,5 @@
 {
+	"type": "module",
 	"scripts": {
 		"test": "npm --prefix .. run test:unit -- --run ia-qua-demander",
 		"test:e2e": "npm --prefix .. run test:e2e -- --project=mcp-attacks"
