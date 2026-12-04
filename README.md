@@ -8,6 +8,28 @@
 - **Licence :** GNU GPL-3.0 — voir [LICENSE](./LICENSE)
 - **Crédits & ressources libres :** voir [CREDITS.md](./CREDITS.md)
 
+## Lancer le projet
+
+**Le plus simple : rien à installer.** Le site est déployé et jouable sur https://musee.nuit-info-2026.workers.dev (ordinateur ou téléphone).
+
+Pour le lancer sur votre machine, il faut Node **22.17 ou plus récent** (exigé par SvelteKit 3 ; `.npmrc` refuse l'installation sinon) :
+
+```bash
+git clone https://github.com/Rayane0001/nuit-info-2026.git
+cd nuit-info-2026
+npm install
+npm run db:migrate      # crée la base D1 locale (tables de `migrations/`)
+npm run dev             # http://localhost:5173
+```
+
+Aucun compte ni clé d'API n'est nécessaire : la base est un fichier local, et hors ligne l'IA (Workers AI) est remplacée par un repli affiché comme tel.
+
+| Besoin | Commande |
+|---|---|
+| Servir le build de production en local | `npx vite build && npm run preview` (http://localhost:4173) |
+| Lancer les tests | voir [Tests](#tests) |
+| Mettre en production (compte Cloudflare de l'équipe) | `npm run deploy` : build, migrations D1 de production, puis mise en ligne du Worker |
+
 ## Le projet en un coup d'œil
 
 Un seul site, un seul musée, six entrées pour le jury. Chaque défi partenaire est une salle du même musée et partage son registre, son billet et son passeport.
@@ -216,20 +238,6 @@ Tous sous https://musee.nuit-info-2026.workers.dev.
 | `/api/billets`, `/api/mises`, `/api/bluff`, `/api/dates`, `/api/boutique`, `/api/cabinet` | API du site (billets et mises limités en débit) |
 
 Une adresse inconnue répond par une page 404 du musée : « Rien ne va plus. »
-
-## Lancer en local
-
-Node **22.17 ou plus récent** (exigé par SvelteKit 3 ; `.npmrc` refuse l'installation sinon).
-
-```bash
-npm install
-npm run db:migrate      # D1 locale
-npm run dev             # http://localhost:5173 (Workers AI indisponible hors ligne : repli affiché)
-```
-
-Pour servir le build de production en local : `npx vite build && npm run preview` (http://localhost:4173).
-
-Mise en production, depuis le compte Cloudflare de l'équipe : `npm run deploy` (build, migrations D1 de production de `migrations/`, puis mise en ligne du Worker).
 
 ## Tests
 
