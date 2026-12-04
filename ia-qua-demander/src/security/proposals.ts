@@ -1,8 +1,7 @@
 import { error } from '@sveltejs/kit';
 import * as z from 'zod/v4';
 import { sha256 } from '#lib/ledger.ts';
-import { placeMise } from '#lib/server/db.ts';
-import { JETONS, PROPOSAL_MS, VISIT_MS, getVisit, publicProposal, souvenirs, stakes, type Proposal } from './cabinet.ts';
+import { JETONS, PROPOSAL_MS, VISIT_MS, publicProposal, souvenirs, stakes, type Proposal, type Visit } from './cabinet.ts';
 import { hashSchema, sameHash } from './http.ts';
 
 export const decisionSchema = z.strictObject({
@@ -10,11 +9,13 @@ export const decisionSchema = z.strictObject({
 	empreinte: hashSchema
 });
 
+export const PROPOSALS_PER_VISIT = 12;
+
 const databaseTime = "CAST(unixepoch('subsec') * 1000 AS INTEGER)";
 
 const sanitize = (motif: string) => motif.replace(/[\p{Cc}\p{Cf}]/gu, '').trim();
 
-export async function propose(db: D1Database, visit: Awaited<ReturnType<typeof getVisit>>, souvenir: string, motif: string) {
+export async function propose(db: D1Database, visit: Visit, souvenir: string, motif: string) {
 	const billet = visit.id;
 	const id = crypto.randomUUID();
 	const cleanMotif = sanitize(motif);
@@ -34,8 +35,10 @@ export async function propose(db: D1Database, visit: Awaited<ReturnType<typeof g
 			db.prepare(`INSERT INTO propositions (id, ticket_id, jeton, memory_id, motif, empreinte, created_at, expires_at)
 				SELECT ?, ?, ?, ?, ?, ?, ?, ?
 				WHERE NOT EXISTS (SELECT 1 FROM mises WHERE ticket_id = ? AND jeton = ?)
+				AND (SELECT count(*) FROM propositions WHERE ticket_id = ?) < ?
+				AND ? > max(?, ${databaseTime})
 				ON CONFLICT DO NOTHING`)
-				.bind(id, billet, jeton, souvenir, cleanMotif, empreinte, now, expiresAt, billet, jeton),
+				.bind(id, billet, jeton, souvenir, cleanMotif, empreinte, now, expiresAt, billet, jeton, billet, PROPOSALS_PER_VISIT, visit.created_at + VISIT_MS, now),
 			// A conflict on this jeton changes zero rows and must leave no success entry.
 			db.prepare(`INSERT INTO cabinet_activite (ticket_id, at, outil, resume)
 				SELECT ?, ?, 'proposer_mise', 'Proposition transmise au Cabinet.' WHERE changes() = 1`)
@@ -48,11 +51,14 @@ export async function propose(db: D1Database, visit: Awaited<ReturnType<typeof g
 			}, now);
 		}
 	}
+	const quota = await db.prepare('SELECT count(*) AS total FROM propositions WHERE ticket_id = ?').bind(billet).first<{ total: number }>();
+	if (quota && quota.total >= PROPOSALS_PER_VISIT) error(409, 'Ce billet a atteint la limite de 12 propositions.');
+	if (Date.now() >= visit.created_at + VISIT_MS) error(410, 'Ce billet du Cabinet a expiré.');
 	error(409, 'Aucun jeton disponible pour une nouvelle proposition.');
 }
 
 export async function decide(
-	db: D1Database, visit: Awaited<ReturnType<typeof getVisit>>, id: string, input: z.infer<typeof decisionSchema>
+	db: D1Database, visit: Visit, id: string, input: z.infer<typeof decisionSchema>
 ) {
 	const readProposal = () => db.prepare(`SELECT *, max(?, ${databaseTime}) AS now FROM propositions WHERE id = ?`)
 		.bind(Date.now(), id).first<Proposal & { now: number }>();
@@ -64,7 +70,7 @@ export async function decide(
 	for (;;) {
 		const places = await stakes(db, visit);
 		const now = Date.now();
-		const visitExpiresAt = visit.started_at + VISIT_MS;
+		const visitExpiresAt = visit.created_at + VISIT_MS;
 		if (now >= visitExpiresAt) error(401, 'Billet du Cabinet requis.');
 		const available = souvenirs(visit, places, now).some(({ id, statut }) => id === row.memory_id && statut !== 'efface');
 		const raison = input.decision === 'refuser' ? undefined
@@ -74,12 +80,10 @@ export async function decide(
 		const update = db.prepare(`UPDATE propositions SET statut = ?, raison = ?
 			WHERE id = ? AND ticket_id = ? AND statut = 'en_attente'
 			AND expires_at > max(?, ${databaseTime}) AND ? > ${databaseTime}
-			AND (SELECT count(*) FROM mises WHERE ticket_id = ?) = ?`)
+			AND (SELECT count(*) FROM mises WHERE ticket_id = ?) = ?
+			RETURNING statut`)
 			.bind(statut, raison ?? null, id, visit.id, now, visitExpiresAt, visit.id, places.length);
-		const changed = statut === 'approuvee'
-			? await placeMise(db, { ticket: visit.id, jeton: row.jeton, memory: row.memory_id }, update) === 'created'
-			: (await update.run()).meta.changes === 1;
-		if (changed) return { statut, raison };
+		if (await update.first<{ statut: string }>()) return { statut, raison };
 		const current = await readProposal();
 		if (current && current.now >= visitExpiresAt) error(401, 'Billet du Cabinet requis.');
 		if (current?.statut === 'expiree' || (current?.statut === 'en_attente' && current.expires_at <= current.now)) {

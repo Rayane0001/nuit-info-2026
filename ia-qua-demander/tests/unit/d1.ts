@@ -3,7 +3,7 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 
 export function testDatabase() {
 	const sqlite = new DatabaseSync(':memory:');
-	for (const migration of ['0001_init.sql', '0002_cabinet.sql']) {
+	for (const migration of ['0001_init.sql', '0002_cabinet.sql', '0003_cabinet_remediation.sql']) {
 		sqlite.exec(readFileSync(new URL(`../../../migrations/${migration}`, import.meta.url), 'utf8'));
 	}
 	function prepare(sql: string) {
