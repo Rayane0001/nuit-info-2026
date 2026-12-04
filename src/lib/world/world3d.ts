@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createCommande } from '#lib/casino/commande.ts';
 import { FRAME_UNITS, GHOST_UNITS, HAND_UNITS, drawFrame, drawGhost, drawHand } from '#lib/gallery-textures.ts';
-import { BRASS, INK, VERMILION, block, createDecor, inked, matte } from './decor.ts';
+import { BRASS, INK, PAPER, VERMILION, block, createDecor, inked, matte } from './decor.ts';
 import { beacon, createBurst, createGuide } from './guide.ts';
 import { CORRIDOR_END, DOORS, GAP_Z, HALL_X, HALL_Z, SPAWN, frameX, gapX, inCorridorZone, memoryX, memoryZ, move, reach, route, standFor, zoneOf, type Layout, type Reach, type Zone } from './plan.ts';
 import { pool } from './ornements.ts';
@@ -56,7 +56,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 	renderer.shadowMap.needsUpdate = true;
 	const scene = new THREE.Scene();
 	scene.background = new THREE.Color(INK);
-	scene.fog = new THREE.Fog(INK, 22, 34);
+	const fog = (scene.fog = new THREE.Fog(INK, 22, 34)), inkTint = new THREE.Color(INK), paperTint = new THREE.Color(PAPER);
 	const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 80);
 	const { root, rope } = createDecor();
 	weld(root, rope);
@@ -354,6 +354,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		// The camera stays inside the building: it slides along a wall rather than look at its back.
 		// …and in the corridor it keeps near the axis, so no easel stands between it and the visitor.
 		const inCorridor = inCorridorZone(who.x), wide = 0.9;
+		// 2046 fades to blank paper: the fewer memories are left, the nearer the white comes down the corridor.
+		const haze = opts.reduced ? 1 : Math.min(1, dt * 2), alive = layout.memories.filter((m) => m.alive).length;
+		fog.far = lerp(fog.far, inCorridor ? 10 + alive * 4 : 34, haze);
+		fog.near = fog.far * (inCorridor ? 0.4 : 0.65);
+		fog.color.lerp(inCorridor ? paperTint : inkTint, haze);
 		tmp.set(
 			clamp(who.x - cx * back, -HALL_X + 0.35, inCorridor ? CORRIDOR_END - 0.35 : HALL_X - 0.35),
 			high,
