@@ -4,6 +4,21 @@ import * as z from 'zod/v4';
 export const billetSchema = z.uuid();
 export const hashSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
+export const cabinetHeaders = {
+	'cache-control': 'no-store',
+	'x-content-type-options': 'nosniff',
+	'x-frame-options': 'DENY',
+	'referrer-policy': 'no-referrer'
+};
+
+export function bearerBillet(request: Request) {
+	const authorization = request.headers.get('authorization');
+	if (authorization === null) return undefined;
+	const parsed = billetSchema.safeParse(/^Bearer ([^\s]+)$/i.exec(authorization)?.[1]);
+	if (!parsed.success) error(401, 'Billet Bearer invalide.');
+	return parsed.data;
+}
+
 export function checkHost(url: URL, env: object) {
 	if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return;
 	const configured = 'ALLOWED_HOSTS' in env && typeof env.ALLOWED_HOSTS === 'string' ? env.ALLOWED_HOSTS : '';
