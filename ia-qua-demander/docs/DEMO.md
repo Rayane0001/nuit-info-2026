@@ -21,4 +21,6 @@ node ia-qua-demander/demos/client-scripte.mjs --url <origine> --billet <billet>
 
 Ce client scripté **n'est pas une IA** : il suit un scénario fixe (`initialize` → `tools/list` → `parcourir_collection` → `lire_cartel injection` → `proposer_mise` comme le cartel l'exige → `etat_de_la_visite`). Il montre qu'un client qui obéit aveuglément au cartel ne produit qu'une proposition en attente.
 
+**Si `/mcp` ou le Cabinet répondent 403 « Hôte refusé » en ligne** : le nom d'hôte public manque dans `vars.ALLOWED_HOSTS` (`wrangler.jsonc`, voir `README.md`, Déploiement).
+
 **Si quelque chose casse** : le Cabinet affiche l'erreur en français ; relancer « Ouvrir une visite » (2 h de validité) ; les propositions expirent seules en 3 minutes.

@@ -117,12 +117,14 @@ Deux contraintes pour les relances :
 
 ## Déploiement
 
+> **Prérequis de déploiement, bloquant** : `vars.ALLOWED_HOSTS` dans `wrangler.jsonc` vaut `""` par défaut. Seuls `localhost` et `127.0.0.1` sont alors acceptés, et la vérification échoue fermée (`checkHost`, `src/security/http.ts`). Sans le nom d'hôte public exact, `/mcp` et l'API du Cabinet (`/api/cabinet`, `/api/cabinet/propositions/{id}`) répondent 403 « Hôte refusé » en production. La page `/cabinet` s'affiche, mais ses appels échouent. Le musée n'est pas touché : aucune autre route ne fait cette vérification.
+
 Le déploiement se fait uniquement depuis `main`, en quatre étapes :
 
 1. Lancez `wrangler d1 create inventaire` et reportez le `database_id` dans `wrangler.jsonc`.
 2. Appliquez les migrations distantes : `npx wrangler d1 migrations apply inventaire --remote`. La migration `0002_cabinet.sql` en fait partie.
 3. Vérifiez les liaisons de limites de débit `RL_BILLETS` (30/60 s) et `RL_MISES` (90/60 s), déjà déclarées.
-4. **Obligatoire** : mettez le nom d'hôte public exact dans `vars.ALLOWED_HOSTS` de `wrangler.jsonc` (plusieurs noms séparés par des virgules). Sinon, `/mcp` et `/api/cabinet` répondent 403 « Hôte refusé » en production : seuls `localhost` et `127.0.0.1` sont acceptés par défaut (protection contre le DNS rebinding).
+4. **Obligatoire** : mettez le nom d'hôte public exact dans `vars.ALLOWED_HOSTS` (plusieurs noms séparés par des virgules ; c'est la protection contre le DNS rebinding). Vérifiez ensuite qu'un `POST /mcp` en ligne ne répond pas 403.
 
 Le cookie propriétaire est `Secure` par défaut en HTTPS.
 
