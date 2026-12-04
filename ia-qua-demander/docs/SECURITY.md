@@ -2,7 +2,7 @@
 
 Principe : **le modèle n'est jamais l'autorité.** Le musée n'a pas de comptes : une approbation prouve la **possession du cookie du Cabinet** créé dans ce navigateur, pas la présence d'un humain. Le détenteur du cookie du Cabinet approuve ; personne d'autre. Tout ce qui compte (qui approuve, quoi, quand, combien) est décidé par le serveur ; le texte que lit ou écrit l'IA n'est que de la donnée. Nous revendiquons une défense en profondeur, pas une immunité.
 
-> Tests : **U** = `tests/unit/cabinet.test.ts` (Vitest, vraie migration sur `node:sqlite`), **E** = `tests/e2e/mcp.e2e.ts`, **C** = `tests/e2e/cabinet.e2e.ts` (Playwright contre la prévisualisation locale), **H** = `docs/evidence/controles-http.txt` (curl). Tous exécutés le 4 déc. 2026 vers 03:22, après la dernière fusion : 55/55 Vitest (dont `tests/unit/http.test.ts`), 28/28 Playwright.
+> Tests : **U** = `tests/unit/cabinet.test.ts` (Vitest, vraie migration sur `node:sqlite`), **E** = `tests/e2e/mcp.e2e.ts`, **C** = `tests/e2e/cabinet.e2e.ts` (Playwright contre la prévisualisation locale), **H** = `docs/evidence/controles-http.txt` (curl). Exécutés le 4 déc. 2026 vers 05:55 sur `522bb34` : Vitest 139/139 (dont 21 dans **U** et 2 dans `tests/unit/http.test.ts`) ; Playwright, un seul worker et sans nouvel essai : **C** 2/2, **E** 8/8, `tests/e2e/porte.e2e.ts` 2/2 ; suite complète 53 réussis + 1 échec intermittent (roulette mobile du casino 3D, réussit seule ici comme sur `main` a61b66d).
 
 ## Actifs et frontières
 
@@ -28,6 +28,17 @@ Principe : **le modèle n'est jamais l'autorité.** Le musée n'a pas de comptes
 | T12 | **Fuite d'information** par les erreurs | Messages courts en français, sans pile | adaptateurs | E (codes et messages des requêtes invalides) |
 | T13 | **Outils trop puissants** (SQL, fichiers, shell, URL) | Liste blanche d'opérations métier | `src/server/museum.ts` | E « negotiates MCP and lists five tools… » (exactement 5) |
 | T14 | **Annotations mensongères** | Simples indices (« clients MUST consider tool annotations to be untrusted ») ; la sécurité n'en dépend pas | — | — |
+
+## Preuves exécutées par la revue adverse r5
+
+Revue exécutée contre `522bb34` (D1 locale **neuve**, migrations 0001–0003, une prévisualisation), verdict **APPROUVÉ** :
+
+- **Horloge (F2)** : une visite neuve a `startedAt: null` et 7/7 souvenirs visibles. 10 `initialize` Bearer concurrents fixent `ai_started_at` une seule fois (même valeur en D1 et dans `GET`). Un billet passé en argument démarre aussi l'horloge. Visite expirée : 410 sur MCP, 401 sur `GET`.
+- **Bearer (F5)** : Bearer seul accepté ; Bearer A + argument B → « Les billets fournis ne correspondent pas. » ; Bearer mal formé 401, inconnu 404. Le journal enregistre `lire_cartel` et `consulter_registre` sans aucun identifiant ; le journal du serveur ne contient que des identifiants de propositions.
+- **Migration 0003** : s'applique proprement ; 16 approbations parallèles → une 200, quinze 409, une seule ligne `ia` dans `mises` ; la revalidation précède toujours l'`UPDATE` gardé.
+- **Limites (F7)** : `initialize`, `tools/list`, 48 lectures du Cabinet et 6 outils → aucun 429. Abus : 429 au-delà d'environ 90 lectures par minute et de 30 propositions.
+- **Porte (F1)** : `porte.e2e.ts` 2/2 ; le Cabinet est dans `DOORS` (`src/lib/world/plan.ts`) ; billet + mise d'un visiteur → 201.
+- **Faible, documenté** : quotas par IP partagés entre visites (voir Risques résiduels).
 
 ## Preuves exécutées par la revue adverse r3
 
@@ -62,6 +73,7 @@ Voie de production :
 
 ## Risques résiduels
 
+- **Quotas par IP partagés (faible, revue r5).** Les limites sont comptées par IP, avec une clé par opération, et partagées par toutes les visites de cette IP : lectures du Cabinet (`cabinet-poll`, 90/min), appels MCP (`cabinet-mcp`, 90/min), propositions (`cabinet-propositions`, 30/min), décisions (`cabinet-decisions`, 30/min) et ouvertures de visite (30/min). Un onglet du Cabinet interroge le serveur toutes les 2 s (30/min). Plusieurs onglets ou plusieurs visiteurs derrière un même NAT peuvent donc recevoir des 429. Correctif prévu : clé IP + billet pour les lectures.
 - **« Humain » veut dire « arrivé par la voie visiteur ».** Le registre distingue les mises par leur route : `source 'humain'` = billet créé par `/api/billets` puis `/api/mises` ; `source 'ia'` = proposition approuvée dans le Cabinet. La voie visiteur est publique et scriptable (c'est le musée sans comptes) : un script peut y miser comme un visiteur, dans les limites `RL_BILLETS` / `RL_MISES` et à 3 jetons par billet. Ce qui est garanti : un billet du Cabinet ne peut pas passer par cette voie (403).
 - **Pas de preuve de présence humaine (moyen, vérifié par la revue r3).** Sans comptes, rien ne distingue un navigateur humain d'un agent qui parle HTTP lui-même. Un tel agent peut ouvrir **sa propre** visite (`POST /api/cabinet`, en forgeant `Origin`), garder le cookie, proposer puis approuver ses propres propositions : il obtient une mise « IA », exactement comme s'il était un visiteur. Il ne peut **jamais** approuver dans la visite de quelqu'un d'autre (cookie d'une autre visite → 403, billet seul → 401, vérifié). Les limites `RL_BILLETS` / `RL_MISES` et les 3 jetons par billet bornent l'effet. Voie de sortie : comptes OAuth 2.1 et WebAuthn (présence de l'utilisateur), ci-dessus.
 - Le billet est un jeton au porteur : qui le lit peut proposer (pas approuver) pendant 2 h.
