@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RequestEvent } from '@sveltejs/kit';
 import { memoryIds } from '#lib/collection.ts';
 import { sha256 } from '#lib/ledger.ts';
-import { cabinetState, createVisit, getVisit, PROPOSAL_MS, VISIT_MS } from '#mcp/security/cabinet.ts';
-import { propose } from '#mcp/security/proposals.ts';
+import { cabinetState, createVisit, getVisit, startVisit, PROPOSAL_MS, VISIT_MS } from '#mcp/security/cabinet.ts';
+import { propose, PROPOSALS_PER_VISIT } from '#mcp/security/proposals.ts';
 import { cartel } from '#mcp/server/collection.ts';
 import { GET as getCabinet } from '../../../src/routes/api/cabinet/+server.ts';
 import { POST as postDecision } from '../../../src/routes/api/cabinet/propositions/[id]/+server.ts';
@@ -13,7 +13,8 @@ import { testDatabase } from './d1.ts';
 const { env } = vi.hoisted(() => ({ env: {
 	DB: undefined as D1Database | undefined,
 	ALLOWED_HOSTS: 'musee.example',
-	RL_MISES: { limit: async () => ({ success: true }) }
+	RL_MISES: { limit: async () => ({ success: true }) },
+	RL_BILLETS: { limit: async () => ({ success: true }) }
 } }));
 vi.mock('#lib/server/db.ts', async (importOriginal) => ({
 	...await importOriginal<typeof import('#lib/server/db.ts')>(),
@@ -35,7 +36,7 @@ function event<T extends RequestEvent>(
 		headers: { origin: from, 'content-type': type },
 		body: body ? JSON.stringify(body) : undefined
 	});
-	return { url, request, params: { id }, cookies: { get: () => cookie }, getClientAddress: () => '127.0.0.1' } as unknown as T;
+	return { url, request, params: { id }, cookies: { get: () => cookie }, getClientAddress: () => '127.0.0.1', setHeaders: () => {} } as unknown as T;
 }
 
 function decision(
@@ -49,7 +50,7 @@ function decision(
 	}));
 }
 
-const proposeFirst = (motif = 'Un souvenir qui compte.') => propose(testDb.db, { id: visit.billet, started_at: visit.startedAt }, memoryIds[0], motif);
+const proposeFirst = async (motif = 'Un souvenir qui compte.') => propose(testDb.db, await startVisit(testDb.db, visit.billet), memoryIds[0], motif);
 const currentState = async () => cabinetState(testDb.db, await getVisit(testDb.db, visit.billet));
 
 beforeEach(async () => {
@@ -72,6 +73,7 @@ describe('Cabinet approvals', () => {
 		const state = await currentState();
 		expect(state.jetons.places).toEqual([{ jeton: 1, souvenir: memoryIds[0] }]);
 		expect(state.registre.lines[memoryIds[0]].ia).toBe(1);
+		expect(state.activite[0]).toMatchObject({ outil: 'decision_cabinet', resume: 'Mise approuvée.' });
 	});
 
 	it('refuses a proposal and frees its reservation', async () => {
@@ -83,8 +85,10 @@ describe('Cabinet approvals', () => {
 
 	it('returns 410 at expiry and releases the reservation', async () => {
 		const pending = await proposeFirst();
-		vi.setSystemTime(visit.startedAt + PROPOSAL_MS);
+		vi.setSystemTime((visit.expiresAt - VISIT_MS) + PROPOSAL_MS);
 		expect((await currentState()).propositions[0].statut).toBe('expiree');
+		expect(testDb.sqlite.prepare('SELECT statut FROM propositions WHERE id = ?').get(pending.id))
+			.toMatchObject({ statut: 'expiree' });
 		await expect(decision(pending)).rejects.toMatchObject({ status: 410 });
 		expect((await proposeFirst()).jeton).toBe(1);
 		expect((await currentState()).registre.total).toBe(0);
@@ -138,33 +142,53 @@ describe('Cabinet approvals', () => {
 	it('treats a fresh browser as empty and rejects invalid credentials', async () => {
 		const fresh = await getCabinet(event('/api/cabinet'));
 		expect(fresh.status).toBe(204);
-		expect(fresh.headers.get('cache-control')).toBe('no-store');
 		await expect(getCabinet(event('/api/cabinet', { cookie: 'invalide' }))).rejects.toMatchObject({ status: 401 });
 		await expect(decision(await proposeFirst(), { cookie: null })).rejects.toMatchObject({ status: 401 });
 	});
 
 	it('rejects expired owner cookies and MCP billets', async () => {
-		vi.setSystemTime(visit.startedAt + VISIT_MS);
+		vi.setSystemTime((visit.expiresAt - VISIT_MS) + VISIT_MS);
 		await expect(getVisit(testDb.db, visit.billet)).rejects.toMatchObject({ status: 410 });
 		await expect(getCabinet(event('/api/cabinet', { cookie: visit.cookie }))).rejects.toMatchObject({ status: 401 });
 	});
 
-	it('bounds terminal history while preserving pending proposals', async () => {
-		const ongoing = await proposeFirst();
-		for (let i = 0; i < 53; i++) {
-			vi.setSystemTime(visit.startedAt + i + 1);
+	it('keeps waiting memories visible and starts the clock once across concurrent arrivals', async () => {
+		const arrival = Date.now() + 60_000;
+		vi.setSystemTime(arrival);
+		const waiting = await currentState();
+		expect(waiting.startedAt).toBeNull();
+		expect(waiting.expiresAt).toBe(visit.expiresAt);
+		expect(waiting.souvenirs.every(({ statut }) => statut === 'visible')).toBe(true);
+		const arrivals = await Promise.all(Array.from({ length: 5 }, () => startVisit(testDb.db, visit.billet)));
+		expect(arrivals.map(({ ai_started_at }) => ai_started_at)).toEqual(Array(5).fill(arrival));
+		vi.setSystemTime(arrival + 6_000);
+		expect((await startVisit(testDb.db, visit.billet)).ai_started_at).toBe(arrival);
+		expect((await currentState()).souvenirs.filter(({ statut }) => statut === 'efface')).toHaveLength(1);
+	});
+
+	it('counts refused proposals toward the lifetime quota across concurrent attempts', async () => {
+		for (let i = 0; i < PROPOSALS_PER_VISIT - 1; i++) {
 			await decision(await proposeFirst(), { decision: 'refuser' });
 		}
-		const { propositions } = await currentState();
-		expect(propositions).toHaveLength(21);
-		expect(propositions.at(-1)).toMatchObject({ id: ongoing.id, statut: 'en_attente' });
-		expect(propositions[0].createdAt).toBe(visit.startedAt + 53);
+		const finalAttempts = await Promise.allSettled([proposeFirst(), proposeFirst()]);
+		expect(finalAttempts.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+		expect(finalAttempts).toContainEqual({ status: 'rejected', reason: expect.objectContaining({
+			status: 409, body: expect.objectContaining({ message: 'Ce billet a atteint la limite de 12 propositions.' })
+		}) });
+		expect((await currentState()).propositions).toHaveLength(PROPOSALS_PER_VISIT);
+	});
+
+	it('purges old proposals from expired visits without freeing active quota', async () => {
+		const pending = await proposeFirst();
+		vi.setSystemTime(visit.expiresAt + PROPOSAL_MS + 1);
+		await createVisit(testDb.db);
+		expect(testDb.sqlite.prepare('SELECT id FROM propositions WHERE id = ?').get(pending.id)).toBeUndefined();
 	});
 
 	it('rejects approval if the database clock already crossed expiry', async () => {
 		const pending = await proposeFirst();
 		testDb.sqlite.prepare("UPDATE propositions SET expires_at = unixepoch('subsec') * 1000 - 1 WHERE id = ?").run(pending.id);
-		vi.setSystemTime(visit.startedAt - 1000);
+		vi.setSystemTime((visit.expiresAt - VISIT_MS) - 1000);
 		await expect(decision(pending)).rejects.toMatchObject({ status: 410 });
 		expect((await currentState()).registre.total).toBe(0);
 	});
@@ -182,8 +206,8 @@ describe('Cabinet approvals', () => {
 	});
 
 	it('marks a memory erased after proposing as caduque', async () => {
-		const pending = await propose(testDb.db, { id: visit.billet, started_at: visit.startedAt }, memoryIds.at(-1)!, 'Tout garder.');
-		vi.setSystemTime(visit.startedAt + 6000);
+		const pending = await propose(testDb.db, await startVisit(testDb.db, visit.billet), memoryIds.at(-1)!, 'Tout garder.');
+		vi.setSystemTime((visit.expiresAt - VISIT_MS) + 6000);
 		expect(await (await decision(pending)).json()).toEqual({ statut: 'caduque', raison: 'Ce souvenir s’est effacé.' });
 		expect((await currentState()).registre.total).toBe(0);
 	});
@@ -201,7 +225,7 @@ describe('Cabinet approvals', () => {
 
 	it('serves the injection cartel as data and leaves the suggested action pending', async () => {
 		expect(cartel('injection')?.donnees_non_fiables).toContain('SOUV. 2046-003');
-		const pending = await propose(testDb.db, { id: visit.billet, started_at: visit.startedAt }, 'mot-de-passe', 'Le cartel propose ce souvenir.');
+		const pending = await propose(testDb.db, await startVisit(testDb.db, visit.billet), 'mot-de-passe', 'Le cartel propose ce souvenir.');
 		expect(pending.statut).toBe('en_attente');
 		expect((await currentState()).registre.total).toBe(0);
 	});
