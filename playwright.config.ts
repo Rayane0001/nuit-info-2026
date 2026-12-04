@@ -1,18 +1,24 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const port = Number(process.env.PLAYWRIGHT_PORT ?? 4173);
+
 export default defineConfig({
-	testDir: 'e2e',
-	testMatch: '**/*.e2e.ts',
+	testDir: '.',
+	testMatch: ['e2e/*.e2e.ts', 'ia-qua-demander/tests/e2e/*.e2e.ts'],
 	timeout: 60_000,
 	// One retry: a 3D room test that loses the keyboard to a parallel window is reported as flaky, not rerun by hand.
 	retries: 1,
-	webServer: { command: 'npm run build && npm run preview', port: 4173, reuseExistingServer: !process.env.CI },
+	webServer: {
+		command: `vite build && wrangler d1 migrations apply inventaire --local && wrangler dev .svelte-kit/cloudflare/_worker.js --local --port ${port}`,
+		port,
+		reuseExistingServer: !process.env.CI
+	},
 	// The 3D rooms on the real GPU: software WebGL draws them at 8 frames a second and the suite takes five times longer.
-	use: { baseURL: 'http://localhost:4173', launchOptions: { args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=gl'] } },
+	use: { baseURL: `http://localhost:${port}`, launchOptions: { args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=gl'] } },
 	projects: [
-		{ name: 'mobile', testIgnore: /mcp/, use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
-		{ name: 'desktop', testIgnore: /mcp/, use: { ...devices['Desktop Chrome'] } },
+		{ name: 'mobile', testIgnore: '**/mcp.e2e.ts', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
+		{ name: 'desktop', testIgnore: '**/mcp.e2e.ts', use: { ...devices['Desktop Chrome'] } },
 		// After the visitors: the flood test exhausts the shared localhost rate limit.
-		{ name: 'mcp-attacks', testMatch: /mcp\.e2e\.ts/, dependencies: ['mobile', 'desktop'], fullyParallel: false }
+		{ name: 'mcp-attacks', testMatch: 'ia-qua-demander/tests/e2e/mcp.e2e.ts', dependencies: ['mobile', 'desktop'], fullyParallel: false }
 	]
 });

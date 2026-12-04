@@ -21,7 +21,7 @@ Sans aucune action, la visite se déroule seule et se termine : un jury inactif 
 |---|---|---|---|
 | Sujet national | Nuit de l'Info | `/` | Musée 2006–2046, visite guidée, souvenirs qui s'effacent, faits réels sourcés, accessible au clavier et au lecteur d'écran |
 | GreenSkill | Salvia | [`greenskill/`](greenskill/README.md) (skill [`greenskill/skill/`](greenskill/skill/SKILL.md), découvert via `.claude/skills/greenskill-analyser`), mode d'emploi [`greenskill/docs/README.md`](greenskill/docs/README.md), rapport [`greenskill/docs/rapport.md`](greenskill/docs/rapport.md) | Skill Claude `/greenskill-analyser` (« réduis la consommation de … ») : 4 modes audit/fix/bench/report, 45 règles (scan hors contexte LLM, zéro dépendance) : 37 sur 8 langages vérifiés par fixtures (JS/TS/Svelte, Python, C#, Java, C, SQL — dont SQL embarqué dans JS/TS/Python) et mesurés sur 5 runtimes (Node, Python, .NET, JVM, C) ; 8 pour Go, PHP, Rust, C++ en détection statique expérimentale, tri réel/faux positif/pas rentable par Claude, correctif transactionnel gardé seulement si `gs bench` prouve un gain avec sorties identiques ; 7 démos mesurées (C#, Java, Python, JS, C) et preuve sur `/api/registre` du projet national (patch proposé, mesuré et testé isolément ; l'appliquer à `src/` est une décision de l'équipe propriétaire du code du musée, volontairement non prise dans cette branche) |
-| IA qu'à demander | Cyberg | Endpoint `/mcp` (HTTP streamable) ; les mises de l'IA apparaissent « par une IA » dans le registre de fin | 4 outils : `prendre_un_billet`, `parcourir_collection`, `lire_cartel`, `miser` (agit, exige `confirmation: true`) ; prompt `visite_guidee` ; validation des entrées, limites de débit, cartel piégé (injection de prompt) servi comme donnée ; tests d'attaque `e2e/mcp.e2e.ts` |
+| IA qu'à demander | Cyberg | [`ia-qua-demander/`](ia-qua-demander/README.md) : endpoint `/mcp` (HTTP streamable) + page `/cabinet` (porte « Cabinet du Conservateur » en fin de visite) ; les mises approuvées apparaissent « par une IA » dans le registre | 5 outils (`parcourir_collection`, `lire_cartel`, `etat_de_la_visite`, `consulter_registre`, `proposer_mise` qui agit), ressource `musee://collection`, prompt `visite_guidee` ; l'IA propose, le détenteur du cookie du Cabinet approuve (pas de comptes : possession, pas preuve de présence humaine ; empreinte de l'action, empreinte de l'action, usage unique, expiration, revalidation) ; Origin, limites de débit, entrées strictes, cartel piégé (injection de prompt) servi comme donnée ; modèle de menaces [`docs/SECURITY.md`](ia-qua-demander/docs/SECURITY.md), clients réels testés (Claude Code, Codex) |
 | All in sur l'expérience utilisateur | CGI | Porte « Salle des hasards heureux » en fin de visite, ou directement **`/casino`** (essai rapide : `/casino?donne=3`) ; aussi `/` (jetons, tapis, « Rien ne va plus », cotes au pari mutuel), `/hasards` et `/hasards/dates` | Une salle de casino en 3D où l'on marche : roulette 0 à 36, machine à sous, course d'animaux, blackjack tenu par un croupier et conseillé par une IA, puis trois duels contre le Gardien du musée pour racheter trois de ses souvenirs (500, 2000, 5000 jetons). Chaque jeu s'explique par un exemple et affiche ce qu'un casino cache : ce que la maison garde. Aucun argent réel. Détail exigence par exigence et liste des références casino : [Défi CGI](#défi-cgi--all-in-sur-lexpérience-utilisateur) |
 | Data Detective | BGH | `/recolement` (porte « Récolement » du hall, ou lien en fin de visite ; retour au musée toujours visible en haut) | Trois étapes numérotées — le chiffre, l'enquête, la décision. Un résultat (la part du souvenir en tête) : données sources et règle de calcul, rejeu d'un double comptage sur une copie avec avant/après, décision « accepter » ou « à vérifier » avec motif, journal chaîné par hachage consultable |
 | Description Produit Caméléon | Decathlon Digital | `/boutique` (porte « Boutique du musée » en fin de visite), `/boutique/velo-gravel`, `/boutique/chaussettes` | Niv. 1 : la forme de la page est calculée depuis le JSON (fiche d’atelier pour le vélo, fiche de vestiaire pour les chaussettes), panneau « Pourquoi cette mise en page ? » qui cite le champ déclencheur de chaque module et la raison de chaque absence. Niv. 2 : taille d’après votre taille en cm (vélo), pointure (chaussettes), prix par paire, garantie et pièces détachées, bilan carbone avec signalement quand la donnée ne se recoupe pas, terrains. Niv. 3 : lecture simple, typographie aérée, écoute (synthèse vocale du navigateur). Niv. 4 : « En bref, pour vous » réécrit par une IA selon votre niveau, refusé si elle ajoute un chiffre absent de la fiche, repli étiqueté. Tout fichier ajouté dans `src/data/decathlon/` devient une fiche sans code (testé sur chaque fichier) |
@@ -79,11 +79,13 @@ Sans aucune action, la visite se déroule seule et se termine : un jury inactif 
 
 ### Brancher un client MCP
 
+Ouvrez `/cabinet`, « Ouvrir une visite pour mon IA », puis donnez le billet à votre assistant :
+
 ```bash
-claude mcp add --transport http inventaire https://TODO/mcp
+claude mcp add --transport http musee https://TODO/mcp
 ```
 
-Puis demandez : « Utilise le prompt visite_guidee ». Tout client MCP en HTTP streamable fonctionne (MCP Inspector : `npx @modelcontextprotocol/inspector`, transport *Streamable HTTP*, URL `…/mcp`).
+Détails, autres clients et sécurité : [`ia-qua-demander/README.md`](ia-qua-demander/README.md).
 
 ## Équipe & contributions
 
@@ -102,7 +104,7 @@ SvelteKit 3 (Svelte 5) + TypeScript sur Cloudflare Workers, registre sur D1.
 npm install
 npm run db:migrate      # D1 locale
 npm run dev             # http://localhost:5173 (Workers AI désactivé hors ligne : repli affiché)
-npm test                # Vitest + tests du skill + Playwright (parcours jury mobile/desktop, attaques MCP)
+npm test                # Vitest + tests du skill + Playwright (parcours jury mobile/desktop, Cabinet, attaques MCP)
 ```
 
 Avant la remise, le registre est vidé des mises de test de l'équipe :

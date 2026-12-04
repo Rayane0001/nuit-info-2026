@@ -136,6 +136,7 @@
 			{@const done = passport.stamps.includes(id)}
 			<a {href} class:done>{STAMPS[id]}{#if done}<span class="mono"> · tamponné</span>{/if}</a>
 		{/each}
+		<a href="/cabinet">Cabinet du Conservateur</a>
 	</nav>
 	{#if passport.complete}
 		<p class="honneur"><span class="mono">20ᵉ Nuit de l'Info · 3 décembre 2026</span> Visiteur d'honneur : vous avez parcouru tout le musée.</p>

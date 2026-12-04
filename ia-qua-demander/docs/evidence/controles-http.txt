@@ -1,0 +1,9 @@
+# Contrôles HTTP (curl, preview locale, 2026-12-04 03:14 CET)
+POST /api/mises avec le billet IA        -> 403
+décision sans cookie                      -> 401
+décision avec cookie, Origin étranger     -> 403
+décision avec cookie, empreinte modifiée  -> 403
+approbation par la personne (cookie)      -> {"statut":"approuvee"} 200
+rejeu de la même approbation              -> 409
+POST /mcp avec Origin http://evil.example -> 403
+registre (GET /api/mises), extrait        -> {"total":14,"established":false,"leading":"plastique","lines":{"plastique":{"count":7,"ia":3,"share":0.5,"cote":null},"glacier":{"count":4,"ia":0,"share":0.2857142857142857,"cote":null},"mot-de-passe":{"count":1,"ia":1,"share":0.07142857142857142,"cote":null},"toit":{"count":2,"ia":0,"share":0.14285
