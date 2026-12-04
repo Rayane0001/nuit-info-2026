@@ -69,17 +69,19 @@
 					<div><dt class="mono">Empreinte</dt><dd class="mono" title={p.empreinte}>{short(p.empreinte)}</dd></div>
 					<div><dt class="mono">Expire dans</dt><dd class="mono" class:urgent={s <= 30}>{open ? mmss(s) : 'expirée'}</dd></div>
 				</dl>
-				<figure class="motif">
-					<figcaption class="mono">Message de l'IA, non vérifié</figcaption>
-					<blockquote>{p.motif || '(aucun motif)'}</blockquote>
-				</figure>
-				<div class="actions">
-					<button type="button" class="label-btn choice" disabled={busy !== null || !open} onclick={() => decide(p, 'approuver')}>
-						Approuver<span class="sr-only"> la mise sur {p.souvenir.title}</span>
-					</button>
-					<button type="button" class="label-btn choice" disabled={busy !== null || !open} onclick={() => decide(p, 'refuser')}>
-						Refuser<span class="sr-only"> la mise sur {p.souvenir.title}</span>
-					</button>
+				<div class="decide">
+					<figure class="motif">
+						<figcaption class="mono">Message de l'IA, non vérifié</figcaption>
+						<blockquote>{p.motif || '(aucun motif)'}</blockquote>
+					</figure>
+					<div class="actions">
+						<button type="button" class="label-btn choice" disabled={busy !== null || !open} onclick={() => decide(p, 'approuver')}>
+							Approuver<span class="sr-only"> la mise sur {p.souvenir.title}</span>
+						</button>
+						<button type="button" class="label-btn choice" disabled={busy !== null || !open} onclick={() => decide(p, 'refuser')}>
+							Refuser<span class="sr-only"> la mise sur {p.souvenir.title}</span>
+						</button>
+					</div>
 				</div>
 				{#if errors[p.id]}<p class="alert" role="alert">{errors[p.id]}</p>{/if}
 			</li>
@@ -124,6 +126,10 @@
 	/* Same size, same weight: the interface does not nudge toward approving. */
 	.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 	.choice { width: 100%; }
+	.decide { display: flex; flex-direction: column; gap: 0.8rem; }
+	@media (min-width: 48rem) {
+		.decide { display: grid; grid-template-columns: 1fr 18rem; align-items: start; }
+	}
 	.alert { border-left: 3px solid var(--vermilion); padding-left: 0.75rem; color: var(--vermilion); }
 	.decided li { border-bottom: 1px solid color-mix(in srgb, var(--brass) 55%, transparent); padding: 0.5rem 0; }
 	.decided li.ok { border-left: 3px solid var(--vermilion); padding-left: 0.65rem; }
