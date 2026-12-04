@@ -31,6 +31,8 @@
 	}
 
 	const reduced = typeof window !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+	// On WebGL2 devices, start directly in cinema black so 3D fades in cleanly instead of snapping mid-sentence from the CSS fallback on 4G.
+	const cinema = typeof document !== 'undefined' && !reduced && Boolean(document.createElement('canvas').getContext('webgl2'));
 	let beat = $state(reduced ? 4 : 0);
 	let typed = $state(reduced ? INTRO.length : 0);
 	let announced = $state('');
@@ -76,7 +78,7 @@
 	});
 </script>
 
-<div class="trailer" class:seuil={beat === 4} class:live role="dialog" aria-modal="true" aria-label="Bande-annonce" style:--total="{TOTAL_MS}ms" style:--k={K}>
+<div class="trailer" class:seuil={beat === 4} class:cinema class:live role="dialog" aria-modal="true" aria-label="Bande-annonce" style:--total="{TOTAL_MS}ms" style:--k={K}>
 	{#if !reduced}<div class="progress" aria-hidden="true"></div>{/if}
 	<button type="button" class="label-btn skip" bind:this={skipBtn} onclick={finish}>Passer</button>
 	<p class="sr-only" aria-live="polite" aria-atomic="true">{announced}</p>
@@ -161,7 +163,7 @@
 		background: var(--vermilion); transform-origin: 0 50%;
 		animation: progress var(--total) linear forwards;
 	}
-	.skip { position: fixed; top: 1rem; right: 1rem; z-index: 10; background: var(--paper); }
+	.skip { position: fixed; top: 0.55rem; right: 0.8rem; z-index: 10; background: var(--paper); min-height: 36px; padding: 0.25em 0.85em; }
 	.intro { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; padding: 2rem; animation: intro-vis var(--total) linear forwards; }
 	.typewriter { max-width: 24ch; font-size: clamp(1.7rem, 4.4vw, 3.2rem); line-height: 1.2; min-height: 3.6em; }
 	.chevron { color: var(--vermilion); font-size: 1.15em; margin-right: 0.35em; }
@@ -199,23 +201,24 @@
 	.tag { color: var(--ink-soft); border-top: 1px solid color-mix(in srgb, var(--ink) 25%, var(--paper)); padding-top: 0.35rem; }
 	.fog { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 48%, var(--paper) 0%, color-mix(in srgb, var(--paper) 60%, transparent) 7%, transparent 20%); }
 	.caption {
-		position: fixed; bottom: clamp(2rem, 11vh, 6rem); left: 50%; translate: -50% 0; z-index: 6;
+		position: fixed; bottom: clamp(2rem, 11svh, 6rem); left: 50%; translate: -50% 0; z-index: 6;
 		background: var(--ink); color: var(--paper); padding: 0.35em 0.7em;
-		font-size: clamp(1.5rem, 4.4vw, 3.4rem); line-height: 1.1; width: max-content; max-width: calc(100vw - 2rem); text-align: center;
+		font-size: clamp(1.35rem, 4.4vw, 3.2rem); line-height: 1.15; width: max-content; max-width: calc(100vw - 2rem); text-align: center;
 		animation: slam 220ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 	}
 	.caption.vermilion { background: var(--vermilion); font-family: var(--mono); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 	/* On the title card the paper thins out: the real hall, already drawn behind, is the cover picture. */
-	.trailer { transition: background-color 700ms ease-out; }
+	.trailer { transition: background-color 550ms ease-out; }
 	.trailer.seuil { background: rgb(245 240 230 / 0.35); }
-	/* Filmed in the hall: no paper, no drawn corridor, the lines become subtitles between two black bars. */
+	/* Cinema framing on WebGL devices: opens on solid ink with bars already in place, then fades cleanly into the live 3D hall. */
+	.trailer.cinema { background: var(--ink); }
 	.trailer.live { background: transparent; }
-	.live .stage { display: none; }
-	.live::before, .live::after { content: ''; position: fixed; inset-inline: 0; height: 9vh; background: var(--ink); animation: bars 500ms ease-out both; }
-	.live::before { top: 0; border-bottom: 2px solid #c9a24b; }
-	.live::after { bottom: 0; border-top: 2px solid #c9a24b; }
-	.live .intro { place-items: end center; padding: 0 1rem clamp(2rem, 11vh, 6rem); }
-	.live .typewriter { max-width: none; min-height: 0; background: var(--ink); color: var(--paper); padding: 0.35em 0.7em; font-size: clamp(1.2rem, 3.2vw, 2.4rem); }
+	.cinema .stage, .live .stage { display: none; }
+	.cinema::before, .cinema::after, .live::before, .live::after { content: ''; position: fixed; inset-inline: 0; height: clamp(3.3rem, 8svh, 4.5rem); background: var(--ink); z-index: 5; }
+	.cinema::before, .live::before { top: 0; border-bottom: 2px solid #c9a24b; }
+	.cinema::after, .live::after { bottom: 0; border-top: 2px solid #c9a24b; }
+	.cinema .intro, .live .intro { place-items: end center; padding: 0 1rem clamp(4.2rem, 11svh, 6.2rem); }
+	.cinema .typewriter, .live .typewriter { width: min(32ch, calc(100vw - 2rem)); max-width: none; min-height: 2.5em; background: var(--ink); color: var(--paper); padding: 0.45em 0.75em; font-size: clamp(1.1rem, 3.2vw, 2.2rem); }
 	.card { position: relative; z-index: 6; max-width: min(34rem, calc(100% - 2.2rem)); padding: 2rem clamp(1rem, 5vw, 2.2rem); background: var(--paper); border: 2px solid var(--ink); box-shadow: 10px 10px 0 rgb(20 20 19 / 0.85); outline: 2px solid #c9a24b; outline-offset: -9px; text-align: center; display: grid; justify-items: center; gap: 0.9rem; animation: card-in 450ms ease-out forwards; }
 	.kicker { color: var(--ink-soft); border-bottom: 1px solid var(--brass); padding-bottom: 0.45rem; }
 	.card h2 { font-size: clamp(2.4rem, 6vw, 4.2rem); font-weight: 450; letter-spacing: -0.01em; }

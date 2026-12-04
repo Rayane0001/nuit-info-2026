@@ -178,26 +178,37 @@
 		heard = now;
 	});
 
-	// The ending: the corridor reacts first, then the ticket is printed over the world; the registry stays live.
-	$effect(() => {
-		if (visit.phase !== 'fin') return;
-		sessionStorage.setItem(VISIT_KEY, visit.snapshot());
-		sound.play('fin');
-		const show = setTimeout(async () => {
+	// The ending: the corridor reacts first, then the page turns to the ticket; the registry stays live.
+	function turn(fn: () => void | Promise<void>) {
+		if (!reduced && document.startViewTransition) document.startViewTransition(fn).ready.catch(() => {});
+		else fn();
+	}
+
+	function openEnding() {
+		turn(async () => {
 			showEnding = true;
 			registre = false;
 			await tick();
 			document.getElementById('fin')?.focus({ preventScroll: true });
-		}, reduced || !world ? 0 : 1400);
+		});
+	}
+
+	$effect(() => {
+		if (visit.phase !== 'fin') return;
+		sessionStorage.setItem(VISIT_KEY, visit.snapshot());
+		sound.play('fin');
+		const show = setTimeout(openEnding, reduced || !world ? 0 : 1400);
 		const poll = setInterval(() => visit.refresh(), POLL_MS);
 		return () => (clearTimeout(show), clearInterval(poll));
 	});
 
 	function closeEnding() {
-		showEnding = false;
-		// The free visit starts in the hall, by the frames and the doors, not at the dead end of the corridor.
-		if (zone === 'couloir') world?.respawn();
-		canvas?.focus();
+		turn(() => {
+			showEnding = false;
+			// The free visit starts in the hall, by the frames and the doors, not at the dead end of the corridor.
+			if (zone === 'couloir') world?.respawn();
+			canvas?.focus();
+		});
 	}
 
 	function restart() {
@@ -232,7 +243,7 @@
 		{#if visit.phase === 'expo' && !visit.inventoryDone}
 			<button class="label-btn" aria-pressed={visit.frozen} onclick={() => (visit.frozen = !visit.frozen)}>Figer <span class="long">le temps</span></button>
 		{/if}
-		{#if visit.phase === 'fin' && !showEnding}<button class="label-btn accent" onclick={() => (showEnding = true)}>Billet</button>{/if}
+		{#if visit.phase === 'fin' && !showEnding}<button class="label-btn accent" onclick={openEnding}>Billet</button>{/if}
 		{#if world}<button class="label-btn" aria-pressed={eye} title="Voir par les yeux du visiteur (V)" onclick={() => world?.eye((eye = !eye))}>Vue</button>{/if}
 		<button class="label-btn" aria-pressed={sound.on} onclick={() => sound.toggle()}>Son</button>
 		<button class="label-btn" aria-expanded={registre} aria-controls="tiroir" onclick={() => (registre = !registre)}>Version texte</button>
@@ -315,10 +326,10 @@
 	</div>
 
 	{#if world && !showEnding && !briefing && zone === 'hall'}
-		<button class="panneau gauche" onclick={() => world?.walkToPoint(-HALL_X + 2.4, 1.3)}><span class="mono">Aller voir les 3 salles</span>Casino · Enquête · Boutique</button>
-		<button class="panneau droite" disabled={!visit.inventoryDone} onclick={passLine}><span class="mono">{visit.inventoryDone ? 'Aller au couloir →' : "Fermé : finissez l'inventaire"}</span>Couloir 2046</button>
+		<button class="panneau gauche" onclick={() => world?.walkToPoint(-HALL_X + 2.4, 1.3)}><span class="mono">← 3 portes · Salles</span>Casino · Enquête · Boutique</button>
+		<button class="panneau droite" disabled={!visit.inventoryDone} onclick={passLine}><span class="mono">{visit.inventoryDone ? 'Porte ouverte →' : "Porte fermée · finir l'inventaire"}</span>Couloir 2046 →</button>
 	{:else if world && !showEnding && zone === 'portes'}
-		<button class="panneau droite sortie" onclick={() => world?.walkToPoint(...SPAWN)}><span class="mono">Revenir</span>Hall de l'inventaire</button>
+		<button class="panneau droite sortie" onclick={() => world?.walkToPoint(...SPAWN)}><span class="mono">Revenir →</span>Hall de l'inventaire</button>
 	{/if}
 
 	<aside id="tiroir" class="tiroir" hidden={!registre} aria-label="Version texte du jeu">
@@ -344,10 +355,13 @@
 	</aside>
 
 	{#if showEnding}
-		<!-- The ticket is handed over inside the museum: the visit goes on behind it, and after it. -->
+		<!-- The ending is a full museum page, like the side rooms, not a modal popup over the 3D hall. -->
 		<div class="feuille">
 			<div class="billet">
-				<p class="billet-barre"><span class="mono">Votre billet de visite</span><button class="label-btn accent" onclick={closeEnding}>Continuer la visite →</button></p>
+				<header class="billet-barre">
+					<p class="mono">Musée des réussites de l'Humanité · Billet de visite</p>
+					<button class="label-btn" onclick={closeEnding}>← Continuer la visite</button>
+				</header>
 				<Ending {visit} onrestart={restart} />
 			</div>
 		</div>
@@ -421,15 +435,18 @@
 	.touches kbd { color: var(--ink); background: #fff; border-radius: 3px; border-bottom-width: 2px; margin-right: 0.15em; }
 	.lecture { z-index: 3; max-height: calc(100% - 9rem); overflow-y: auto; }
 	.panneau {
-		position: absolute; z-index: 2; top: 46%; padding: 0.45rem 0.8rem; cursor: pointer; text-align: left;
+		position: absolute; z-index: 2; top: 46%; padding: 0.5rem 0.85rem; cursor: pointer; text-align: left;
 		background: var(--vermilion); color: var(--paper); border: 2px solid var(--ink); font: 500 1.05rem var(--serif);
+		box-shadow: 0 3px 12px rgb(20 20 19 / 0.35);
 	}
-	.panneau .mono { display: block; font-size: 0.62rem; opacity: 0.9; }
+	.panneau .mono { display: block; font-size: 0.62rem; opacity: 0.92; }
 	/* Low on the left: the visit panel above grows with the title of the object and must never sit under it. */
-	.panneau.gauche { top: auto; bottom: 5.5rem; left: 0; border-left: 0; background: var(--brass); color: var(--ink); }
-	.panneau.droite { right: 0; border-right: 0; }
+	.panneau.gauche { top: auto; bottom: 5.5rem; left: 0; border-left: 0; background: var(--ink); color: var(--paper); border-color: #c9a24b; }
+	.panneau.gauche .mono { color: #f0cf73; }
+	.panneau.droite { right: 0; border-right: 0; text-align: right; }
 	.panneau.sortie { top: auto; bottom: 5.5rem; }
-	.panneau:disabled { background: var(--paper); color: var(--ink-soft); cursor: default; }
+	.panneau:disabled { background: var(--paper); color: var(--ink); border-color: var(--ink); cursor: default; }
+	.panneau:disabled .mono { color: var(--vermilion); }
 	.tiroir {
 		position: absolute; z-index: 4; top: 3.4rem; right: 0; bottom: 0;
 		width: min(26rem, 100%); overflow-y: auto; background: var(--paper);
@@ -441,9 +458,10 @@
 	.portes { display: grid; gap: 0.3rem; border-top: var(--rule); padding-top: 0.6rem; }
 	.replay { justify-self: start; background: none; border: none; padding: 0; text-decoration: underline; cursor: pointer; color: inherit; }
 	.portes a::before { content: '→ '; color: var(--vermilion); }
-	.feuille { position: absolute; inset: 0; z-index: 5; overflow-y: auto; background: rgb(20 20 19 / 0.62); padding: clamp(0rem, 3vw, 2.2rem); animation: appear 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
-	.billet { max-width: 70rem; margin: 0 auto; background: var(--paper); border: 2px solid var(--ink); box-shadow: 0 1.2rem 3.5rem rgb(0 0 0 / 0.55); }
-	.billet-barre { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.9rem; background: var(--paper); border-bottom: 2px solid var(--ink); }
+	.feuille { position: fixed; inset: 0; z-index: 5; overflow-y: auto; overflow-x: clip; background: var(--paper); border-top: 3px solid var(--vermilion); }
+	.billet { max-width: 70rem; margin: 0 auto; }
+	.billet-barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 1.1rem clamp(1rem, 4vw, 3rem); border-bottom: var(--rule); color: var(--ink-soft); }
+	.billet-barre .label-btn { color: var(--ink); }
 	@media (max-width: 599px) {
 		.long { display: none; }
 		.marks { display: none; }
@@ -453,8 +471,8 @@
 		.kind { display: none; }
 		.objet h2 { font-size: 1.05rem; }
 		.objectif { font-size: 0.85rem; }
-		.panneau { top: 44%; font-size: 0.8rem; padding: 0.3rem 0.45rem; max-width: 7.5rem; }
-		.panneau .mono { font-size: 0.5rem; }
-		.panneau.gauche { bottom: 10.5rem; }
+		.panneau { top: auto; bottom: 10.2rem; font-size: 0.82rem; padding: 0.35rem 0.55rem; max-width: 9.5rem; }
+		.panneau .mono { font-size: 0.52rem; }
+		.panneau.gauche { bottom: 10.2rem; }
 	}
 </style>

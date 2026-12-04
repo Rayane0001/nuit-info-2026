@@ -103,8 +103,9 @@ export function createDecor() {
 	const line = new THREE.Mesh(new THREE.PlaneGeometry(0.16, CORRIDOR_Z * 2), matte(VERMILION));
 	line.rotation.x = -Math.PI / 2;
 	root.add(at(line, HALL_X + 0.05, 0.012, 0));
-	// Laid on the floor before the line, so it never stands between the camera and the corridor.
-	root.add(floorSign('Vous êtes ici · 3 décembre 2026', 'Couloir vers 2046 →', 3.2, HALL_X - 2.2, 0, true));
+	// Floor wayfinding on both sides of the hall: the three side doors to the west, the 2046 corridor portal to the east.
+	root.add(floorSign('← 3 portes · Autres salles', '← Casino · Enquête · Boutique', 3.4, -4.4, 2.4, false));
+	root.add(floorSign('Vous êtes ici · 3 décembre 2026', 'Couloir vers 2046 →', 3.2, HALL_X - 3.6, 0, true));
 	const rope = new THREE.Group();
 	for (const z of [-CORRIDOR_Z + 0.3, CORRIDOR_Z - 0.3]) rope.add(block(0.12, 1, 0.12, HALL_X - 0.3, 0.5, z, BRASS));
 	const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, CORRIDOR_Z * 2 - 0.6, 8), matte(VERMILION));
@@ -113,7 +114,8 @@ export function createDecor() {
 	root.add(rope);
 
 	// The corridor to 2046: the same walls as the hall, closing on a dark end wall.
-	const len = CORRIDOR_END - HALL_X, cx = HALL_X + len / 2;
+	// They start behind the hall's east wall: two walls in the same place flicker where they overlap.
+	const len = CORRIDOR_END - HALL_X - 0.2, cx = HALL_X + 0.2 + len / 2;
 	root.add(
 		wall(len, WALL_H, 0.2, cx, WALL_H / 2, -CORRIDOR_Z - 0.1),
 		wall(len, WALL_H, 0.2, cx, WALL_H / 2, CORRIDOR_Z + 0.1),

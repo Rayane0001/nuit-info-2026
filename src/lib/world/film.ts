@@ -7,8 +7,8 @@ type V = [x: number, y: number, z: number];
  * `white`: the shot looks into 2046's blank paper, which starts that many metres away; `erase`: the second a memory is un-drawn in front of it.
  */
 export const SHOTS: { from: [V, V]; to: [V, V]; s: number; white?: number; erase?: number }[] = [
-	// The whole hall from under the entrance.
-	{ from: [[-2, 7.6, 14.5], [3, -0.5, -2]], to: [[-1.2, 6.4, 11.5], [2.4, 0, -3]], s: 2.6 },
+	// The whole hall from below the chandeliers so portrait screens see the gallery, never a lamp in the foreground.
+	{ from: [[-1.6, 4.4, 13.5], [1.2, 1.5, -3]], to: [[-0.8, 3.8, 10.5], [0.8, 1.6, -3]], s: 2.6 },
 	// Round the visitor and the object that lost its date, the wall of years behind.
 	{ from: [[-6.2, 2.5, 6.4], [-2.6, 2.2, 2.6]], to: [[0.6, 2.9, 7], [-2.4, 2, 1]], s: 4.2 },
 	// The line of 3 December 2026, at the mouth of the corridor.

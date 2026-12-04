@@ -19,7 +19,7 @@ team that owns the museum code, **deliberately not taken in this branch**. Evide
 [`docs/evidence/national/README.md`](docs/evidence/national/README.md).
 
 One live command, from the repository root, no LLM, < 0.1 s:
-`node greenskill/skill/scripts/gs.mjs scan src` → 7 findings, including `db.ts:55`. Then the
+`node greenskill/skill/scripts/gs.mjs scan src` → 7 findings on baseline commit `e5e31e3` (including `db.ts:55`; on final `main`, with the 3D museum & casino added, `db.ts` is line 68 alongside Three.js scene checks). Then the
 controlled demos (C# string concat `improved`, Python `trade-off`, C `-O2` `no-gain`):
 [`docs/README.md`](docs/README.md#scénario-de-démo--2-min).
 

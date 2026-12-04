@@ -69,7 +69,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 	});
 	scene.add(root);
 	const mirror = polish(CORRIDOR_END + HALL_X, HALL_Z * 4, coarse ? 512 : 1024);
-	mirror.position.set((CORRIDOR_END - HALL_X) / 2, 0.009, HALL_Z);
+	// Under the plaques, the mats and the runner, clear of each by millimetres: nothing flickers against it.
+	mirror.position.set((CORRIDOR_END - HALL_X) / 2, 0.006, HALL_Z);
 	scene.add(mirror);
 
 	const visiteur = createVisiteur(), pawn = visiteur.group;
@@ -422,8 +423,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 			f.group.position.z = lerp(f.group.position.z, -HALL_Z + 0.06, k);
 			if (f.flying && Math.abs(f.group.position.z + HALL_Z) < 0.25) {
 				f.flying = 0;
-				burst.fire(f.group.position.x, FRAME_Y, -HALL_Z + 0.2, f.ok !== false);
 				if (f.ok === false) shake = 1;
+				else burst.fire(f.group.position.x, FRAME_Y, -HALL_Z + 0.2, true);
 			}
 		}
 		burst.step(dt);

@@ -199,7 +199,7 @@ function medallion(x: number, z: number, r: number) {
 	});
 	const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
 	m.rotation.x = -Math.PI / 2;
-	m.position.set(x, 0.004, z);
+	m.position.set(x, 0.003, z);
 	m.raycast = () => {};
 	return m;
 }
@@ -318,7 +318,7 @@ function nuitPlaques() {
 /** Everything that makes the hall a museum rather than a box: stone, wood, brass, benches, palms, light. */
 export function createOrnements() {
 	const root = new THREE.Group();
-	root.add(panelling(-HALL_X, -HALL_Z, HALL_X, -HALL_Z, 0, 1, WALL_H));
+	root.add(panelling(-HALL_X, -HALL_Z, HALL_X, -HALL_Z, 0, 1, WALL_H), panelling(-HALL_X, HALL_Z * 3, HALL_X, HALL_Z * 3, 0, -1, WALL_H));
 	// North to south whatever the order of DOORS, or the dado runs across the doorways.
 	const edges = [-HALL_Z, ...DOORS.map((d) => d.z).sort((a, b) => a - b).flatMap((z) => [z - 0.85, z + 0.85]), HALL_Z * 3];
 	for (let i = 0; i < edges.length; i += 2) root.add(panelling(-HALL_X, edges[i], -HALL_X, edges[i + 1], 1, 0, WALL_H));
@@ -326,11 +326,15 @@ export function createOrnements() {
 	for (const o of OBSTACLES) root.add(o.hx > 0.5 ? bench(o.x, o.z) : palm(o.x, o.z));
 	root.add(nuitPlaques(), medallion(0, 1.3, 2.3));
 	// The way to 2046 is a gilded portal: two pilasters and a lintel over the mouth of the corridor, the year on it.
-	for (const z of [-CORRIDOR_Z - 0.45, CORRIDOR_Z + 0.45]) root.add(block(0.3, 5.9, 0.7, HALL_X - 0.15, 2.95, z, BRASS), block(0.42, 0.28, 0.9, HALL_X - 0.2, 5.76, z, BRASS), block(0.42, 0.25, 0.9, HALL_X - 0.2, 0.125, z, BRASS));
+	// The pilasters wrap the end of the hall's wall, a hair inside the doorway, so no two faces share a plane.
+	for (const s of [-1, 1]) {
+		const z = s * (CORRIDOR_Z + 0.31);
+		root.add(block(0.62, 5.9, 0.7, HALL_X - 0.04, 2.95, z, BRASS), block(0.74, 0.28, 0.9, HALL_X - 0.05, 5.76, z, BRASS), block(0.74, 0.25, 0.9, HALL_X - 0.05, 0.125, z, BRASS));
+	}
 	const year = sign('Exposition éphémère', '2046', 2.8, true);
 	year.position.set(HALL_X - 0.37, 6.25, 0);
 	year.rotation.y = -Math.PI / 2;
-	root.add(block(0.36, 0.7, CORRIDOR_Z * 2 + 1.9, HALL_X - 0.18, 6.25, 0, BRASS), year);
+	root.add(block(0.62, 0.7, CORRIDOR_Z * 2 + 1.9, HALL_X - 0.04, 6.25, 0, BRASS), year);
 	for (const [x, z] of [[-6.5, 0.4], [0, 0.4], [6.5, 0.4], [-6.5, 9.5], [0, 9.5], [6.5, 9.5]]) root.add(chandelier(x, z));
 	root.add(sunburst());
 	// Gilt pilasters beat time along the red walls: clear of the frames, the doors and their signs.
@@ -352,6 +356,6 @@ export function createOrnements() {
 		rail.position.set(HALL_X + len / 2, 0.012, z);
 		root.add(rail);
 	}
-	root.add(panelling(HALL_X, -CORRIDOR_Z, CORRIDOR_END, -CORRIDOR_Z, 0, 1, WALL_H), panelling(HALL_X, CORRIDOR_Z, CORRIDOR_END, CORRIDOR_Z, 0, -1, WALL_H));
+	root.add(panelling(HALL_X + 0.3, -CORRIDOR_Z, CORRIDOR_END, -CORRIDOR_Z, 0, 1, WALL_H), panelling(HALL_X + 0.3, CORRIDOR_Z, CORRIDOR_END, CORRIDOR_Z, 0, -1, WALL_H));
 	return root;
 }

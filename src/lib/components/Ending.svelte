@@ -147,8 +147,7 @@
 
 <style>
 	.fin {
-		padding: 3rem clamp(1rem, 4vw, 3rem) 4rem;
-		border-top: 3px solid var(--vermilion);
+		padding: 2rem clamp(1rem, 4vw, 3rem) 4rem;
 	}
 	.fin:focus {
 		outline: none;

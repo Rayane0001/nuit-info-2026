@@ -55,7 +55,7 @@ export function createDust() {
 	return { motes, step: (now: number) => ((motes.position.y = Math.sin(now / 4000) * 0.3), (motes.rotation.y = Math.sin(now / 9000) * 0.04)) };
 }
 
-/** A handful of confetti thrown off a frame as it lands on the wall: the placement is felt, not only read. */
+/** Confetti thrown off a well-placed frame, or ink flakes falling off an erased memory of 2046. */
 export function createBurst() {
 	const N = 48, tint = new THREE.Color();
 	const bits = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.15, 0.09), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), N);
@@ -63,16 +63,23 @@ export function createBurst() {
 	bits.raycast = () => {};
 	bits.visible = false;
 	const pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), m = new THREE.Object3D();
-	let life = 0;
+	let life = 0, grav = 7;
 	return {
 		bits,
-		/** Brass, ink and vermilion for a right placement; a splash of vermilion for a wrong one. */
+		/** Brass, ink and vermilion confetti on a right placement (`ok = true`); dark ink flaking downward when a memory fades (`ok = false`). */
 		fire(x: number, y: number, z: number, ok: boolean) {
+			grav = ok ? 7 : 2.2;
 			for (let i = 0; i < N; i++) {
-				const a = Math.random() * Math.PI * 2, v = 1.2 + Math.random() * 2.6;
-				pos.set([x, y, z], i * 3);
-				bits.setColorAt(i, tint.setHex(ok ? [BRASS, INK, BRASS, VERMILION][i % 4] : VERMILION));
-				vel.set([Math.cos(a) * v, Math.sin(a) * v + 1.5, 0.6 + Math.random() * 1.6], i * 3);
+				if (ok) {
+					const a = Math.random() * Math.PI * 2, v = 1.2 + Math.random() * 2.6;
+					pos.set([x, y, z], i * 3);
+					bits.setColorAt(i, tint.setHex([BRASS, INK, BRASS, VERMILION][i % 4]));
+					vel.set([Math.cos(a) * v, Math.sin(a) * v + 1.5, 0.6 + Math.random() * 1.6], i * 3);
+				} else {
+					pos.set([x + (Math.random() - 0.5) * 1.0, y + (Math.random() - 0.5) * 1.3, z + (Math.random() - 0.5) * 0.4], i * 3);
+					bits.setColorAt(i, tint.setHex([INK, 0x3a3630, 0x5a554c][i % 3]));
+					vel.set([(Math.random() - 0.5) * 0.7, -(0.2 + Math.random() * 0.6), (Math.random() - 0.5) * 0.7], i * 3);
+				}
 			}
 			bits.instanceColor!.needsUpdate = true;
 			life = 1.1;
@@ -82,7 +89,7 @@ export function createBurst() {
 			if (!bits.visible) return;
 			if ((life -= dt) <= 0) return void (bits.visible = false);
 			for (let i = 0; i < N; i++) {
-				vel[i * 3 + 1] -= 7 * dt;
+				vel[i * 3 + 1] -= grav * dt;
 				for (let k = 0; k < 3; k++) pos[i * 3 + k] += vel[i * 3 + k] * dt;
 				m.position.set(pos[i * 3], Math.max(0.02, pos[i * 3 + 1]), pos[i * 3 + 2]);
 				m.rotation.set(life * 9 + i, life * 7 + i * 2, 0);

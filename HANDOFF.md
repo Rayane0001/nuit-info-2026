@@ -1,7 +1,7 @@
 # HANDOFF
 
 ## Live URLs
-- **Production:** TBD (needs `wrangler login`, then `wrangler d1 create inventaire` and the real `database_id` in `wrangler.jsonc`)
+- **Production:** https://inventaire-avant-oubli.rousseau-rayane.workers.dev (D1 `inventaire` `00965edf-49a2-4ab0-9e0b-413c574fed3c`, `ALLOWED_HOSTS` set)
 - **Repository:** https://github.com/Rayane0001/nuit-info-2026
 
 ## Current State

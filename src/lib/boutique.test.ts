@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brief, inventedNumbers, layout, levelGap, normalize, sizeForHeight, type Raw } from '#lib/boutique.ts';
+import { brief, colorTheme, inventedNumbers, layout, levelGap, normalize, sizeForHeight, type Raw } from '#lib/boutique.ts';
 import { catalogue } from '#lib/server/catalogue.ts';
 
 const bySlug = (slug: string) => catalogue.find((p) => p.slug === slug)!;
@@ -48,6 +48,22 @@ describe('opposite products, opposite pages', () => {
 		expect(levelGap(bySlug('velo-gravel'), 'expert')).toBeNull();
 		expect(levelGap(bySlug('chaussettes'), 'debutant')).toBeNull();
 	});
+
+	it('extracts multi-photo galleries, clean specs, weights per size, load limit and referenced accessories', () => {
+		const bike = bySlug('velo-gravel');
+		expect(bike.brand).toBe('VAN RYSEL');
+		expect(bike.models[0].images.length).toBe(6);
+		expect(bike.specs.some((s) => /non concerné/i.test(s.value))).toBe(false);
+		expect(bike.sizeWeights.S).toBe('10,70 kg');
+		expect(bike.maxLoadKg).toBe(110);
+		expect(bike.accessories.some((a) => a.ref === '8486947')).toBe(true);
+		expect(bike.maintenance).toMatch(/chiffon sec/);
+
+		const socks = bySlug('chaussettes');
+		expect(socks.models[0].images.length).toBeGreaterThan(3);
+		expect(socks.specs.some((s) => s.label === 'matière principale' && s.value === 'coton')).toBe(true);
+		expect(socks.maxLoadKg).toBeNull();
+	});
 });
 
 describe('trust boundary', () => {
@@ -62,6 +78,29 @@ describe('trust boundary', () => {
 	it('flags numbers the AI added', () => {
 		expect(inventedNumbers('Lot de 3 paires, 40 °C', 'lot de 3 paires, lavage 40°C')).toEqual([]);
 		expect(inventedNumbers('Dure 10 ans', 'garantie 2 ans')).toEqual(['10']);
+	});
+
+	it('derives accurate same-hue themes: white stays white/neutral (never red), black goes dark, colours keep their hue', () => {
+		const white = colorTheme('#FFFFFF');
+		expect(white.tone).toBe('light');
+		expect(white.surface).toBe('#FFFFFF');
+		expect(white.accent).not.toMatch(/vermilion|c9332b/i);
+
+		const offWhite = colorTheme('#F7F7FF');
+		expect(offWhite.tone).toBe('light');
+		expect(offWhite.surface).toBe('#F7F7FF');
+
+		const black = colorTheme('#000000');
+		expect(black.tone).toBe('dark');
+		expect(black.ink).toBe('#f5f0e6');
+
+		const smoky = colorTheme('#2C2B2E');
+		expect(smoky.tone).toBe('dark');
+		expect(smoky.surface).toBe('#2C2B2E');
+
+		const blue = colorTheme('#1e4d8c');
+		expect(blue.tone).toBe('color');
+		expect(blue.border).toBe('#1e4d8c');
 	});
 });
 

@@ -4,6 +4,7 @@ type Sku = { size: string; availability: boolean; price: number; previousPrice?:
 type RawModel = { modelId: string; webLabel: string; colors: { colorLabel: string; colorHexa: string }[]; medias: { images: { product: { url: string }[] } }; skus: Sku[]; sparePartsUrl?: string };
 export type Raw = {
 	webLabel: string;
+	brandLabel?: string | null;
 	natureLabel: string;
 	parentProductNatureLabel: string;
 	catchline: string;
@@ -29,25 +30,70 @@ export type Raw = {
 export type Level = 'debutant' | 'pratiquant' | 'expert';
 export const LEVELS: Record<Level, string> = { debutant: 'Je débute', pratiquant: 'Je pratique', expert: 'Je maîtrise' };
 
-export type Model = { id: string; label: string; color: string; hexa: string; image: string; price: number; previousPrice: number | null; discountEnd: string | null; spareParts: string | null; sizes: { label: string; available: boolean; fits: string[] }[] };
+export type Model = {
+	id: string;
+	label: string;
+	color: string;
+	hexa: string;
+	image: string;
+	images: string[];
+	price: number;
+	previousPrice: number | null;
+	discountEnd: string | null;
+	spareParts: string | null;
+	sizes: { label: string; available: boolean; fits: string[] }[];
+};
+export type Spec = { label: string; value: string };
+export type Accessory = { title: string; text: string; ref: string | null };
 export type Product = ReturnType<typeof normalize>;
 
 const kg = (s: string) => Number(s.replace(',', '.').replace(/[^\d.]/g, ''));
 const nonEmpty = (s?: string | null) => (s?.trim() ? s.trim() : null);
 
+/** Filters out Decathlon's « non concerné » placeholders and deduplicates structuration specs. */
+function cleanSpecs(values: Raw['structurationValues']): Spec[] {
+	const grouped = new Map<string, string[]>();
+	for (const { structurationTypeLabel: rawK, structurationValueLabel: rawV } of values) {
+		const k = rawK.trim();
+		const v = rawV.trim();
+		if (!k || !v || /^non concerné$/i.test(v)) continue;
+		const list = grouped.get(k) ?? [];
+		if (!list.includes(v)) list.push(v);
+		grouped.set(k, list);
+	}
+	return [...grouped.entries()].map(([label, list]) => ({ label, value: list.join(', ') }));
+}
+
+/** Extracts box contents, mounting points and referenced Decathlon accessories straight from functionalities. */
+function extractAccessories(features: Raw['functionalities']): Accessory[] {
+	return features
+		.filter((f) => /livré avec|accessoire|sacoche|pédales automatiques|protection du cadre/i.test(`${f.functionalityTitle} ${f.functionalityValue}`))
+		.map((f) => ({
+			title: f.functionalityTitle.trim(),
+			text: f.functionalityValue.trim(),
+			ref: f.functionalityValue.match(/\b(\d{7})\b/)?.[1] ?? null
+		}));
+}
+
 export function normalize(raw: Raw, slug: string) {
 	if (!raw.webLabel || !raw.models?.length) throw new Error(`Produit « ${slug} » : webLabel ou models manquant.`);
-	const struct = (type: string) => raw.structurationValues.filter((v) => v.structurationTypeLabel === type).map((v) => v.structurationValueLabel);
-	const [years, ...guaranteeText] = raw.guarantee.split('\n');
+	const structValues = raw.structurationValues ?? [];
+	const featuresRaw = raw.functionalities ?? [];
+	const benefitsRaw = raw.productBenefits ?? [];
+	const struct = (type: string) => structValues.filter((v) => v.structurationTypeLabel === type).map((v) => v.structurationValueLabel);
+	const [years, ...guaranteeText] = (raw.guarantee ?? '').split('\n');
 	const climate = raw.climateImpactKgCO2e;
 	const models: Model[] = raw.models.map((m) => {
 		const sku = m.skus.find((s) => s.availability) ?? m.skus[0];
+		const images = (m.medias?.images?.product ?? []).map((img) => img.url).filter(Boolean).slice(0, 6);
+		const color = m.colors?.[0] ?? { colorLabel: 'Unique', colorHexa: '#141413' };
 		return {
 			id: m.modelId,
 			label: m.webLabel.trim(),
-			color: m.colors[0].colorLabel,
-			hexa: m.colors[0].colorHexa,
-			image: m.medias.images.product[0].url,
+			color: color.colorLabel,
+			hexa: color.colorHexa,
+			image: images[0] ?? '',
+			images,
 			price: Math.min(...m.skus.map((s) => s.price)),
 			previousPrice: sku.previousPrice ?? null,
 			discountEnd: sku.discountEndDate ?? null,
@@ -55,27 +101,39 @@ export function normalize(raw: Raw, slug: string) {
 			sizes: m.skus.map((s) => ({ label: s.size, available: s.availability, fits: s.sizeGroups?.find((g) => g.label === 'taille de chaussure')?.sizeGroupItems.map((i) => i.label) ?? [] }))
 		};
 	});
+	const sizeWeights = Object.fromEntries(
+		featuresRaw
+			.flatMap((f) => [...f.functionalityValue.matchAll(/^(XS|S|M|L|XL|XXL)\s*:\s*(\d+[.,]\d+\s*kg)/gim)])
+			.map(([, size, weight]) => [size.toUpperCase(), weight.replace(/kg/i, 'kg')])
+	);
+	const loadMatch = (struct('charge maximale')[0] ?? raw.usageRestriction ?? '').match(/(\d+)\s*kg/i);
 	return {
 		slug,
 		label: raw.webLabel.trim(),
-		nature: raw.natureLabel,
-		family: raw.parentProductNatureLabel,
-		catchline: raw.catchline.trim(),
-		designedFor: raw.designedFor.trim().replace(/\b[A-Z]+\b/g, (w) => SHOUTED_LEVELS[w] ?? w),
+		brand: nonEmpty(raw.brandLabel),
+		nature: raw.natureLabel ?? '',
+		family: raw.parentProductNatureLabel ?? 'AUTRE',
+		catchline: (raw.catchline ?? '').trim(),
+		designedFor: (raw.designedFor ?? '').trim().replace(/\b[A-Z]+\b/g, (w) => SHOUTED_LEVELS[w] ?? w),
 		levels: struct('niveau de pratique'),
 		pack: Number(struct('conditionnement').join(' ').match(/lot de (\d+)/)?.[1] ?? 1),
 		sports: (raw.sportDisciplines ?? []).map((s) => s.name),
-		rating: { note: raw.reviews.notation, count: raw.reviews.count },
-		weightKg: kg(raw.communicationWeight),
-		guaranteeYears: Number(years),
+		rating: { note: raw.reviews?.notation ?? 0, count: raw.reviews?.count ?? 0 },
+		weightKg: kg(raw.communicationWeight ?? '0'),
+		maxLoadKg: loadMatch ? Number(loadMatch[1]) : null,
+		sizeWeights,
+		specs: cleanSpecs(structValues),
+		accessories: extractAccessories(featuresRaw),
+		guaranteeYears: Number(years) || 0,
 		guaranteeText: nonEmpty(guaranteeText.join(' ')),
 		models,
-		heightGuide: raw.functionalities
+		heightGuide: featuresRaw
 			.flatMap((f) => [...f.functionalityValue.matchAll(/^(\w+) : (\d+) - (\d+) cm$/gm)])
 			.map(([, size, min, max]) => ({ size, min: Number(min), max: Number(max) })),
-		benefits: raw.productBenefits.map((b) => ({ label: b.productBenefitLabel, value: b.productBenefitValue })),
-		features: raw.functionalities.map((f) => ({ title: f.functionalityTitle, text: f.functionalityValue.trim() })),
+		benefits: benefitsRaw.map((b) => ({ label: b.productBenefitLabel, value: b.productBenefitValue })),
+		features: featuresRaw.map((f) => ({ title: f.functionalityTitle, text: f.functionalityValue.trim() })),
 		care: [...(raw.careInstructions ?? []).map((c) => c.name), ...(raw.careSymbols ?? []).map((c) => c.careSymbolLabel)],
+		maintenance: nonEmpty(raw.maintenanceAdv),
 		storage: nonEmpty(raw.storageAdv),
 		restriction: nonEmpty(raw.usageRestriction),
 		labTests: nonEmpty(raw.labTests),
@@ -166,3 +224,34 @@ const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' 
 export const euros = (n: number) => eur.format(n);
 /** Decathlon's CDN resizes on request: 1.6 MB originals become ~25 kB. */
 export const picture = (url: string, width = 640) => `${url}?format=auto&quality=70&f=${width}x0`;
+
+export type SwatchTheme = {
+	tone: 'light' | 'dark' | 'color';
+	swatch: string;
+	surface: string;
+	ink: string;
+	inkSoft: string;
+	accent: string;
+	border: string;
+};
+
+/** Derives an accessible same-hue palette from a Decathlon colorHexa — white stays crisp white, black turns charcoal, colours keep their hue. */
+export function colorTheme(hexa: string): SwatchTheme {
+	const clean = /^#[0-9a-f]{6}$/i.test(hexa) ? hexa : '#141413';
+	const [r, g, b] = [1, 3, 5].map((i) => parseInt(clean.slice(i, i + 2), 16) / 255);
+	const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+	const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+	const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+	if (lum >= 0.82 && chroma < 0.12) {
+		// Pure/off-white swatch: crisp white card with neutral graphite border (never red).
+		return { tone: 'light', swatch: clean, surface: clean, ink: '#141413', inkSoft: '#52524e', accent: '#4a4d54', border: '#c9ccd1' };
+	}
+	if (lum <= 0.12 && chroma < 0.12) {
+		// Black / smoky dark swatch: dark hero surface using the real swatch colour.
+		const surface = lum < 0.01 ? '#181818' : clean;
+		return { tone: 'dark', swatch: clean, surface, ink: '#f5f0e6', inkSoft: '#c9c4b9', accent: '#141413', border: '#6e6c68' };
+	}
+	// Chromatic or mid-tone swatch: keep the exact hue, darkened where needed for AA text contrast.
+	const accent = lum > 0.35 ? `color-mix(in srgb, ${clean} 45%, #141413)` : clean;
+	return { tone: 'color', swatch: clean, surface: `color-mix(in srgb, ${clean} 18%, #ffffff)`, ink: '#141413', inkSoft: '#45433e', accent, border: clean };
+}
