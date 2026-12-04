@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 
 /** Opens the written registre beside the 3D world, with the mouse or the keyboard. */
 async function openRegistre(page: Page, keyboard = false) {
-	const toggle = page.getByRole('button', { name: 'Registre', exact: true });
+	const toggle = page.getByRole('button', { name: 'Version texte', exact: true });
 	if ((await toggle.getAttribute('aria-expanded')) === 'true') return;
 	if (keyboard) {
 		await toggle.focus();
@@ -30,7 +30,7 @@ async function inventory(page: Page, keyboard = false) {
 		await expect(page.getByText(/^(Bien inventorié|Mal inventorié — c'était en \d{4})$/).first()).toBeVisible();
 	}
 	await expect(page.getByRole('heading', { name: /^Inventaire terminé : \d \/ 8 bien placés$/ })).toBeVisible();
-	await page.getByRole('button', { name: 'Registre', exact: true }).click();
+	await page.getByRole('button', { name: 'Version texte', exact: true }).click();
 }
 
 test('jury path: the 3D hall → inventory of 8 objects → the pawn walks over the line → three jetons → ending with rank, share and registry', async ({ page }) => {
@@ -117,4 +117,16 @@ test('keyboard only: every gap is operable from the registre, then the line, jet
 	await page.getByRole('button', { name: /^Rien ne va plus/ }).focus();
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('heading', { name: 'Il reste 19 Nuits à écrire.' })).toBeVisible();
+});
+
+test('the clock waits for « Compris »: no ink runs while the rule is on screen', async ({ page }) => {
+	await page.goto('/', { waitUntil: 'networkidle' });
+	const ink = page.locator('.encre span');
+	const start = page.getByRole('button', { name: /Compris, lancer le chrono/ });
+	await expect(start).toBeVisible();
+	await page.waitForTimeout(1500);
+	await expect(ink).toHaveAttribute('style', /scaleX\(1\)/);
+	await start.click();
+	await expect(ink).not.toHaveAttribute('style', /scaleX\(1\)/);
+	await expect(start).toBeHidden();
 });

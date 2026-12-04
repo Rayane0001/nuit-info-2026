@@ -7,6 +7,7 @@ import { DOORS, GAP_Z, HALL_X, HALL_Z, SPAWN, frameX, gapX, inCorridorZone, memo
 import { pool } from './ornements.ts';
 import { MEMORY_PX, drawMemory, type MemoryCard } from './textures.ts';
 import { createVisiteur } from './visiteur.ts';
+import { weld } from './weld.ts';
 
 type Item = { id: string; year: number; title: string; kind: 'reussite' | 'nuit'; verdict?: boolean };
 export type WorldState = {
@@ -37,11 +38,13 @@ function canvasTex(w: number, h: number) {
 /** The museum as one walkable world. The page owns every rule; this only draws the state it is given and reports where the pawn stands. */
 export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean; on: WorldEvents }) {
 	const coarse = matchMedia('(pointer: coarse)').matches;
-	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-	renderer.setPixelRatio(Math.min(devicePixelRatio || 1, coarse ? 1.5 : 2));
+	// A dense screen already smooths the edges: no multisampling on top of its extra pixels.
+	const renderer = new THREE.WebGLRenderer({ canvas, antialias: (devicePixelRatio || 1) < 2, powerPreference: 'high-performance' });
+	let ratio = Math.min(devicePixelRatio || 1, 1.5), slow = 0;
+	renderer.setPixelRatio(ratio);
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
 	renderer.shadowMap.enabled = true;
-	renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+	renderer.shadowMap.type = THREE.PCFShadowMap;
 	// The hall never moves: its shadows are drawn once, and the pawn keeps its blob shadow.
 	renderer.shadowMap.autoUpdate = false;
 	renderer.shadowMap.needsUpdate = true;
@@ -50,6 +53,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 	scene.fog = new THREE.Fog(INK, 22, 34);
 	const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 80);
 	const { root, rope } = createDecor();
+	weld(root, rope);
 	root.traverse((o) => {
 		if (o instanceof THREE.Mesh) o.receiveShadow = true;
 		if (o instanceof THREE.DirectionalLight) o.shadow.mapSize.setScalar(coarse ? 1024 : 2048);
@@ -263,6 +267,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		last = now;
 		// One frame is drawn even while paused, so the shaders compile behind the trailer.
 		if (paused && warm) return;
+		// A machine that cannot hold 45 frames a second gets fewer pixels rather than a stutter.
+		slow = warm && dt > 1 / 45 ? slow + 1 : Math.max(0, slow - 1);
+		if (slow > 40 && ratio > 0.75) (renderer.setPixelRatio((ratio -= 0.25)), resize(), (slow = 0));
 		warm = true;
 		const o = commande.read();
 		// The camera looks north in the hall, east down the corridor and west at the three doors.
@@ -311,11 +318,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		const tall = camera.aspect < 1, inside = Math.max(0, heading / (-Math.PI / 2)), west = Math.max(0, heading / (Math.PI / 2)), back = lerp(tall ? 6.4 : 6.6, 5.6, inside) + west, high = lerp(tall ? 5.4 : 5, 3.9, inside);
 		// Facing the doors, a wide screen frames all three; a phone stays on the one in front of the visitor.
 		const mid = lerp(1, 0.35, tall ? inside : inside + west);
-		tmp.set(who.x - cx * back, high, (who.z - cz * back) * mid);
+		// …and slides aside, so the first door is not hidden behind the visit panel.
+		const aside = tall ? 0 : 1.5 * west;
+		tmp.set(who.x - cx * back, high, (who.z - cz * back) * mid + aside);
 		const ease = opts.reduced ? 1 : Math.min(1, dt * (intro > 0 ? 1.4 : 4));
 		intro = Math.max(0, intro - dt / 2.5);
 		camPos.lerp(tmp, ease);
-		camLook.lerp(tmp.set(who.x + cx * 2.2, 1.3, (who.z + cz * 2.2) * lerp(1, mid, west)), ease);
+		camLook.lerp(tmp.set(who.x + cx * 2.2, 1.3, (who.z + cz * 2.2) * lerp(1, mid, west) + aside), ease);
 		camera.position.copy(camPos);
 		camera.lookAt(camLook);
 

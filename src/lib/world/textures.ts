@@ -49,6 +49,20 @@ export function drawMemory(cv: HTMLCanvasElement, m: MemoryCard) {
 	}
 }
 
+/** A double door in dark wood: two leaves, moulded panels, brass handles, and the light of the room behind showing at the seam. */
+export function drawDoor(cv: HTMLCanvasElement) {
+	const g = cv.getContext('2d')!, { width: w, height: h } = cv;
+	g.fillStyle = '#3a2c22';
+	g.fillRect(0, 0, w, h);
+	g.strokeStyle = '#231a14';
+	g.lineWidth = 5;
+	for (const x of [0, w / 2]) for (const [y, ph] of [[0.05, 0.4], [0.5, 0.45]]) g.strokeRect(x + w * 0.07, h * y, w * 0.36, h * ph);
+	g.fillStyle = '#ffe9c8';
+	g.fillRect(w / 2 - 2, 0, 4, h);
+	g.fillStyle = BRASS;
+	for (const x of [w / 2 - 26, w / 2 + 12]) g.fillRect(x, h * 0.46, 14, h * 0.09);
+}
+
 /** A printed museum sign: mono kicker over a serif line, ink on paper. */
 export function drawSign(cv: HTMLCanvasElement, kicker: string, title: string, accent = false) {
 	const g = cv.getContext('2d')!, { width: w, height: h } = cv;

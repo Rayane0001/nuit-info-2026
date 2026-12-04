@@ -6,14 +6,15 @@
 
 	const INTRO = "Un soir, vous avez tapé n'importe quoi dans une IA obscure.";
 	/** The first cut ran 15.5 s and visitors found it long: every time below is that cut, scaled by K. */
-	const K = 0.48;
+	const K = 0.78;
 	const TOTAL_MS = 15_500 * K;
 	const BEATS = [
 		{ at: 0 * K, caption: INTRO },
 		{ at: 3000 * K, caption: 'Les réussites de l’Humanité ont perdu leur date.' },
 		{ at: 8000 * K, caption: '3 décembre 2026' },
 		{ at: 10000 * K, caption: 'Sept souvenirs du futur. Chaque erreur en efface un.' },
-		{ at: 13000 * K, caption: 'Inventaire avant oubli. Remettez chaque objet à sa date.' }
+		// The last line stays a beat longer than the corridor: it has to be read.
+		{ at: 14000 * K, caption: 'Inventaire avant oubli. Remettez chaque objet à sa date.' }
 	] as const;
 
 	const ARCHES = Array.from({ length: 11 }, (_, i) => 550 + i * 700);
@@ -54,7 +55,7 @@
 		const timers: ReturnType<typeof setTimeout>[] = [];
 		let typer: ReturnType<typeof setInterval> | undefined;
 		if (!reduced) {
-			typer = setInterval(() => ++typed >= INTRO.length && clearInterval(typer), 34 * K);
+			typer = setInterval(() => ++typed >= INTRO.length && clearInterval(typer), 18);
 			for (let i = 1; i < BEATS.length; i++) {
 				timers.push(setTimeout(() => {
 					beat = i;

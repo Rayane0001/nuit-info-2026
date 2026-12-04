@@ -4,15 +4,15 @@ export const MOTIFS = ['doublon-reseau', 'double-clic', 'test-equipe', 'autre-a-
 export type Motif = (typeof MOTIFS)[number];
 
 export const MOTIF_LABELS: Record<Motif, string> = {
-	'doublon-reseau': 'Doublon réseau (renvoi automatique)',
-	'double-clic': 'Double clic du visiteur',
-	'test-equipe': 'Mise de test de l’équipe',
-	'autre-a-instruire': 'Autre anomalie à instruire'
+	'doublon-reseau': 'Le réseau a envoyé le jeton deux fois',
+	'double-clic': 'Le visiteur a cliqué deux fois',
+	'test-equipe': 'Un essai de l’équipe du musée',
+	'autre-a-instruire': 'Autre cause, à chercher'
 };
 
 export const DECISION_LABELS: Record<JournalEntry['decision'], string> = {
-	acceptee: 'Correction acceptée',
-	a_verifier: 'Laissée à vérifier'
+	acceptee: 'Doublon retiré',
+	a_verifier: 'À revérifier'
 };
 
 export type StoredJournalEntry = JournalEntry & { id: number; created_at: number };

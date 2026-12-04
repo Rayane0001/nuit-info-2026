@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { STAMPS } from '#lib/passport.svelte.ts';
 import { CORRIDOR_END, CORRIDOR_Z, DOORS, HALL_X, HALL_Z } from './plan.ts';
 import { createOrnements, marble, wall } from './ornements.ts';
-import { drawSign } from './textures.ts';
+import { drawDoor, drawSign } from './textures.ts';
 
 export const INK = 0x141413, PAPER = 0xf5f0e6, VERMILION = 0xc9332b, BRASS = 0xa6894a;
 // Taller than the camera can see over: the picture never shows the void above the walls.
@@ -70,7 +70,9 @@ export function createDecor() {
 	);
 	root.add(at(sign("Nuit de l'Info · 20ᵉ édition · 2006 — 2046", 'Inventaire avant oubli', 4.8), 0, 4.15, -HALL_Z + 0.01));
 
-	const doorSlab = new THREE.MeshLambertMaterial({ color: 0x2a2723 });
+	const leaves = Object.assign(document.createElement('canvas'), { width: 256, height: 448 });
+	drawDoor(leaves);
+	const doorSlab = new THREE.MeshLambertMaterial({ map: Object.assign(new THREE.CanvasTexture(leaves), { colorSpace: THREE.SRGBColorSpace }) });
 	for (const d of DOORS) {
 		const door = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.6), doorSlab);
 		door.userData = { kind: 'door', id: d.id };

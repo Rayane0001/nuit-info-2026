@@ -35,8 +35,9 @@
 	/** The frame on the wall whose cartel is being read. */
 	let reading = $state<number | null>(null);
 	let lastInput = Date.now();
-	// The first object waits for the visitor: its ink runs only once they have touched a key, or shown they will not.
-	let started = $state(false), enteredAt = Date.now();
+	// The clock waits for the visitor: no ink runs until they say they have understood, place the object, or show they will touch nothing.
+	let briefed = $state(false), enteredAt = Date.now();
+	const briefing = $derived(!briefed && visit.phase === 'expo' && !visit.inventoryDone && inv.step === 0);
 
 	const score = $derived(visit.results.filter(Boolean).length);
 	const corridorOpen = $derived(visit.phase === 'souvenirs');
@@ -56,10 +57,10 @@
 	});
 	/** What to do now, in one sentence: the visitor is never left to guess. */
 	const objectif = $derived.by(() => {
-		if (visit.phase === 'fin') return 'Visite libre : lisez les cartels du mur (E), poussez une des trois portes à gauche, ou rejouez.';
-		if (corridorOpen) return visit.unplaced ? `Approchez un souvenir encore éclairé et misez dessus : ${visit.unplaced} jeton${visit.unplaced > 1 ? 's' : ''} à poser.` : 'Vos trois jetons sont posés : annoncez « Rien ne va plus ».';
-		if (visit.inventoryDone) return 'Suivez les flèches : franchissez la ligne rouge, à droite, vers 2046.';
-		return "Suivez une flèche : portez l'objet jusqu'à l'anneau rouge situé entre ses deux dates.";
+		if (visit.phase === 'fin') return 'Visite libre : relisez les cadres du mur (E), ou entrez dans une des trois salles, à gauche.';
+		if (corridorOpen) return visit.unplaced ? `Choisissez les souvenirs de 2046 que vous voulez voir arriver : approchez-en un et posez un jeton. Il vous en reste ${visit.unplaced}.` : 'Vos trois jetons sont posés. Cliquez « Rien ne va plus » pour finir la visite.';
+		if (visit.inventoryDone) return 'Suivez les flèches rouges : le couloir vers 2046 est ouvert, à droite.';
+		return "Portez cet objet au mur et posez-le entre les deux années qui l'encadrent. Une flèche rouge vous y mène.";
 	});
 	$effect(() => {
 		if (here?.kind !== 'frame') reading = null;
@@ -83,10 +84,15 @@
 
 	function use(r: NonNullable<Reach>) {
 		lastInput = Date.now();
-		if (r.kind === 'gap') inv.place(r.gap);
+		if (r.kind === 'gap') place(r.gap);
 		else if (r.kind === 'frame') reading = reading === r.index ? null : r.index;
 		else if (r.kind === 'door') goto(DOORS.find((d) => d.id === r.id)!.href);
 		else visit.place(r.id);
+	}
+
+	function place(gap: number) {
+		briefed = true;
+		inv.place(gap);
 	}
 
 	/** Over the line: the pawn walks itself there; without the 3D world the visit simply moves on. */
@@ -101,7 +107,10 @@
 		tactile = matchMedia('(pointer: coarse)').matches;
 		visit.start();
 		visit.resume(sessionStorage.getItem(VISIT_KEY));
-		const onInput = () => ((lastInput = Date.now()), (started ||= !behind));
+		const onInput = (e: Event) => {
+			lastInput = Date.now();
+			if (!behind && e instanceof KeyboardEvent && e.key === 'Enter') briefed = true;
+		};
 		const events = ['keydown', 'pointerdown', 'touchstart'] as const;
 		for (const ev of events) addEventListener(ev, onInput, { passive: true });
 
@@ -124,7 +133,8 @@
 
 		const drip = setInterval(() => {
 			if (behind) return void (enteredAt = Date.now());
-			if (inv.step === 0 && !started && Date.now() - enteredAt < IDLE_MS) return;
+			if (briefing && Date.now() - Math.max(enteredAt, lastInput) < 2 * IDLE_MS) return;
+			briefed = true;
 			if (!visit.frozen && visit.phase === 'expo') inv.drain(100);
 		}, 100);
 		// The guided visit: a judge who does nothing is walked over the line, then the house closes the bets.
@@ -191,17 +201,17 @@
 			id="commencer"
 			bind:this={canvas}
 			tabindex="0"
-			aria-label="Le musée en 3D. Z, Q, S, D ou les flèches pour marcher, E pour agir, ou touchez un endroit pour y aller. Tout se joue aussi au clavier avec le registre écrit."
+			aria-label="Le musée en 3D. Z, Q, S, D ou les flèches pour marcher, E pour agir, ou touchez un endroit pour y aller. Tout se joue aussi au clavier avec le bouton « Version texte »."
 		></canvas>
 	{:else}
-		<p class="veille">Votre appareil n'affiche pas le musée en 3D : tout se joue avec le registre écrit.</p>
+		<p class="veille">Votre appareil n'affiche pas le musée en 3D : tout se joue ici, en version texte.</p>
 	{/if}
 
 	<h1 class="sr-only" id={webgl === 'ok' ? undefined : 'commencer'} tabindex="-1">Inventaire avant oubli</h1>
 	<p class="sr-only">Souvenirs du futur : {visit.alive.length} sur {memories.length}</p>
 	<div class="outils">
 		<p class="marks" aria-hidden="true">
-			<span class="mono">2046</span>
+			<span class="mono">Souvenirs de 2046</span>
 			{#each memories as m (m.id)}<span class="mark" class:lost={!visit.alive.includes(m.id)} class:kept={visit.jetons[m.id]}></span>{/each}
 		</p>
 		{#if visit.phase === 'expo' && !visit.inventoryDone}
@@ -209,7 +219,7 @@
 		{/if}
 		{#if visit.phase === 'fin' && !showEnding}<button class="label-btn accent" onclick={() => (showEnding = true)}>Billet</button>{/if}
 		<button class="label-btn" aria-pressed={sound.on} onclick={() => sound.toggle()}>Son</button>
-		<button class="label-btn" aria-expanded={registre} aria-controls="tiroir" onclick={() => (registre = !registre)}>Registre</button>
+		<button class="label-btn" aria-expanded={registre} aria-controls="tiroir" onclick={() => (registre = !registre)}>Version texte</button>
 	</div>
 
 	<p class="sr-only" aria-live="polite">
@@ -234,7 +244,7 @@
 		<!-- One panel says where the visit stands and what to do next: the visitor is never left to guess. -->
 		<section class="objet" aria-label="Votre visite">
 			{#if visit.phase !== 'expo'}{:else if !visit.inventoryDone && inv.current}
-				<p class="mono meta"><span>Objet {inv.step + 1} / {ROUND}</span><span>Série : {inv.streak}</span></p>
+				<p class="mono meta"><span>Objet {inv.step + 1} / {ROUND}</span>{#if inv.streak > 1}<span>{inv.streak} bien placés de suite</span>{/if}</p>
 				<p class="mono kind">{inv.current.kind === 'reussite' ? "Réussite de l'Humanité" : "Sujet d'une Nuit de l'Info"}</p>
 				<h2>{inv.current.title}</h2>
 				{#if inv.pending && inv.last}
@@ -244,12 +254,28 @@
 				{/if}
 			{:else if visit.inventoryDone}
 				<h2>Inventaire terminé&nbsp;: {score}&nbsp;/&nbsp;{ROUND} bien placés</h2>
-				<p>Souvenirs du futur encore intacts : <strong>{visit.alive.length} sur {memories.length}</strong>. La ligne du 3 décembre 2026 est ouverte, à l'est.</p>
+				<p>Souvenirs du futur encore intacts : <strong>{visit.alive.length} sur {memories.length}</strong>. Le couloir vers 2046 est ouvert, à droite.</p>
 			{/if}
 			{#if visit.phase === 'expo' && inv.last && !inv.last.ok && inv.last.erasedTitle && (inv.pending || visit.inventoryDone)}
 				<p class="efface">Un souvenir de 2046 s'efface : <strong>{inv.last.erasedTitle}</strong></p>
 			{/if}
-			<p class="objectif"><span class="mono">Objectif</span> {objectif}</p>
+			{#if briefing}
+				<!-- The clock waits here: the rule in three lines, then the visitor starts it. -->
+				<ol class="regle" aria-label="Règle du jeu">
+					<li>Cet objet a perdu sa date.</li>
+					<li>{world ? "Portez-le au mur, entre les deux années qui l'encadrent : un anneau rouge marque l'endroit, une flèche vous y mène." : 'Dans la liste, choisissez entre quelles années il se range.'}</li>
+					<li>{#if world}Appuyez sur <kbd>E</kbd> pour le poser{:else}Posez-le{/if} avant que son encre ne s'efface. Une erreur efface un souvenir de 2046.</li>
+				</ol>
+				{#if world}
+					<p class="mono touches">
+						{#if tactile}Joystick, ou touchez le sol, pour marcher
+						{:else}<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> marcher · ou cliquez où aller{/if}
+					</p>
+				{/if}
+				<button class="label-btn accent" onclick={() => (briefed = true)}>Compris, lancer le chrono{#if !tactile} <kbd>Entrée</kbd>{/if}</button>
+			{:else}
+				<p class="objectif"><span class="mono">Objectif</span> {objectif}</p>
+			{/if}
 			{#if visit.phase === 'fin'}<button class="label-btn" onclick={restart}>Rejouer l'inventaire</button>{/if}
 		</section>
 	{/if}
@@ -257,12 +283,6 @@
 	<div class="bas">
 		{#if tactile && world}<Manette onsteer={(x, y) => world?.steer(x, y)} />{/if}
 		<div class="centre">
-			{#if world && !started && !showEnding}
-				<p class="mono touches">
-					{#if tactile}Joystick, ou touchez le sol, pour marcher · bouton rouge pour agir
-					{:else}<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> marcher · <kbd>E</kbd> agir · ou cliquez où aller{/if}
-				</p>
-			{/if}
 			{#if here && prompt}
 				<button class="label-btn accent invite" onclick={() => here && use(here)}>{#if !tactile}<kbd>E</kbd>{/if} {prompt}</button>
 			{:else if visit.phase === 'expo' && visit.inventoryDone}
@@ -274,16 +294,16 @@
 		</div>
 	</div>
 
-	{#if world && !showEnding && zone === 'hall'}
+	{#if world && !showEnding && !briefing && zone === 'hall'}
 		<button class="panneau gauche" onclick={() => world?.walkToPoint(-HALL_X + 2.4, 1.3)}><span class="mono">← Aller voir les 3 salles</span>Casino · Enquête · Boutique</button>
 		<button class="panneau droite" disabled={!visit.inventoryDone} onclick={passLine}><span class="mono">{visit.inventoryDone ? 'Aller au couloir →' : "Fermé : finissez l'inventaire"}</span>Couloir 2046</button>
 	{:else if world && !showEnding && zone === 'portes'}
-		<button class="panneau droite" onclick={() => world?.walkToPoint(...SPAWN)}><span class="mono">↓ Revenir</span>Hall de l'inventaire</button>
+		<button class="panneau droite sortie" onclick={() => world?.walkToPoint(...SPAWN)}><span class="mono">↓ Revenir</span>Hall de l'inventaire</button>
 	{/if}
 
-	<aside id="tiroir" class="tiroir" hidden={!registre} aria-label="Registre écrit">
+	<aside id="tiroir" class="tiroir" hidden={!registre} aria-label="Version texte du jeu">
 		{#if visit.phase === 'expo'}
-			<Registre open={true} timeline={inv.timeline} outcomes={inv.outcomes} flashId={inv.last?.ok ? inv.last.cardId : null} gaps={inv.open} pending={inv.pending} done={visit.inventoryDone} onplace={(g) => inv.place(g)} />
+			<Registre open={true} timeline={inv.timeline} outcomes={inv.outcomes} flashId={inv.last?.ok ? inv.last.cardId : null} gaps={inv.open} pending={inv.pending} done={visit.inventoryDone} onplace={place} />
 		{:else}
 			<ul class="liste">
 				{#each cards as m (m.id)}
@@ -353,7 +373,9 @@
 	.objectif { font-size: 0.98rem; line-height: 1.3; border-left: 0.3rem solid var(--vermilion); padding-left: 0.55rem; }
 	.objectif .mono { color: var(--vermilion); margin-right: 0.3em; }
 	.objet .label-btn { justify-self: start; }
-	.touches { background: var(--paper); border: 2px solid var(--ink); padding: 0.35rem 0.7rem; color: var(--ink-soft); text-transform: none; font-size: 0.7rem; }
+	.regle { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.2rem; font-size: 0.98rem; line-height: 1.3; }
+	.objet .label-btn kbd { margin: 0 0 0 0.5em; }
+	.touches { color: var(--ink-soft); text-transform: none; font-size: 0.7rem; }
 	.touches kbd { color: var(--ink); background: #fff; border-radius: 3px; border-bottom-width: 2px; margin-right: 0.15em; }
 	.lecture { z-index: 3; max-height: calc(100% - 9rem); overflow-y: auto; }
 	.panneau {
@@ -363,6 +385,7 @@
 	.panneau .mono { display: block; font-size: 0.62rem; opacity: 0.9; }
 	.panneau.gauche { left: 0; border-left: 0; background: var(--brass); color: var(--ink); }
 	.panneau.droite { right: 0; border-right: 0; }
+	.panneau.sortie { top: auto; bottom: 5.5rem; }
 	.panneau:disabled { background: var(--paper); color: var(--ink-soft); cursor: default; }
 	.tiroir {
 		position: absolute; z-index: 4; top: 3.4rem; right: 0; bottom: 0;

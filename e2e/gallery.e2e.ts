@@ -60,7 +60,7 @@ test('the 3D museum renders non-blank, and the written registre places objects a
 	const shot = await page.screenshot({ clip: { x: Math.round(box.width * 0.2), y: Math.round(box.height * 0.45), width: Math.round(box.width * 0.6), height: Math.round(box.height * 0.4) } });
 	expect(pngColors(shot).size).toBeGreaterThan(4);
 
-	const toggle = page.getByRole('button', { name: 'Registre', exact: true });
+	const toggle = page.getByRole('button', { name: 'Version texte', exact: true });
 	await expect(page.locator('#tiroir')).toBeHidden();
 	await toggle.click();
 	await expect(page.locator('#tiroir')).toBeVisible();

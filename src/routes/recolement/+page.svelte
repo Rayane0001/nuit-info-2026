@@ -158,12 +158,9 @@
 		{:else if leader && leaderLine}
 			<p class="big-figure">{formatShare(leaderLine.share)}</p>
 			<p class="leader-title">des jetons misés par les visiteurs vont au souvenir « {leader.title} » <span class="mono muted">({leader.inv})</span></p>
-			<p class="mono muted">
-				{leaderLine.count} mise{leaderLine.count > 1 ? 's' : ''} sur {rawTally.total} · dont {toVerify} mise{toVerify > 1 ? 's' : ''} à vérifier
-			</p>
+			<p class="mono muted">{leaderLine.count} jeton{leaderLine.count > 1 ? 's' : ''} sur les {rawTally.total} posés dans le couloir 2046</p>
 		{:else}
-			<p class="empty">Registre vide : aucun résultat à auditer pour l'instant.</p>
-			<p class="mono muted">dont {toVerify} mise{toVerify > 1 ? 's' : ''} à vérifier</p>
+			<p class="empty">Personne n'a encore misé : aucun chiffre à vérifier pour l'instant.</p>
 		{/if}
 	</section>
 
@@ -171,32 +168,26 @@
 		<h2 id="regle-title">Comment il est calculé</h2>
 		{#if leader && leaderLine}
 			<p class="prose">
-				part = mises sur ce souvenir ÷ total des mises = <span class="mono">{leaderLine.count} ÷ {rawTally.total} = {formatShare(leaderLine.share)}</span>
+				jetons posés sur ce souvenir ÷ jetons posés en tout = <span class="mono">{leaderLine.count} ÷ {rawTally.total} = {formatShare(leaderLine.share)}</span>
 			</p>
 		{:else}
-			<p class="prose">part = mises sur ce souvenir ÷ total des mises (division établie dès la première mise enregistrée).</p>
+			<p class="prose">jetons posés sur ce souvenir ÷ jetons posés en tout.</p>
 		{/if}
 	</section>
 
 	<details class="block">
-		<summary><h2 id="sources-title">Voir les données sources</h2></summary>
-		<p class="mono muted">
-			{#if mises.length > SOURCE_LIMIT}
-				{latestMises.length} dernières mises affichées sur {mises.length} au total.
-			{:else}
-				{mises.length} mise{mises.length > 1 ? 's' : ''} au total au registre.
-			{/if}
-		</p>
+		<summary><h2 id="sources-title">Voir les jetons, un par un</h2></summary>
+		<p class="prose">Chaque ligne est un jeton posé par un visiteur. {mises.length > SOURCE_LIMIT ? `Voici les ${latestMises.length} derniers sur ${mises.length}.` : ''}</p>
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 		<div class="table-wrap" tabindex="0" role="region" aria-label="Données sources des mises enregistrées">
 			<table>
-				<caption>Registre brut des mises ({latestMises.length} affichée{latestMises.length > 1 ? 's' : ''} sur {mises.length} au total)</caption>
+				<caption class="sr-only">Les derniers jetons posés ({latestMises.length} sur {mises.length})</caption>
 				<thead>
 					<tr>
-						<th scope="col">Billet</th>
-						<th scope="col">Jeton</th>
-						<th scope="col">Souvenir</th>
-						<th scope="col">Source</th>
+						<th scope="col">Billet du visiteur</th>
+						<th scope="col">Jeton n°</th>
+						<th scope="col">Souvenir choisi</th>
+						<th scope="col">Posé par</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -210,7 +201,7 @@
 							</tr>
 						{/each}
 					{:else}
-						<tr><td colspan="4" class="muted">Aucune mise enregistrée pour l'instant.</td></tr>
+						<tr><td colspan="4" class="muted">Aucun jeton posé pour l'instant.</td></tr>
 					{/if}
 				</tbody>
 			</table>
@@ -220,20 +211,20 @@
 	<section class="block" aria-labelledby="rejouer-title">
 		<p class="mono step">Étape 2 · l'enquête</p>
 		<h2 id="rejouer-title">Trouvez la mise comptée deux fois</h2>
-		<p class="prose">Nous glissons un doublon dans une copie du registre : le vrai n'est jamais touché. Cliquez la ligne en trop.</p>
+		<p class="prose">Chaque visiteur a trois jetons, numérotés 1, 2 et 3 : le même billet ne peut pas poser deux fois le même jeton. Nous en glissons un en double dans une copie des données (les vraies ne sont jamais touchées). Cliquez la ligne en trop.</p>
 		<button type="button" class="label-btn accent" disabled={!leader} onclick={runReplay}>{replay ? "Rejouer l'enquête" : "Lancer l'enquête"}</button>
 		{#if !loading && !leader}
-			<p class="mono muted">Aucune mise à dupliquer tant que le registre est vide.</p>
+			<p class="mono muted">L'enquête s'ouvrira dès qu'un visiteur aura posé un jeton.</p>
 		{/if}
 
 		{#if replay}
 			<div class="enquete" class:solved>
 				<div class="enquete-head">
-					<p class="enquete-prompt">Enquête : une mise a été comptée deux fois. Trouvez-la.</p>
+					<p class="enquete-prompt">Un jeton a été compté deux fois. Lequel ?</p>
 					<p class="mono timer" aria-label="Temps écoulé">{formatTimer(elapsedSec)}</p>
 				</div>
 				{#if showHint}
-					<p class="mono alert" aria-live="polite">Indice : regardez les billets</p>
+					<p class="mono alert" aria-live="polite">Indice : cherchez deux lignes avec le même billet et le même jeton</p>
 				{/if}
 				<ul class="suspect-list" aria-label="Lignes suspectes de la copie du registre">
 					{#each suspectRows as m, i (`${replayCount}:${i}`)}
@@ -266,25 +257,23 @@
 				</ul>
 				<p class="solved-msg" class:sr-only={!solved} aria-live="polite">
 					{#if solved}
-						Incohérence trouvée en {elapsedSec} s, {wrongIndices.length} fausse{wrongIndices.length > 1 ? 's' : ''} piste{wrongIndices.length > 1 ? 's' : ''}.
+						Doublon trouvé en {elapsedSec} s, {wrongIndices.length} fausse{wrongIndices.length > 1 ? 's' : ''} piste{wrongIndices.length > 1 ? 's' : ''}.
 					{/if}
 				</p>
 			</div>
 
 			{#if solved}
 				<div class="replay-box appear" aria-live="polite">
-					<p class="mono muted">
-						Simulation n° {replayCount} sur copie locale · mise dupliquée : {shortMiseRef(replay.miseRef)} · total : {replay.avant.total} → {replay.double.total} → {replay.corrige.total}
-					</p>
+					<p class="prose">Avec ce doublon, le total passe de {replay.avant.total} à {replay.double.total} jetons et le pourcentage est faussé. Une fois le doublon retiré, il revient à {replay.corrige.total} :</p>
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<div class="table-wrap" tabindex="0" role="region" aria-label="Comparaison avant et après correction du double comptage">
 						<table>
-							<caption>Souvenirs dont le décompte ou la part a varié entre l'état initial, le double comptage et la correction</caption>
+							<caption class="sr-only">Ce que le doublon change, et ce que la correction rétablit</caption>
 							<thead>
 								<tr>
 									<th scope="col">Souvenir</th>
-									<th scope="col">Avant (initial)</th>
-									<th scope="col">Après double comptage</th>
+									<th scope="col">Avant</th>
+									<th scope="col">Avec le doublon</th>
 									<th scope="col">Après correction</th>
 								</tr>
 							</thead>
@@ -310,16 +299,16 @@
 		<h2 id="decision-title">Corriger, ou laisser à vérifier ?</h2>
 		{#if replay && solved}
 			<fieldset class="decision-box appear" disabled={submitting}>
-				<legend class="mono">Consigner le contrôle de la mise {shortMiseRef(replay.miseRef)}</legend>
+				<legend class="mono">Que faire de ce doublon ?</legend>
 				<div class="field">
-					<label for="motif-select">Motif constaté</label>
+					<label for="motif-select">D'où vient-il, selon vous ?</label>
 					<select id="motif-select" bind:value={motif}>
 						{#each MOTIFS as m (m)}<option value={m}>{MOTIF_LABELS[m]}</option>{/each}
 					</select>
 				</div>
 				<div class="actions">
-					<button type="button" class="label-btn accent" onclick={() => recordDecision('acceptee')}>Accepter la correction</button>
-					<button type="button" class="label-btn" onclick={() => recordDecision('a_verifier')}>Laisser à vérifier</button>
+					<button type="button" class="label-btn accent" onclick={() => recordDecision('acceptee')}>Retirer le doublon</button>
+					<button type="button" class="label-btn" onclick={() => recordDecision('a_verifier')}>Je ne suis pas sûr : à revérifier</button>
 				</div>
 			</fieldset>
 		{:else if replay}
@@ -330,20 +319,20 @@
 
 		{#if submitError}<p class="alert" role="alert">{submitError}</p>{/if}
 		{#if recordedDecision}
-			<p class="mono recorded" role="status">Écriture ajoutée au journal : {DECISION_LABELS[recordedDecision]} ({MOTIF_LABELS[motif]}).</p>
+			<p class="mono recorded" role="status">Décision notée au journal ci-dessous : {DECISION_LABELS[recordedDecision]} ({MOTIF_LABELS[motif]}).</p>
 		{/if}
 	</section>
 
 	<section class="block" aria-labelledby="journal-title">
 		<h2 id="journal-title">Journal des décisions</h2>
-		<p class="prose">Ici, rien ne s'efface : chaque décision s'ajoute à la suite, scellée par l'empreinte de la précédente.</p>
+		<p class="prose">Rien ne s'efface ici. Chaque décision s'ajoute à la suite et porte un sceau calculé à partir de la précédente : si quelqu'un en modifie une après coup, le sceau ne correspond plus et le journal le signale.{#if toVerify} {toVerify} décision{toVerify > 1 ? 's' : ''} « à revérifier » attend{toVerify > 1 ? 'ent' : ''} encore.{/if}</p>
 		<p class="mono integrity" class:broken={broken !== null && broken >= 0} aria-live="polite">
 			{#if broken === null}
-				Vérification de l'intégrité du journal…
+				Vérification des sceaux…
 			{:else if broken === -1}
-				Journal intègre : {journal.length} écriture{journal.length > 1 ? 's' : ''} chaînée{journal.length > 1 ? 's' : ''}
+				Journal intact : {journal.length} décision{journal.length > 1 ? 's' : ''}, aucune modifiée après coup
 			{:else}
-				Chaîne rompue à l'écriture n° {broken + 1}
+				Journal altéré : la décision n° {broken + 1} a été modifiée après coup
 			{/if}
 		</p>
 
@@ -353,18 +342,18 @@
 					<li class:flagged={entry.decision === 'a_verifier'}>
 						<p class="journal-row">
 							<span class="mono">#{i + 1} · {fmtDate.format(entry.created_at)}</span>
-							<span class="mono">mise {shortMiseRef(entry.mise_ref)}</span>
+							<span class="mono">jeton {shortMiseRef(entry.mise_ref)}</span>
 							<strong>{DECISION_LABELS[entry.decision]}</strong>
 						</p>
 						<p class="journal-row sub">
-							<span>Motif : {MOTIF_LABELS[entry.motif as Motif]}</span>
-							<span class="mono">empreinte {entry.hash.slice(0, 10)}</span>
+							<span>Cause : {MOTIF_LABELS[entry.motif as Motif]}</span>
+							<span class="mono">sceau {entry.hash.slice(0, 10)}</span>
 						</p>
 					</li>
 				{/each}
 			</ol>
 		{:else}
-			<p class="mono muted">Aucune écriture au journal pour l'instant.</p>
+			<p class="mono muted">Aucune décision pour l'instant : la vôtre sera la première.</p>
 		{/if}
 	</section>
 

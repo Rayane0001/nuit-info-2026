@@ -16,7 +16,7 @@ test('first visit shows the trailer, « Passer » closes it onto the museum, rel
 
 	await page.reload({ waitUntil: 'networkidle' });
 	await expect(dialog).toBeHidden();
-	await page.getByRole('button', { name: 'Registre', exact: true }).click();
+	await page.getByRole('button', { name: 'Version texte', exact: true }).click();
 	await page.getByRole('button', { name: 'Revoir la bande-annonce' }).click();
 	await expect(dialog).toBeVisible();
 	noErrors();

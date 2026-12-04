@@ -9,13 +9,13 @@
 {#if !coached && !visit.placed}
 	<div class="coach appear" role="region" aria-label="Comment jouer">
 		<p class="mono">Votre inventaire a sauvé {visit.alive.length} souvenirs du futur sur {memories.length}</p>
-		<p>Marchez jusqu'à un souvenir et misez un jeton : il sera gravé sur la plaque de sa Nuit. Trois jetons, puis « Rien ne va plus ».</p>
+		<p>Ces tableaux sont ce que 2046 pourrait fêter. Vous avez trois jetons : posez-les sur ceux que vous voulez le plus voir arriver (approchez-vous d'un tableau). Puis cliquez « Rien ne va plus » pour recevoir votre billet.</p>
 		<button class="label-btn accent" onclick={oncoached}>Compris</button>
 	</div>
 {/if}
 <div class="tray" role="group" aria-label="Vos jetons">
 	<p class="mono">Jetons {#each { length: 3 }, i (i)}<span class="dot" class:empty={i >= visit.unplaced}></span>{/each}</p>
-	<button class="label-btn" disabled={!visit.unplaced} onclick={() => visit.mainDuHasard()}>Main du hasard</button>
+	<button class="label-btn" disabled={!visit.unplaced} onclick={() => visit.mainDuHasard()}>Poser au hasard</button>
 	<button class="label-btn accent" onclick={() => visit.rienNeVaPlus()}>Rien ne va plus</button>
 </div>
 
