@@ -9,7 +9,7 @@
 {#if !coached && !visit.placed}
 	<div class="coach appear" role="region" aria-label="Comment jouer">
 		<p class="mono">Votre inventaire a sauvé {visit.alive.length} souvenirs du futur sur {memories.length}</p>
-		<p>Ces tableaux sont ce que 2046 pourrait fêter. Vous avez trois jetons : posez-les sur ceux que vous voulez le plus voir arriver (approchez-vous d'un tableau). Puis cliquez « Rien ne va plus » pour recevoir votre billet.</p>
+		<p>Voici ce que 2046 pourrait fêter. Posez vos trois jetons sur les souvenirs que vous voulez voir arriver, puis « Rien ne va plus ».</p>
 		<button class="label-btn accent" onclick={oncoached}>Compris</button>
 	</div>
 {/if}

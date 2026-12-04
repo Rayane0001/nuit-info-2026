@@ -65,10 +65,17 @@ export function createDecor() {
 		wall(0.2, WALL_H, HALL_Z * 4, -HALL_X - 0.1, WALL_H / 2, HALL_Z),
 		wall(0.2, WALL_H, HALL_Z - CORRIDOR_Z, HALL_X + 0.1, WALL_H / 2, -(HALL_Z + CORRIDOR_Z) / 2),
 		wall(0.2, WALL_H, HALL_Z * 3 - CORRIDOR_Z, HALL_X + 0.1, WALL_H / 2, (HALL_Z * 3 + CORRIDOR_Z) / 2),
+		// A south wall far behind the entrance and a ceiling: the visitor may turn the view any way and never see outside.
+		wall(HALL_X * 2 + 0.4, WALL_H, 0.2, 0, WALL_H / 2, HALL_Z * 3 + 0.1),
 		// Skirting in ink, so the walls sit on the floor.
 		block(HALL_X * 2, 0.18, 0.04, 0, 0.09, -HALL_Z + 0.02, INK)
 	);
 	root.add(at(sign("Nuit de l'Info · 20ᵉ édition · 2006 — 2046", 'Inventaire avant oubli', 4.8), 0, 4.15, -HALL_Z + 0.01));
+	root.add(at(sign('Musée des réussites de l\'Humanité', '2006 — 2046', 7), 0, 3.6, HALL_Z * 3 - 0.01, Math.PI));
+	const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(floorLen, HALL_Z * 4), new THREE.MeshBasicMaterial({ color: 0xd8cdb8 }));
+	ceiling.rotation.x = Math.PI / 2;
+	ceiling.raycast = () => {};
+	root.add(at(ceiling, (CORRIDOR_END - HALL_X) / 2, WALL_H, HALL_Z));
 
 	const leaves = Object.assign(document.createElement('canvas'), { width: 256, height: 448 });
 	drawDoor(leaves);

@@ -57,10 +57,10 @@
 	});
 	/** What to do now, in one sentence: the visitor is never left to guess. */
 	const objectif = $derived.by(() => {
-		if (visit.phase === 'fin') return 'Visite libre : relisez les cadres du mur (E), ou entrez dans une des trois salles, à gauche.';
-		if (corridorOpen) return visit.unplaced ? `Choisissez les souvenirs de 2046 que vous voulez voir arriver : approchez-en un et posez un jeton. Il vous en reste ${visit.unplaced}.` : 'Vos trois jetons sont posés. Cliquez « Rien ne va plus » pour finir la visite.';
-		if (visit.inventoryDone) return 'Suivez les flèches rouges : le couloir vers 2046 est ouvert, à droite.';
-		return "Portez cet objet au mur et posez-le entre les deux années qui l'encadrent. Une flèche rouge vous y mène.";
+		if (visit.phase === 'fin') return 'Visite libre : relisez les cadres du mur (E) ou poussez une des trois portes.';
+		if (corridorOpen) return visit.unplaced ? `Posez vos jetons sur les souvenirs de 2046 que vous voulez voir arriver. Il vous en reste ${visit.unplaced}.` : 'Jetons posés : « Rien ne va plus » termine la visite.';
+		if (visit.inventoryDone) return 'Le couloir vers 2046 est ouvert : suivez les flèches rouges.';
+		return 'Posez cet objet au mur, entre les deux bonnes années.';
 	});
 	$effect(() => {
 		if (here?.kind !== 'frame') reading = null;
@@ -201,7 +201,7 @@
 			id="commencer"
 			bind:this={canvas}
 			tabindex="0"
-			aria-label="Le musée en 3D. Z, Q, S, D ou les flèches pour marcher, E pour agir, ou touchez un endroit pour y aller. Tout se joue aussi au clavier avec le bouton « Version texte »."
+			aria-label="Le musée en 3D. Z, Q, S, D pour marcher, flèches gauche et droite ou glisser pour tourner la vue, E pour agir, ou touchez un endroit pour y aller. Tout se joue aussi au clavier avec le bouton « Version texte »."
 		></canvas>
 	{:else}
 		<p class="veille">Votre appareil n'affiche pas le musée en 3D : tout se joue ici, en version texte.</p>
@@ -263,16 +263,15 @@
 				<p class="efface">Un souvenir de 2046 s'efface : <strong>{inv.last.erasedTitle}</strong></p>
 			{/if}
 			{#if briefing}
-				<!-- The clock waits here: the rule in three lines, then the visitor starts it. -->
+				<!-- The clock waits here: the rule in two lines, then the visitor starts it. -->
 				<ol class="regle" aria-label="Règle du jeu">
-					<li>Cet objet a perdu sa date.</li>
-					<li>{world ? "Portez-le au mur, entre les deux années qui l'encadrent : un anneau rouge marque l'endroit, une flèche vous y mène." : 'Dans la liste, choisissez entre quelles années il se range.'}</li>
-					<li>{#if world}Appuyez sur <kbd>E</kbd> pour le poser{:else}Posez-le{/if} avant que son encre ne s'efface. Une erreur efface un souvenir de 2046.</li>
+					<li>Cet objet a perdu sa date : {world ? 'posez-le au mur, entre les deux bonnes années.' : 'dans la liste, rangez-le entre les deux bonnes années.'}</li>
+					<li>Faites vite : son encre s'efface, et une erreur efface un souvenir de 2046.</li>
 				</ol>
 				{#if world}
 					<p class="mono touches">
-						{#if tactile}Joystick, ou touchez le sol, pour marcher
-						{:else}<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> marcher · ou cliquez où aller{/if}
+						{#if tactile}Joystick pour marcher · glissez pour tourner la vue
+						{:else}<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> marcher · <kbd>←</kbd><kbd>→</kbd> ou glisser : tourner la vue · <kbd>E</kbd> poser{/if}
 					</p>
 				{/if}
 				<button class="label-btn accent" onclick={() => (briefed = true)}>Compris, lancer le chrono{#if !tactile} <kbd>Entrée</kbd>{/if}</button>
@@ -298,10 +297,10 @@
 	</div>
 
 	{#if world && !showEnding && !briefing && zone === 'hall'}
-		<button class="panneau gauche" onclick={() => world?.walkToPoint(-HALL_X + 2.4, 1.3)}><span class="mono">← Aller voir les 3 salles</span>Casino · Enquête · Boutique</button>
+		<button class="panneau gauche" onclick={() => world?.walkToPoint(-HALL_X + 2.4, 1.3)}><span class="mono">Aller voir les 3 salles</span>Casino · Enquête · Boutique</button>
 		<button class="panneau droite" disabled={!visit.inventoryDone} onclick={passLine}><span class="mono">{visit.inventoryDone ? 'Aller au couloir →' : "Fermé : finissez l'inventaire"}</span>Couloir 2046</button>
 	{:else if world && !showEnding && zone === 'portes'}
-		<button class="panneau droite sortie" onclick={() => world?.walkToPoint(...SPAWN)}><span class="mono">↓ Revenir</span>Hall de l'inventaire</button>
+		<button class="panneau droite sortie" onclick={() => world?.walkToPoint(...SPAWN)}><span class="mono">Revenir</span>Hall de l'inventaire</button>
 	{/if}
 
 	<aside id="tiroir" class="tiroir" hidden={!registre} aria-label="Version texte du jeu">
