@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Memory } from '#lib/collection.ts';
-	import { PRIX, START } from './partie.svelte.ts';
+	import { DEFIS, START } from './partie.svelte.ts';
 
 	type Props = { but: Memory; webgl: 'attente' | 'ok' | 'absent'; tactile: boolean; keys: string; onenter: () => void; onskip: () => void };
 	let { but, webgl, tactile, keys, onenter, onskip }: Props = $props();
@@ -10,8 +10,9 @@
 <h1 id="accueil-title">Rachetez un souvenir</h1>
 <p class="but"><span class="mono">{but.inv} · {but.year}</span> {but.title}</p>
 <ol class="etapes">
-	<li>Vous avez <strong>{START} jetons</strong>. Faites-en <strong>{PRIX}</strong> aux quatre tables.</li>
+	<li>Vous avez <strong>{START} jetons</strong>. Faites-en <strong>{DEFIS[0].prix}</strong> aux quatre tables.</li>
 	<li>Battez <strong>le Gardien</strong> au blackjack : le souvenir est à vous.</li>
+	<li>Il en garde {DEFIS.length} : les suivants valent {DEFIS.slice(1).map((d) => d.prix).join(' puis ')} jetons.</li>
 </ol>
 {#if webgl === 'ok'}
 	<ul class="touches mono">

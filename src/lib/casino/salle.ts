@@ -5,7 +5,9 @@ import type { Ordre } from './commande.ts';
 import { BRASS, NEON, PAPER, decor, glow, inked, matte } from './decor.ts';
 import { HALF, SPOTS, collide, near, route, step, type Hit, type Lieu, type Part, type Spot, type Vue } from './plan.ts';
 import { ORDER } from './roue.ts';
-import { createAmbiance, type Cartel } from './ambiance.ts';
+import { createAmbiance } from './ambiance.ts';
+import { pion } from './pion.ts';
+import type { Cartel } from './tableaux.ts';
 import { createTables } from './tables.ts';
 import { createVues } from './vues.ts';
 
@@ -18,7 +20,8 @@ const FLYING = 24;
 const CONFETTI = 70;
 const WALK = 4.4;
 const { clamp } = THREE.MathUtils;
-const turnTo = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
+const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+const turnTo = (from: number, to: number, k: number) => from + wrap(to - from) * k;
 
 export type SalleOptions = {
 	reduced: boolean;
@@ -46,23 +49,15 @@ export function createSalle({ reduced, light, onson, onnear }: SalleOptions) {
 		return m;
 	};
 
-	// The visitor: a paper pawn wearing the museum's red pastille.
-	const avatar = new THREE.Group();
-	const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.42, 6, 16), matte(PAPER));
-	body.position.y = 0.5;
-	const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 14), matte(PAPER));
-	head.position.y = 1.1;
-	const pastille = new THREE.Mesh(new THREE.CircleGeometry(0.075, 16), glow(NEON, 1.4));
-	pastille.position.set(0, 0.62, 0.262);
-	avatar.add(body, head, pastille);
-	for (const x of [-0.09, 0.09]) {
-		const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), matte(0x141413));
-		eye.position.set(x, 1.14, 0.215);
-		avatar.add(eye);
-	}
+	// The visitor: the museum's paper pawn, dressed for the evening.
+	const visiteur = pion(reduced);
+	const avatar = visiteur.g;
 	const avatarShadow = blob();
 	/** The pawn on the floor plan: two steps in from the door, facing the roulette. */
 	const who = { x: -3.9, z: 3.6, yaw: 2.1, pitch: 0 };
+	/** Where the body faces. Over the shoulder it turns to where it walks, while `who.yaw` stays where the visitor looks. */
+	let face = who.yaw;
+	let pace = 0;
 	const stick = { x: 0, y: 0 };
 	/** The push actually applied: it follows the keys with a short ease, so a step starts and stops without a jerk. */
 	const drive = { forward: 0, strafe: 0 };
@@ -75,6 +70,7 @@ export function createSalle({ reduced, light, onson, onnear }: SalleOptions) {
 	orb.add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 16), matte(0x0b0b0b)), shell, eye);
 	orb.position.set(-4.2, 1.6, 4.2);
 	const gaze = new THREE.Vector3(0, 1, 0);
+	const aim = new THREE.Vector3();
 	let talking = false;
 
 	// The common pile, on a tray under the orb.
@@ -256,6 +252,7 @@ export function createSalle({ reduced, light, onson, onnear }: SalleOptions) {
 
 		// The visitor walks: by their own keys, stick or drag when free; by itself when a button sent the pawn to a table.
 		let moving = false;
+		const [fromX, fromZ] = [who.x, who.z];
 		if (ordre && !atTable && vue !== 'ensemble') {
 			who.yaw -= ordre.lookX;
 			who.pitch = clamp(who.pitch - ordre.lookY, -1.1, 1.1);
@@ -287,23 +284,35 @@ export function createSalle({ reduced, light, onson, onnear }: SalleOptions) {
 			who.yaw = turnTo(who.yaw, Math.atan2(tx - who.x, tz - who.z), 1 - Math.exp(-dt * 6));
 		}
 
-		// Small hops while walking, a squash on each landing, jumps on a win, a breath when idle.
-		if (moving) hop += dt * (ordre?.run ? 16 : 12);
-		else if (jumps > 0) {
+		// It steps when it walks, jumps on a win, breathes when idle.
+		const running = moving && !!ordre?.run;
+		const cheering = jumps > 0 && !moving;
+		if (moving) hop += dt * (running ? 15 : 10.5);
+		else if (cheering) {
 			hop += dt * 9;
 			if (hop > Math.PI) {
 				hop = 0;
 				jumps--;
 			}
 		} else hop = 0;
-		const lift = Math.abs(Math.sin(hop)) * (jumps > 0 && !moving ? 0.5 : 0.2) * calm;
-		const squash = moving || jumps > 0 ? 1 + (lift - 0.1) * 0.5 * calm : 1 + Math.sin(time * 2.2) * 0.02 * calm;
-		avatar.position.set(who.x, lift, who.z);
-		avatar.rotation.y = who.yaw;
-		avatar.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
+		pace += ((moving ? (running ? 1.6 : 1) : 0) - pace) * (reduced ? 1 : 1 - Math.exp(-dt * 10));
+		const lift = cheering ? Math.abs(Math.sin(hop)) * 0.5 * calm : 0;
+		const squash = 1 + (cheering ? (lift - 0.1) * 0.4 : moving ? Math.abs(Math.sin(hop)) * 0.035 : Math.sin(time * 2.2) * 0.02) * calm;
+		// Over the shoulder the camera is the visitor's eyes and the pawn a body of its own: it turns to where it walks,
+		// sideways and backwards too, and only its head follows the look. Standing, it comes round once the look has gone past its shoulder.
+		const own = vue === 'troisieme' && !atTable;
+		const [stepX, stepZ] = [who.x - fromX, who.z - fromZ];
+		if (own && moving && Math.hypot(stepX, stepZ) > 1e-4) face = turnTo(face, Math.atan2(stepX, stepZ), reduced ? 1 : 1 - Math.exp(-dt * 12));
+		else if (!own || Math.abs(wrap(who.yaw - face)) > 1.2) face = turnTo(face, who.yaw, reduced || !own ? 1 : 1 - Math.exp(-dt * 5));
+		avatar.position.set(who.x, 0, who.z);
+		avatar.rotation.y = face;
+		visiteur.pose(dt, { time, pace: pace * calm, stride: hop, lift, squash, look: wrap(who.yaw - face), pitch: who.pitch, seated, cheer: cheering });
 		avatarShadow.position.set(who.x, 0.02, who.z);
 		// Through the pawn's own eyes there is no pawn to see.
 		avatar.visible = avatarShadow.visible = vue !== 'premiere';
+
+		// The croupier and the Gardien follow the visitor with their eyes.
+		for (const staff of [set.blackjack.croupier, ambiance.gardien]) staff.watch(who.x, who.z, reduced ? 1 : 1 - Math.exp(-dt * 4));
 
 		const within = !atTable && !path.length ? near(who.x, who.z) : null;
 		if (within !== reach) onnear((reach = within));
@@ -323,7 +332,7 @@ export function createSalle({ reduced, light, onson, onnear }: SalleOptions) {
 		orb.position.x += (clamp(ox, -wall, wall) - orb.position.x) * follow;
 		orb.position.z += (clamp(oz, -wall, wall) - orb.position.z) * follow;
 		orb.position.y = oy + Math.sin(time * 1.8) * 0.08 * calm;
-		gaze.lerp(atTable ? new THREE.Vector3(...SPOTS[spot].top) : new THREE.Vector3(who.x, 1, who.z), follow);
+		gaze.lerp(atTable ? aim.set(...SPOTS[spot].top) : aim.set(who.x, 1, who.z), follow);
 		orb.lookAt(gaze);
 		orb.scale.setScalar(1 + (talking ? Math.sin(time * 9) * 0.05 * calm : 0));
 		const pile = seat ? seat.pile : undefined;
@@ -395,8 +404,8 @@ export function createSalle({ reduced, light, onson, onnear }: SalleOptions) {
 		update,
 		setVue,
 		economy: ambiance.economy,
-		/** The memory this deal plays for, in its frame on the wall. */
-		souvenir: (cartel: Cartel, paid: boolean) => ambiance.frame(cartel, paid),
+		/** The labels of the room's frames: the memories the Gardien keeps, the first `gagnes` of them bought back, then those still in the museum. */
+		souvenirs: (cartels: Cartel[], gagnes: number) => ambiance.souvenirs(cartels, gagnes),
 		goTo,
 		leave,
 		/** The touch stick: right and forward, each from −1 to 1. */
@@ -426,7 +435,7 @@ export function createSalle({ reduced, light, onson, onnear }: SalleOptions) {
 			else cartes.place(set.blackjack.mat, 1.25);
 			cartes.show(joueur, banque, cachee);
 		},
-		/** The desk opens once the visitor can pay: the grille lifts and the Gardien shows itself. */
+		/** The grille lifts once the visitor can pay; the front of the desk says the price. */
 		guichet: ambiance.guichet,
 		pay,
 		stake,

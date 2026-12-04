@@ -33,6 +33,7 @@
 	function key(e: KeyboardEvent) {
 		const k = touche(e, partie.pause);
 		if (k === 'go') tirerLevier();
+		else if (k === 'c' && !partie.busy) partie.demander('machine');
 		else if (k === 'arrowleft' || k === 'arrowright') partie.changer(k === 'arrowleft' ? -1 : 1);
 		else return;
 		e.preventDefault();
@@ -44,5 +45,6 @@
 <p class="etat" aria-live="polite">{etat}</p>
 <div class="barre">
 	<Mise {partie} />
+	<button class="label-btn" disabled={partie.busy} onclick={() => partie.demander('machine')}><kbd>C</kbd> Conseil de l'IA</button>
 	<button class="label-btn accent" disabled={partie.busy} onclick={tirerLevier}><kbd>Espace</kbd> Tirer le levier</button>
 </div>

@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { animal } from './animaux.ts';
+import { dos } from './cartes.ts';
+import { souder } from './fusion.ts';
+import { personne } from './personnages.ts';
 import { ANIMAUX } from './course.ts';
 import { BLOCK, BRASS, FELT, NEON, PAPER, block, glow, inked, matte, sign } from './matiere.ts';
 import { ORDER, couleur } from './roue.ts';
@@ -40,7 +43,10 @@ export function roulette() {
 	const hub = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.42, 24), matte(BRASS));
 	hub.position.y = 0.26;
 	pockets.userData.part = 'case';
-	hub.userData.part = 'lancer';
+	// The hub and its four arms: one thing to click, and one thing to draw.
+	const spinner = new THREE.Group();
+	spinner.userData.part = 'lancer';
+	spinner.add(hub);
 
 	// Each number is written on its pocket, feet toward the hub, as on a real wheel.
 	const SIZE = 1024;
@@ -73,7 +79,7 @@ export function roulette() {
 	numbers.rotation.x = -Math.PI / 2;
 	numbers.position.y = 0.135;
 	numbers.raycast = () => {};
-	wheel.add(disc, pockets, hub, numbers);
+	wheel.add(disc, pockets, spinner, numbers);
 	const brass = matte(BRASS);
 	const band = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.035, 8, 72), brass);
 	band.rotation.x = Math.PI / 2;
@@ -85,9 +91,9 @@ export function roulette() {
 		arm.position.set(Math.cos((i * Math.PI) / 2) * 0.3, 0.3, -Math.sin((i * Math.PI) / 2) * 0.3);
 		const tip = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), brass);
 		tip.position.set(Math.cos((i * Math.PI) / 2) * 0.55, 0.3, -Math.sin((i * Math.PI) / 2) * 0.55);
-		arm.userData.part = tip.userData.part = 'lancer';
-		wheel.add(arm, tip);
+		spinner.add(arm, tip);
 	}
+	souder(spinner);
 
 	const ball = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), glow(PAPER, 1.5));
 	ball.position.set(1.45, 1.1, 0);
@@ -173,13 +179,15 @@ export function machine() {
 	});
 	const dim = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false });
 	for (const y of [1.89, 1.31]) g.add(Object.assign(block(1.16, 0.29, 0.002, 0, y, 0.53, dim), { raycast: () => {} }));
+	const pointer = glow(BRASS, 1.6);
 	for (const x of [-0.61, 0.61]) {
-		const mark = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.07, 3), glow(BRASS, 1.6));
+		const mark = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.07, 3), pointer);
 		mark.rotation.z = x < 0 ? -Math.PI / 2 : Math.PI / 2;
 		mark.position.set(x, 1.6, 0.535);
 		g.add(mark);
 	}
-	for (const [w, h, x, y] of [[1.34, 0.04, 0, 2.07], [1.34, 0.04, 0, 1.13], [0.04, 0.94, -0.67, 1.6], [0.04, 0.94, 0.67, 1.6]]) g.add(block(w, h, 0.04, x, y, 0.52, glow(NEON)));
+	const neon = glow(NEON);
+	for (const [w, h, x, y] of [[1.34, 0.04, 0, 2.07], [1.34, 0.04, 0, 1.13], [0.04, 0.94, -0.67, 1.6], [0.04, 0.94, 0.67, 1.6]]) g.add(block(w, h, 0.04, x, y, 0.52, neon));
 	// The lever pivots at its foot.
 	const arm = new THREE.Group();
 	arm.position.set(0.86, 1.2, 0.2);
@@ -190,6 +198,7 @@ export function machine() {
 	arm.add(lever, knob);
 	arm.userData.part = 'levier';
 	g.add(arm);
+	souder(g);
 	return { g, reels, arm };
 }
 
@@ -200,7 +209,8 @@ export function course() {
 	const line = block(1.5, 0.03, 0.06, 0, 0.72, -2.9, glow(NEON));
 	line.userData.part = 'depart';
 	g.add(inked(block(1.5, 0.7, 6.2, 0, 0.35, 0)), block(1.44, 0.008, 6.14, 0, 0.704, 0, matte(FELT)), line);
-	for (const x of [-LANE, 0, LANE]) g.add(block(0.02, 0.01, 6.2, x, 0.712, 0, glow(PAPER, 0.6)));
+	const chalk = glow(PAPER, 0.6);
+	for (const x of [-LANE, 0, LANE]) g.add(block(0.02, 0.01, 6.2, x, 0.712, 0, chalk));
 	const brass = matte(BRASS);
 	for (const x of [-0.73, 0.73]) {
 		g.add(block(0.03, 0.03, 6.2, x, 0.82, 0, brass), block(0.07, 1.95, 0.07, x * 1.12, 0.975, -2.9, brass));
@@ -242,6 +252,8 @@ export function course() {
 	arrow.raycast = () => {};
 	const mark = { hover: ring(PAPER, 1.4), chosen: ring(BRASS, 2.4), arrow };
 	g.add(mark.hover, mark.chosen, arrow);
+	// The track never moves; the runners, the markers and the starting line are parts of their own and stay so.
+	souder(g);
 	return { g, runners, mark };
 }
 
@@ -262,11 +274,30 @@ export function blackjack() {
 	arc.rotation.copy(felt.rotation);
 	arc.position.y = 0.925;
 	arc.raycast = () => {};
-	// The shoe the cards come from: a click on it deals.
-	const shoe = inked(block(0.3, 0.16, 0.42, 1, 1, 0.3, matte(0x141413)));
-	shoe.userData.part = 'sabot';
+	// The deck the cards come from, a little untidy as a deck in use is: a click on it deals.
+	const deck = new THREE.Group();
+	deck.position.set(1, 0.925, 0.3);
+	deck.userData.part = 'sabot';
+	const slab = new THREE.BoxGeometry(0.25, 0.011, 0.35);
+	for (let i = 0; i < 9; i++) {
+		const m = new THREE.Mesh(slab, matte(PAPER));
+		m.position.set(Math.sin(i * 2.3) * 0.006, 0.007 + i * 0.014, Math.cos(i * 1.7) * 0.006);
+		m.rotation.y = Math.sin(i * 1.9) * 0.04;
+		deck.add(m);
+	}
+	const topCard = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.35), new THREE.MeshBasicMaterial({ map: dos() }));
+	topCard.rotation.x = -Math.PI / 2;
+	topCard.rotation.z = Math.sin(8 * 1.9) * 0.04;
+	topCard.position.set(Math.sin(8 * 2.3) * 0.006, 0.126, Math.cos(8 * 1.7) * 0.006);
+	deck.add(topCard);
+	souder(deck);
+	// The croupier holds the bank: it stands between the table and the wall, flat as a paper figure, the cards within reach.
+	const croupier = personne('croupier');
+	croupier.g.position.set(0, 0.2, -0.07);
+	croupier.g.scale.set(1.15, 1.15, 0.6);
 	const mat = new THREE.Group();
 	mat.position.set(0, 0.93, 0.62);
-	g.add(foot, top, felt, arc, shoe, mat);
-	return { g, mat };
+	g.add(foot, top, felt, arc, deck, croupier.g, mat);
+	souder(g, [croupier.g, mat]);
+	return { g, mat, croupier };
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { ANIMAUX } from './course.ts';
+import { souder } from './fusion.ts';
 import { PAPER, matte } from './matiere.ts';
 
 const BLACK = 0x0b0b0b;
@@ -23,8 +24,12 @@ function dossard(n: number, w: number, h: number, d: number, y: number, z = 0) {
 	document.fonts.load('600 50px "IBM Plex Mono"').then(draw);
 	const face = new THREE.MeshBasicMaterial({ map: texture });
 	const plain = matte(PAPER);
-	// Box faces: +x, −x, +y, −y, +z, −z.
-	const cloth = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [face, face, face, plain, plain, plain]);
+	// Box faces: +x, −x, +y, −y, +z, −z. The three numbered ones, then the three plain ones: two draws, not six.
+	const box = new THREE.BoxGeometry(w, h, d);
+	box.clearGroups();
+	box.addGroup(0, 18, 0);
+	box.addGroup(18, 18, 1);
+	const cloth = new THREE.Mesh(box, [face, plain]);
 	cloth.position.set(0, y, z);
 	return cloth;
 }
@@ -134,6 +139,9 @@ export function animal(id: (typeof ANIMAUX)[number]['id'], n: number) {
 		g.add(dossard(n, 0.02, 0.1, 0.1, 0.27));
 		height = 0.42;
 	}
+	// Only the legs move inside an animal: the rest of it is drawn as one piece per colour.
+	for (const hip of legs) souder(hip);
+	souder(g, legs);
 	g.scale.setScalar(1.5);
 	// The track runs toward −z.
 	g.rotation.y = Math.PI;

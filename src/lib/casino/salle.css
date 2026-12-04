@@ -55,6 +55,35 @@
 		font-weight: 400;
 		color: var(--brass);
 	}
+	/* What the AI says, at any table: set apart from the result by its brass rule, and by the italic of a voice. */
+	.avis {
+		align-self: center;
+		max-width: 44rem;
+		padding: 0.4rem 0.8rem;
+		border-left: 3px solid var(--brass);
+		background: rgb(20 20 19 / 0.9);
+		font-style: italic;
+	}
+	.avis[hidden] {
+		display: none;
+	}
+	/* Scrollbars in the room's one accent, thin, on ink: the mat on a phone, a long rules sheet, a list of bets. */
+	&,
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: var(--vermilion) rgb(245 240 230 / 0.08);
+	}
+	::-webkit-scrollbar {
+		width: 8px;
+		height: 8px;
+	}
+	::-webkit-scrollbar-track {
+		background: rgb(245 240 230 / 0.08);
+	}
+	::-webkit-scrollbar-thumb {
+		background: var(--vermilion);
+		border-radius: 4px;
+	}
 	.label-btn.accent strong {
 		color: inherit;
 	}
@@ -74,4 +103,16 @@
 			display: none;
 		}
 	}
+}
+
+/* The page that holds the room wears the same scrollbar. */
+html:has(.salle) {
+	scrollbar-width: thin;
+	scrollbar-color: #f0564a #141413;
+}
+
+/* The mouse is asked for and the browser has not handed it over yet: the page hides the cursor meanwhile, as the browser will. */
+html.souris-prise,
+html.souris-prise * {
+	cursor: none !important;
 }

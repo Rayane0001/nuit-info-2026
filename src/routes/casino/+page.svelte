@@ -11,7 +11,7 @@
 	import JeuMachine from '#lib/casino/JeuMachine.svelte';
 	import JeuRoulette from '#lib/casino/JeuRoulette.svelte';
 	import Manette from '#lib/casino/Manette.svelte';
-	import { PRIX, Partie, START } from '#lib/casino/partie.svelte.ts';
+	import { DEFIS, Partie, START } from '#lib/casino/partie.svelte.ts';
 	import type { Hit, Lieu, Spot, Vue } from '#lib/casino/plan.ts';
 	import { RACHAT_KEY, souvenir } from '#lib/casino/rachat.ts';
 	import Regles, { type Jeu } from '#lib/casino/Regles.svelte';
@@ -27,8 +27,9 @@
 	const VUES: Record<Vue, string> = { premiere: '1re personne', troisieme: '3e personne', ensemble: "Vue d'ensemble" };
 	const asked = Number(page.url.searchParams.get('donne'));
 	const partie = new Partie();
-	/** The memory of the museum this deal plays for. */
-	const but = $derived(souvenir(partie.seed));
+	/** The memory of the museum the next duel plays for, and the one the last duel bought back. */
+	const but = $derived(souvenir(partie.seed, Math.min(partie.gagnes, DEFIS.length - 1)));
+	const acquis = $derived(souvenir(partie.seed, Math.max(0, partie.gagnes - 1)));
 
 	let Scene = $state.raw<Component<SceneProps> | null>(null);
 	let webgl = $state<'attente' | 'ok' | 'absent'>('attente');
@@ -45,15 +46,15 @@
 	/** The rules on screen, and the games whose rules were already shown once. */
 	let regles = $state<Jeu | null>(null);
 	const lues = new Set<Jeu>();
-	/** The memory is bought back and the visitor chose to keep playing. */
-	let suite = $state(false);
+	/** Memories bought back whose card the visitor has already read: they chose to keep playing. */
+	let vus = $state(0);
 	/** Heights of the picture and of the table's buttons over its foot. */
 	let haut = $state(0);
 	let pied = $state(0);
 	/** The four walking keys as this keyboard prints them. */
 	let keys = $state('ZQSD / WASD');
 	const roaming = $derived(spot === 'entree');
-	const fin = $derived(partie.rachete && !suite);
+	const fin = $derived(partie.gagnes > vus);
 	const carton = $derived((roaming && !entered) || fin || partie.ruine);
 	/** Walking in first or third person: the room takes the mouse, so looking around needs no click. */
 	const libre = $derived(roaming && !carton && webgl === 'ok' && vue !== 'ensemble');
@@ -80,14 +81,18 @@
 	// What the room gives back to the museum: a stamp for having played, and on the ticket the memory bought back.
 	$effect(() => {
 		if (partie.coups) passport.stamp('hasards');
-		if (!partie.rachete) return;
+		if (!partie.gagnes) return;
 		localStorage.setItem(PASTILLE_KEY, '1');
-		localStorage.setItem(RACHAT_KEY, but.id);
+		// The ticket of the corridor carries the first memory bought back; the others hang in the room.
+		localStorage.setItem(RACHAT_KEY, souvenir(partie.seed).id);
 	});
-	$effect(() => partie.salle?.souvenir(but, partie.rachete));
-	// The desk opens when the visitor can pay, and stays open while they sit at it.
-	$effect(() => partie.salle?.guichet((partie.pret || spot === 'coffre') && !partie.rachete));
+	// Five frames on the walls: the three memories the Gardien keeps, with their price, and two that never left the museum.
+	$effect(() => partie.salle?.souvenirs([0, 1, 2, 3, 4].map((rang) => ({ ...souvenir(partie.seed, rang), prix: DEFIS[rang]?.prix })), partie.gagnes));
+	// The Gardien is always at its desk: the grille lifts when the visitor can pay the price written on its front.
+	$effect(() => partie.salle?.guichet(partie.pret, partie.fini ? 'MERCI' : `${partie.defi.prix} JETONS`));
 	$effect(() => void (partie.pause = regles !== null));
+	// The orb pulses while the AI has something to say.
+	$effect(() => void partie.salle?.talk(partie.avis !== ''));
 	// The camera is told how much of the picture the table's buttons cover, and keeps the table above them.
 	$effect(() => partie.salle?.covered(roaming || carton || !haut ? 0 : pied / haut));
 
@@ -99,7 +104,6 @@
 
 	function go(next: Jeu) {
 		if (partie.busy) return;
-		if (next === 'coffre' && !partie.pret) return void (partie.said = `Le guichet du Gardien ouvre à ${PRIX} jetons.`);
 		entered = guided = true;
 		spot = next;
 		partie.salle?.goTo(next);
@@ -153,7 +157,7 @@
 	}
 
 	function again() {
-		suite = false;
+		vus = 0;
 		partie.deal();
 	}
 
@@ -182,12 +186,18 @@
 				{#if !roaming && !carton}
 					<!-- Leaving and the rules sit with the way out, at the top: the foot of the picture is left to the game. -->
 					<button class="label-btn" disabled={partie.busy} onclick={leave}>{#if !tactile}<kbd>Échap</kbd>{/if} Quitter <span class="long">la table</span></button>
-					<button class="label-btn" onclick={() => (regles = spot as Jeu)}>{#if !tactile}<kbd>R</kbd>{/if} Règles</button>
+					<!-- Clicked with the mouse, the button lets the focus go first: the window of rules, once closed, must not hand it back, or Espace would open the rules again instead of playing. -->
+					<button
+						class="label-btn"
+						onclick={(e) => {
+							if (e.detail) e.currentTarget.blur();
+							regles = spot as Jeu;
+						}}>{#if !tactile}<kbd>R</kbd>{/if} Règles</button>
 				{/if}
 				<a class="label-btn marche" href="/">← Couloir</a>
 				<button class="label-btn" aria-pressed={sound.on} onclick={() => sound.toggle()}>Son</button>
 				{#if webgl === 'ok'}
-					<button class="label-btn marche" onclick={cycle} aria-label="Changer de vue, touche V. Vue actuelle : {VUES[vue]}">{VUES[vue]}</button>
+					<button class="label-btn marche" onclick={cycle} aria-label="Changer de vue, touche V. Vue actuelle : {VUES[vue]}">{#if !tactile}<kbd>V</kbd>{/if} {VUES[vue]}</button>
 				{/if}
 			</p>
 		</div>
@@ -197,12 +207,17 @@
 		<div class="calque" class:voile={carton}>
 			{#if fin}
 				<section class="carton" aria-labelledby="fin-title">
-					<p class="mono kicker">{but.inv} · {but.year}</p>
+					<p class="mono kicker">{acquis.inv} · {acquis.year}</p>
 					<h2 id="fin-title">Souvenir racheté.</h2>
-					<p><span class="dot"></span> « {but.title} » est à vous. Il est inscrit sur votre billet, dans le couloir, avec une pastille d'honneur.</p>
+					<p><span class="dot"></span> « {acquis.title} » est à vous. {partie.gagnes === 1 ? "Il est inscrit sur votre billet, dans le couloir, avec une pastille d'honneur." : 'Son cadre est tamponné « racheté » au mur de la salle.'}</p>
+					{#if partie.fini}
+						<p>Les {DEFIS.length} souvenirs sont rachetés : le Gardien n'a plus rien à garder.</p>
+					{:else}
+						<p>Le Gardien en garde encore {DEFIS.length - partie.gagnes}. Le suivant, « {but.title} », se joue à {partie.defi.prix} jetons, en {partie.defi.manches} manches gagnantes.</p>
+					{/if}
 					<div class="actions">
 						<a class="label-btn accent" href="/">Retour au couloir</a>
-						<button class="label-btn" onclick={() => (suite = true)}>Continuer à jouer</button>
+						<button class="label-btn" onclick={() => (vus = partie.gagnes)}>{partie.fini ? 'Continuer à jouer' : `Viser ${partie.defi.prix} jetons`}</button>
 						<button class="label-btn" onclick={again}>Nouvelle donne</button>
 					</div>
 				</section>
@@ -223,21 +238,24 @@
 					{#if tactile && webgl === 'ok'}<Manette onsteer={(strafe, forward) => partie.salle?.steer(strafe, forward)} />{/if}
 					<div class="centre">
 						{#if near}
-							<button class="label-btn accent invite" onclick={use}>{#if !tactile}<kbd>E</kbd>{/if} {near === 'porte' ? LIEUX.porte : near === 'coffre' ? (partie.pret ? 'Défier le Gardien' : `Le Gardien : revenez avec ${PRIX} jetons`) : `Jouer : ${LIEUX[near]}`}</button>
+							<button class="label-btn accent invite" onclick={use}>{#if !tactile}<kbd>E</kbd>{/if} {near === 'porte' ? LIEUX.porte : near === 'coffre' ? (partie.pret ? 'Défier le Gardien' : partie.fini ? 'Saluer le Gardien' : `Parler au Gardien : ${partie.defi.prix} jetons`) : `Jouer : ${LIEUX[near]}`}</button>
 						{:else if webgl === 'ok' && !tactile && !locked && vue !== 'ensemble'}
-							<p class="mono aide">Cliquez pour regarder à la souris.</p>
+							<p class="mono aide">Cliquez dans la salle pour reprendre la souris. Sans elle : glissez pour regarder.</p>
 						{:else if webgl === 'ok' && !guided}
 							<p class="mono aide">{tactile ? 'Marchez vers une table, ou touchez-la.' : `Marchez vers une table : ${keys} ou flèches.`}</p>
+						{:else if locked}
+							<p class="mono aide">Échap libère la souris · V change de vue</p>
 						{/if}
 						<nav class="tables" aria-label="Aller à une table">
 							{#each TABLES as t (t)}
-								<button class="label-btn" disabled={t === 'coffre' && !partie.pret} onclick={() => go(t)}>{LIEUX[t]}{#if t === 'coffre' && !partie.pret}<span class="sr-only"> : ouvre à {PRIX} jetons</span>{/if}</button>
+								<button class="label-btn" onclick={() => go(t)}>{LIEUX[t]}{#if t === 'coffre' && !partie.fini}<span class="sr-only"> : duel à {partie.defi.prix} jetons</span>{/if}</button>
 							{/each}
 						</nav>
 					</div>
 				</div>
 			{:else}
 				<section class="jeu" aria-label={LIEUX[spot as Jeu]} bind:clientHeight={pied}>
+					<p class="avis" aria-live="polite" hidden={!partie.avis}>{partie.avis}</p>
 					{#key partie.seed}
 						{#if spot === 'roulette'}
 							<JeuRoulette {partie} />

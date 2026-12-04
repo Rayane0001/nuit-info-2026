@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { PRIX, type Partie } from './partie.svelte.ts';
+	import { DEFIS, type Partie } from './partie.svelte.ts';
 
 	let { partie }: { partie: Partie } = $props();
 </script>
@@ -8,9 +8,12 @@
 	<span class="mono">Vos jetons</span>
 	<span class="total">
 		{#key partie.shown}<strong>{partie.shown}</strong>{/key}
-		<span class="mono">/ {PRIX}</span>
+		<span class="mono">/ {partie.defi.prix}</span>
+		<!-- What the last coup cost, beside the pile it left. -->
+		{#if partie.perte}{#key partie.perte.n}<span class="mono moins">−{partie.perte.montant}</span>{/key}{/if}
 	</span>
-	<span class="jauge" aria-hidden="true"><span style:--w="{Math.min(1, partie.shown / PRIX) * 100}%"></span></span>
+	<span class="jauge" aria-hidden="true"><span style:--w="{Math.min(1, partie.shown / partie.defi.prix) * 100}%"></span></span>
+	{#if partie.gagnes}<span class="mono rachetes">Souvenirs rachetés : {partie.gagnes} sur {DEFIS.length}</span>{/if}
 	{#if partie.serie >= 2}{#key partie.serie}<span class="mono serie">Série de {partie.serie} gains</span>{/key}{/if}
 </p>
 
@@ -24,6 +27,18 @@
 		display: flex;
 		align-items: baseline;
 		gap: 0.5rem;
+	}
+	.moins {
+		color: var(--vermilion);
+		animation: moins 2.4s ease-out both;
+	}
+	@keyframes moins {
+		70% {
+			opacity: 1;
+		}
+		to {
+			opacity: 0;
+		}
 	}
 	.compteur strong {
 		font-family: var(--mono);
@@ -54,6 +69,10 @@
 		height: 100%;
 		background: var(--brass);
 		transition: width 0.3s;
+	}
+	.rachetes {
+		margin-top: 0.3rem;
+		color: var(--brass);
 	}
 	.serie {
 		margin-top: 0.3rem;

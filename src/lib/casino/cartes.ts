@@ -16,11 +16,10 @@ function texture(draw: (c: CanvasRenderingContext2D) => void) {
 	return map;
 }
 
-/** Playing cards lying on a table: the visitor's row in front, the bank's behind, each new card sliding in from the shoe. */
-export function createCartes(reduced: boolean) {
-	const g = new THREE.Group();
-	const faces = new Map<string, THREE.Texture>();
-	const back = texture((c) => {
+let back: THREE.Texture | undefined;
+/** The back every card shares, in the hands and on top of the deck: baize red under a brass lattice. */
+export const dos = () =>
+	(back ??= texture((c) => {
 		c.fillStyle = '#6a211b';
 		c.fillRect(0, 0, 160, 224);
 		c.strokeStyle = '#c9a85a';
@@ -35,7 +34,13 @@ export function createCartes(reduced: boolean) {
 		}
 		c.lineWidth = 10;
 		c.strokeRect(5, 5, 150, 214);
-	});
+	}));
+
+/** Playing cards lying on a table: the visitor's row in front, the bank's behind, each new card sliding in from the deck. */
+export function createCartes(reduced: boolean) {
+	const g = new THREE.Group();
+	const faces = new Map<string, THREE.Texture>();
+	const back = dos();
 	const face = (card: Carte) => {
 		const key = `${card.rang}-${card.enseigne}`;
 		if (!faces.has(key))
@@ -60,7 +65,8 @@ export function createCartes(reduced: boolean) {
 	};
 
 	const geometry = new THREE.PlaneGeometry(W, H);
-	const shoe = new THREE.Vector3(1, 0.3, -0.3);
+	// The top of the deck, on the blackjack table.
+	const shoe = new THREE.Vector3(0.8, 0.1, -0.26);
 	const cards = Array.from({ length: ROW * 2 }, () => {
 		const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: back }));
 		mesh.rotation.x = -Math.PI / 2;

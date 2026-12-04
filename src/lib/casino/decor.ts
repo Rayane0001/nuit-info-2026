@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { BRASS, FLOOR, LAMP, NEON, PAPER, WALL, block, glow, inked, matte, sign } from './matiere.ts';
+import { souder } from './fusion.ts';
+import { FLOOR, LAMP, NEON, PAPER, WALL, block, glow, inked, matte, sign } from './matiere.ts';
 import { blackjack, course, machine, roulette } from './meubles.ts';
 
 export * from './matiere.ts';
@@ -18,7 +19,8 @@ function room() {
 	g.add(floor, inked(block(0.2, 4, 12.2, -6.1, 2, -0.1, matte(WALL))), inked(block(12, 4, 0.2, 0, 2, -6.1, matte(WALL))), door, spill);
 
 	// A line of neon where each wall meets the floor.
-	g.add(block(12, 0.05, 0.05, 0, 0.05, -5.96, glow(NEON, 1.5)), block(0.05, 0.05, 12, -5.96, 0.05, 0, glow(NEON, 1.5)));
+	const neon = glow(NEON, 1.5);
+	g.add(block(12, 0.05, 0.05, 0, 0.05, -5.96, neon), block(0.05, 0.05, 12, -5.96, 0.05, 0, neon));
 
 	g.add(new THREE.AmbientLight(0xfff0dc, 1.5));
 	const key = new THREE.DirectionalLight(LAMP, 1.5);
@@ -40,20 +42,20 @@ function room() {
 	beams.position.y = 3.99;
 	Object.assign(beams.material, { transparent: true, opacity: 0.07 });
 	shell.add(ceiling, beams, inked(block(0.2, 4, 12.2, 6.1, 2, 0.1, matte(WALL))), inked(block(12.4, 4, 0.2, 0, 2, 6.1, matte(WALL))));
-	shell.add(block(12, 0.05, 0.05, 0, 0.05, 5.96, glow(NEON, 1.5)), block(0.05, 0.05, 12, 5.96, 0.05, 0, glow(NEON, 1.5)));
+	shell.add(block(12, 0.05, 0.05, 0, 0.05, 5.96, neon), block(0.05, 0.05, 12, 5.96, 0.05, 0, neon));
 	const lamp = new THREE.CircleGeometry(0.3, 24);
+	const lit = glow(LAMP, 1.2);
 	for (const x of [-3.6, 0, 3.6]) {
 		for (const z of [-3.6, 0, 3.6]) {
-			const m = new THREE.Mesh(lamp, glow(LAMP, 1.2));
+			const m = new THREE.Mesh(lamp, lit);
 			m.rotation.x = Math.PI / 2;
 			m.position.set(x, 3.97, z);
 			shell.add(m);
 		}
 	}
-	// The museum's frames, hung empty on the two near walls, each over its brass plate.
-	for (const z of [-3.4, -1.2, 3.4]) shell.add(inked(block(0.05, 1.2, 0.9, 5.97, 1.8, z, matte(0x1f1d1b))), block(0.03, 0.09, 0.4, 5.97, 1.02, z, matte(BRASS)));
-	for (const x of [-3.5, 3.5]) shell.add(inked(block(0.9, 1.2, 0.05, x, 1.8, 5.97, matte(0x1f1d1b))), block(0.4, 0.09, 0.03, x, 1.02, 5.97, matte(BRASS)));
 	g.add(shell);
+	// The shell is joined later, once the lamps and the frames hang in it.
+	souder(g, [shell, floor, door]);
 	return { g, shell, door, floor };
 }
 

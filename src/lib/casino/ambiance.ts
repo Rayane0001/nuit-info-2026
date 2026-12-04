@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { BRASS, LAMP, PAPER, block, glow, inked, matte, sign, type decor } from './decor.ts';
+import { souder } from './fusion.ts';
+import { personne } from './personnages.ts';
 import { SPOTS, type Vue } from './plan.ts';
-
-/** What a frame of the room says about the memory the deal plays for. */
-export type Cartel = { inv: string; year: number; title: string };
+import { tableaux } from './tableaux.ts';
 
 /** Pixels per metre on the floor's drawing: the room is 12 m wide. */
 const M = 2048 / 12;
@@ -102,8 +102,8 @@ export function createAmbiance(set: ReturnType<typeof decor>, reduced: boolean, 
 	mirror.raycast = () => {};
 	root.add(mirror);
 
-	const flat = (map: THREE.Texture, w: number, d: number, x: number, z: number, extra: THREE.MeshBasicMaterialParameters = {}) => {
-		const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, ...extra }));
+	const flat = (material: THREE.Material, w: number, d: number, x: number, z: number) => {
+		const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), material);
 		m.rotation.x = -Math.PI / 2;
 		m.position.set(x, 0.02, z);
 		m.renderOrder = 2;
@@ -111,12 +111,15 @@ export function createAmbiance(set: ReturnType<typeof decor>, reduced: boolean, 
 		return m;
 	};
 	// Each table sits in its own shadow instead of floating on the tiles.
-	const shadow = stain('0, 0, 0', 0.75);
-	root.add(flat(shadow, 5.2, 5.2, 1.3, 1.3), flat(shadow, 3.2, 2.6, 2.4, -4.8), flat(shadow, 3, 8, -4.8, -1.5), flat(shadow, 2, 3.6, 5.3, 1.1), flat(shadow, 4.2, 3, -1.5, -4.9));
+	const shadow = new THREE.MeshBasicMaterial({ map: stain('0, 0, 0', 0.75), transparent: true, depthWrite: false });
+	// What never moves outside the shell: these shadows, then the panelling.
+	const still = new THREE.Group();
+	still.add(flat(shadow, 5.2, 5.2, 1.3, 1.3), flat(shadow, 3.2, 2.6, 2.4, -4.8), flat(shadow, 3, 8, -4.8, -1.5), flat(shadow, 2, 3.6, 5.3, 1.1), flat(shadow, 4.2, 3, -1.5, -4.9));
 
 	// Seen from inside only: pools of light under the ceiling lamps, shafts and hanging lamps over the tables, dust in the air.
 	const pool = stain('255, 255, 255', 1);
-	for (const x of [-3.6, 0, 3.6]) for (const z of [-3.6, 0, 3.6]) shell.add(flat(pool, 4.2, 4.2, x, z, { color: LAMP, opacity: 0.09, blending: THREE.AdditiveBlending }));
+	const pooled = new THREE.MeshBasicMaterial({ map: pool, transparent: true, depthWrite: false, color: LAMP, opacity: 0.09, blending: THREE.AdditiveBlending });
+	for (const x of [-3.6, 0, 3.6]) for (const z of [-3.6, 0, 3.6]) shell.add(flat(pooled, 4.2, 4.2, x, z));
 	const fall = texture(64, (c) => {
 		const fade = c.createLinearGradient(0, 0, 0, 64);
 		fade.addColorStop(0, 'rgba(255, 255, 255, 1)');
@@ -126,13 +129,15 @@ export function createAmbiance(set: ReturnType<typeof decor>, reduced: boolean, 
 	});
 	// Unlit: a lamp shade right under a neon light would burn out and bloom.
 	const shade = new THREE.MeshBasicMaterial({ color: 0x8a7440, side: THREE.DoubleSide });
+	const beam = new THREE.MeshBasicMaterial({ map: fall, color: LAMP, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+	const lit = glow(LAMP, 1.2);
 	for (const [x, z, spread] of [[1.3, 1.3, 1.9], [2.4, -4.3, 0.9], [-4.7, -3.3, 1.1], [-4.7, 0.3, 1.1], [-1.5, -4.8, 1.4]]) {
-		const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.3, spread, 2.9, 40, 1, true), new THREE.MeshBasicMaterial({ map: fall, color: LAMP, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+		const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.3, spread, 2.9, 40, 1, true), beam);
 		shaft.position.set(x, 1.55, z);
 		shaft.raycast = () => {};
 		const hood = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.3, 28, 1, true), shade);
 		hood.position.set(x, 3.15, z);
-		const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.26, 24), glow(LAMP, 1.2));
+		const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.26, 24), lit);
 		bulb.rotation.x = Math.PI / 2;
 		bulb.position.set(x, 3.01, z);
 		const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.7, 6), shade);
@@ -156,43 +161,9 @@ export function createAmbiance(set: ReturnType<typeof decor>, reduced: boolean, 
 		return { m, y: y + above };
 	});
 
-	// The frame the deal plays for: the memory's label hangs in it, dim until the debt is paid.
-	const label = Object.assign(document.createElement('canvas'), { width: 384, height: 512 });
-	const labelMap = new THREE.CanvasTexture(label);
-	labelMap.colorSpace = THREE.SRGBColorSpace;
-	const picture = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.07), new THREE.MeshBasicMaterial({ map: labelMap, toneMapped: false }));
-	picture.position.set(5.935, 1.8, -1.2);
-	picture.rotation.y = -Math.PI / 2;
-	picture.raycast = () => {};
-	shell.add(picture);
-	function frame(cartel: Cartel, paid: boolean) {
-		const c = label.getContext('2d')!;
-		const mono = (px: number) => `400 ${px}px "IBM Plex Mono", ui-monospace, monospace`;
-		c.fillStyle = '#141413';
-		c.fillRect(0, 0, 384, 512);
-		c.textAlign = 'center';
-		c.fillStyle = paid ? '#f5f0e6' : '#8f8a80';
-		c.font = mono(24);
-		c.fillText(cartel.inv, 192, 62);
-		c.font = mono(112);
-		c.fillText(String(cartel.year), 192, 196);
-		c.font = '400 28px Georgia, "Times New Roman", serif';
-		let [line, y] = ['', 262];
-		for (const word of cartel.title.split(' ')) {
-			if (line && c.measureText(`${line} ${word}`).width > 320) {
-				c.fillText(line, 192, y);
-				[line, y] = ['', y + 36];
-			}
-			line = line ? `${line} ${word}` : word;
-		}
-		c.fillText(line, 192, y);
-		c.font = mono(24);
-		c.fillStyle = paid ? '#f0564a' : '#8f8a80';
-		c.fillText(paid ? '● RACHETÉ' : 'À RACHETER', 192, 468);
-		labelMap.needsUpdate = true;
-		// Paid, the label is the brightest thing on its wall.
-		(picture.material as THREE.MeshBasicMaterial).color.setScalar(paid ? 1.2 : 0.8);
-	}
+	// The museum's frames: the memories the Gardien keeps, and two that never left the museum.
+	const murs = tableaux();
+	shell.add(murs.g);
 
 	let time = 0;
 	function update(dt: number, seated: boolean) {
@@ -202,7 +173,7 @@ export function createAmbiance(set: ReturnType<typeof decor>, reduced: boolean, 
 			m.position.y = y + Math.sin(time * 2 + i * 2) * 0.07;
 			m.rotation.y = time * 1.2 + i;
 		});
-		gardien.position.y = 1.95 + Math.sin(time * 1.4) * 0.05;
+		gardien.g.position.y = 0.28 + Math.sin(time * 1.4) * 0.012;
 		seeds.forEach(([x, y, z, phase], i) => {
 			motes[i * 3] = x + Math.sin(time * 0.11 + phase) * 0.5;
 			motes[i * 3 + 1] = y + Math.sin(time * 0.17 + phase * 2) * 0.3;
@@ -218,9 +189,12 @@ export function createAmbiance(set: ReturnType<typeof decor>, reduced: boolean, 
 	for (const [from, to] of [[-6, 2.7], [4.5, 6]]) far.push(inked(block(0.06, 0.9, to - from, -5.97, 0.45, (from + to) / 2, panel)), block(0.09, 0.04, to - from, -5.96, 0.92, (from + to) / 2, rail));
 	for (const z of [2.74, 4.46]) far.push(block(0.1, 2.9, 0.1, -5.95, 1.45, z, rail));
 	far.push(block(0.1, 0.1, 1.82, -5.95, 2.9, 3.6, rail));
-	root.add(...far);
+	still.add(...far);
+	souder(still);
+	root.add(still);
 	shell.add(inked(block(0.06, 0.9, 12, 5.97, 0.45, 0, panel)), block(0.09, 0.04, 12, 5.96, 0.92, 0, rail), inked(block(12, 0.9, 0.06, 0, 0.45, 5.97, panel)), block(12, 0.04, 0.09, 0, 0.92, 5.96, rail));
-	for (const [w, d, x, z] of [[12, 0.05, 0, -5.96], [12, 0.05, 0, 5.96], [0.05, 12, -5.96, 0], [0.05, 12, 5.96, 0]]) shell.add(block(w, 0.05, d, x, 3.9, z, glow(BRASS, 1.1)));
+	const cove = glow(BRASS, 1.1);
+	for (const [w, d, x, z] of [[12, 0.05, 0, -5.96], [12, 0.05, 0, 5.96], [0.05, 12, -5.96, 0], [0.05, 12, 5.96, 0]]) shell.add(block(w, 0.05, d, x, 3.9, z, cove));
 
 	// The cashier's desk, shut for good: nothing is bought or cashed in this room.
 	const desk = new THREE.Group();
@@ -233,32 +207,40 @@ export function createAmbiance(set: ReturnType<typeof decor>, reduced: boolean, 
 		m.position.set(-0.2, 1.77, -1.08 + i * 0.27);
 		grille.add(m);
 	}
-	const boards = ['CAISSE FERMÉE', 'LE GARDIEN'].map((text) => {
-		const board = sign(text, 2.1);
-		board.position.set(-0.31, 2.6, 0);
-		board.rotation.y = -Math.PI / 2;
-		board.raycast = () => {};
-		return board;
-	});
-	// The Gardien: the one who keeps the memories that were not paid for. Crowned, larger than the visitor's AI, with a brass eye.
-	const gardien = new THREE.Group();
-	const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.16, 9, 1, true), new THREE.MeshBasicMaterial({ color: 0x8a7440, side: THREE.DoubleSide }));
-	crown.position.y = 0.4;
-	const iris = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), glow(BRASS, 2.2));
-	iris.position.x = -0.36;
-	gardien.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 28, 18), matte(0x0b0b0b)), new THREE.Mesh(new THREE.SphereGeometry(0.45, 28, 18), new THREE.MeshBasicMaterial({ color: BRASS, side: THREE.BackSide })), crown, iris);
-	gardien.position.set(-0.3, 1.95, 0);
+	const board = (text: string, width: number, y: number) => {
+		const b = sign(text, width);
+		b.position.set(-0.31, y, 0);
+		b.rotation.y = -Math.PI / 2;
+		b.raycast = () => {};
+		desk.add(b);
+		return b;
+	};
+	board('LE GARDIEN', 2.1, 2.6);
+	/** What the front of the desk says: the price of the duel to come. One sign per wording, made when first needed. */
+	const prices = new Map<string, THREE.Mesh>();
+	// The Gardien of the museum: the one who keeps the memories that were not paid for. It stands behind its counter, bars or not.
+	const gardien = personne('gardien');
+	gardien.g.position.set(0.02, 0.28, 0);
+	gardien.g.rotation.y = -Math.PI / 2;
+	gardien.g.scale.set(1.3, 1.3, 0.8);
+	// A strip of lamp light inside the booth: someone is in, grille down or up.
+	desk.add(block(0.04, 0.03, 1.6, 0.18, 2.4, 0, glow(LAMP, 1.4)));
 	// Where the duel's cards lie: on the counter, the visitor's row toward the room.
 	const counter = new THREE.Group();
 	counter.position.set(-0.03, 1.11, 0);
 	counter.rotation.y = -Math.PI / 2;
-	desk.add(grille, ...boards, gardien, counter);
+	desk.add(grille, gardien.g, counter);
 	root.add(desk);
-	const guichet = (open: boolean) => {
-		grille.visible = boards[0].visible = !open;
-		gardien.visible = boards[1].visible = open;
+	// Nine bars drawn as one grille; the desk as one piece of furniture; the shell as a few sheets of wall, brass and light.
+	souder(grille);
+	souder(desk, [grille, gardien.g, counter]);
+	souder(shell);
+	/** The Gardien is always at its desk; the grille lifts when the visitor can pay what the front of the desk asks. */
+	const guichet = (open: boolean, affiche: string) => {
+		grille.visible = !open;
+		if (!prices.has(affiche)) prices.set(affiche, board(affiche, 1.7, 0.62));
+		for (const [text, b] of prices) b.visible = text === affiche;
 	};
-	guichet(false);
 
 	update(0, false);
 	let frugal = false;
@@ -266,10 +248,11 @@ export function createAmbiance(set: ReturnType<typeof decor>, reduced: boolean, 
 	const show = () => (mirror.visible = dust.visible = !frugal && vue !== 'ensemble');
 	return {
 		update,
-		frame,
+		souvenirs: murs.show,
 		desk,
 		counter,
 		guichet,
+		gardien,
 		/** From above there is no ceiling to mirror, and dust would hang in front of the whole room. */
 		view(next: Vue) {
 			vue = next;

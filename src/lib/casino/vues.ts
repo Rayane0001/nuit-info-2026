@@ -32,6 +32,8 @@ export function createVues(reduced: boolean) {
 
 	const to = new THREE.Vector3();
 	let hidden = 0;
+	/** Where the over-the-shoulder camera believes the pawn is: a fraction of a second behind it. */
+	let trail: [number, number] | null = null;
 	function update(dt: number, who: Regard, spot: Spot, seated: boolean, shake: number, close: boolean, cover: number) {
 		const glide = reduced ? 1 : 1 - Math.exp(-dt * 3);
 		focus.lerp(new THREE.Vector3(...SPOTS[spot].focus), glide);
@@ -56,6 +58,10 @@ export function createVues(reduced: boolean) {
 		}
 		settled = reduced ? Number(seated) : clamp(settled + (seated ? dt : -dt) * 1.5, 0, 1);
 		const [fx, fz] = [Math.sin(who.yaw), Math.cos(who.yaw)];
+		// The camera turns with the look at once, but follows the steps with a short lag: a start or a stop is felt, not jolted.
+		const lag = reduced || !trail ? 1 : 1 - Math.exp(-dt * 9);
+		trail ??= [who.x, who.z];
+		trail = [trail[0] + (who.x - trail[0]) * lag, trail[1] + (who.z - trail[1]) * lag];
 		if (vue === 'premiere') {
 			pos.set(who.x, EYE + who.bob, who.z);
 			look.set(who.x + fx * Math.cos(who.pitch), EYE + who.bob + Math.sin(who.pitch), who.z + fz * Math.cos(who.pitch));
@@ -64,7 +70,7 @@ export function createVues(reduced: boolean) {
 			const rise = clamp(0.35 - who.pitch, 0.05, 1.25);
 			const inside = HALF - 0.3;
 			// Over the right shoulder: the pawn stands left of centre, and what is aimed at stays in sight.
-			const [sx, sz] = [who.x - fz * SHOULDER, who.z + fx * SHOULDER];
+			const [sx, sz] = [trail[0] - fz * SHOULDER, trail[1] + fx * SHOULDER];
 			look.set(sx + fx * 1.2, 1.3, sz + fz * 1.2);
 			pos.set(clamp(sx - fx * Math.cos(rise) * BEHIND, -inside, inside), Math.min(3.8, 1.3 + Math.sin(rise) * BEHIND), clamp(sz - fz * Math.cos(rise) * BEHIND, -inside, inside));
 		}

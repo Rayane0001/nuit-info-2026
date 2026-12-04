@@ -24,10 +24,10 @@ export const SPOTS: Record<Spot, Place> = {
 	roulette: { stand: [-1, 2.9], focus: [0.5, 0.9, 1.6], zoom: 1.7, top: [1.3, 1.15, 1.3], seat: { eye: [-1.5, 3.1, 3.85], look: [1, 0.5, 1.6], span: 2.3, orb: [3.1, 1.8, 0.1], pile: [-0.5, 0, -0.7] } },
 	machine: { stand: [1.5, -3.3], focus: [2.3, 1.3, -4.3], zoom: 2.2, top: [2.4, 1.7, -4.5], seat: { eye: [2.4, 1.75, -2.75], look: [2.4, 1.45, -4.6], span: 1.5, orb: [1.2, 1.85, -5.1] } },
 	course: { stand: [-3.1, -1.2], focus: [-3.9, 0.8, -1.4], zoom: 1.6, top: [-5, 0.95, -1.5], seat: { eye: [-0.6, 3.2, -1.5], look: [-5, 0.5, -1.5], span: 3.2, orb: [-3, 1, -3.5], proche: { eye: [-0.6, 2.2, -1.5], look: [-5, 1.15, -1.5], span: 2 } } },
-	// At the blackjack table the AI is the bank: it waits behind the straight edge, facing the visitor.
-	blackjack: { stand: [-1.5, -3.5], focus: [-1.5, 1, -4.6], zoom: 2, top: [-1.5, 1, -5.1], seat: { eye: [-1.5, 2.3, -2.8], look: [-1.5, 1.05, -5.05], span: 1.75, orb: [-1.5, 1.42, -5.6], pile: [-2.5, 0.93, -5.4] } },
-	// The cashier's desk, where the Gardien keeps the memory at stake.
-	coffre: { stand: [4.6, 1.1], focus: [5, 1.3, 1.1], zoom: 2.2, top: [5.6, 1.15, 1.1], seat: { eye: [2.7, 2, 1.1], look: [5.5, 1.4, 1.1], span: 1.45, orb: [4.9, 1.1, 2.9], pile: [5.5, 1.12, 2] } }
+	// At the blackjack table the croupier holds the bank behind the straight edge; the AI floats beside it and only advises.
+	blackjack: { stand: [-1.5, -3.5], focus: [-1.5, 1, -4.6], zoom: 2, top: [-1.5, 1, -5.1], seat: { eye: [-1.5, 2.3, -2.8], look: [-1.5, 1.05, -5.05], span: 1.75, orb: [-0.1, 1.4, -5.45], pile: [-2.5, 0.93, -5.4] } },
+	// The cashier's desk, where the Gardien keeps the memory at stake. The pawn stands to one side of it: in the middle, its head would hide the cards from the camera behind it.
+	coffre: { stand: [4.6, 0.2], focus: [5, 1.3, 1.1], zoom: 2.2, top: [5.6, 1.15, 1.1], seat: { eye: [2.7, 2, 1.1], look: [5.5, 1.4, 1.1], span: 1.45, orb: [4.9, 1.1, 2.9], pile: [5.5, 1.12, 2] } }
 };
 export const DOOR: [number, number] = [-5.4, 3.6];
 

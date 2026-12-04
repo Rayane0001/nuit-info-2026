@@ -31,6 +31,12 @@
 
 	const props: SceneProps = $props();
 	let canvas: HTMLCanvasElement;
+	let retake = () => {};
+	// Walking resumes (a table is left, a card is closed, the overview is left): the mouse is taken back without a click.
+	// A browser allows it when the page itself had let the mouse go, or right after a click or a key.
+	$effect(() => {
+		if (props.libre) retake();
+	});
 
 	onMount(() => {
 		const fine = matchMedia('(pointer: fine)').matches;
@@ -44,8 +50,9 @@
 		const salle = createSalle({ reduced: props.reduced, light: !fine, onson: (kind) => props.onson(kind), onnear: (lieu) => props.onnear(lieu) });
 		scene.add(salle.root);
 
-		// A browser hands the mouse over only on a click or a key press: every one of them, while walking, takes it back.
+		// A key pressed for the room while walking takes the mouse back.
 		const take = () => props.libre && fine && commande.lock();
+		retake = take;
 		const commande = createCommande(canvas, { use: () => props.onuse(), view: () => props.onview(), leave: () => props.onleave(), lock: (locked) => props.onlock(locked), gesture: take });
 
 		// Only what is brighter than paper white blooms: the neons, the bulbs, the jetons in flight.
@@ -80,7 +87,7 @@
 			if (canvas.clientWidth !== width || canvas.clientHeight !== height) resize();
 			if (!width || !height) return;
 			// At a table the cursor is needed again, for the lever, the pockets and the page.
-			if (commande.locked && !props.libre) commande.unlock();
+			if (!props.libre) commande.unlock();
 			if (aim) canvas.style.cursor = salle.hover(...aim) ? 'pointer' : '';
 			aim = null;
 			salle.update(dt, commande.read());
@@ -103,20 +110,19 @@
 			if (commande.dragged) return;
 			// With the mouse taken there is no cursor: a click acts on what the visitor is looking at.
 			if (commande.locked) return props.onpick(salle.pick(0, 0), true);
+			// Walking with the cursor free: this click takes the mouse back and does nothing else. It never sends the pawn to whatever lay under it.
+			if (props.libre && fine) return commande.lock(true);
 			props.onpick(salle.pick(...point(e)), false);
 		}
 		// What can be clicked says so under the cursor; looked up once a frame, not once per mouse event.
 		let aim: [number, number] | null = null;
 		const move = (e: PointerEvent) => (aim = commande.locked || e.pointerType !== 'mouse' ? null : point(e));
-		// Links are left alone: they lead out of the room.
-		const anywhere = (e: MouseEvent) => !(e.target as Element).closest?.('a') && take();
 		const lost = (e: Event) => {
 			e.preventDefault();
 			props.onlost();
 		};
 		canvas.addEventListener('click', click);
 		canvas.addEventListener('pointermove', move);
-		document.addEventListener('click', anywhere);
 		canvas.addEventListener('webglcontextlost', lost);
 		props.onready(salle);
 
@@ -124,7 +130,6 @@
 			cancelAnimationFrame(raf);
 			canvas.removeEventListener('click', click);
 			canvas.removeEventListener('pointermove', move);
-			document.removeEventListener('click', anywhere);
 			canvas.removeEventListener('webglcontextlost', lost);
 			commande.unlock();
 			commande.dispose();

@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { sound } from '#lib/sound.svelte.ts';
 	import { COUPS, banqueTire, conseil, gardienTire, lire, naturel, rend, sabot, saute, valeur, type Carte } from './blackjack.ts';
+	import { conseilDuel } from './ia.ts';
 	import Mise from './Mise.svelte';
-	import { PEAGE, PRIX, type Partie } from './partie.svelte.ts';
+	import type { Partie } from './partie.svelte.ts';
 	import type { Part } from './plan.ts';
 	import { touche } from './touches.ts';
 
-	/** `duel`: the same game against the Gardien, for the memory itself, first to two hands. */
+	/** `duel`: the same game against the Gardien, for the memory itself; the hands to win grow with the price. */
 	let { partie, duel = false }: { partie: Partie; duel?: boolean } = $props();
 	const lui = $derived(duel ? 'Le Gardien' : 'La banque');
 	let shoe: Carte[] = [];
@@ -17,12 +18,11 @@
 	const cachee = () => phase === 'donne' || phase === 'joueur';
 	let staked = 0;
 	let manches = $state({ moi: 0, lui: 0 });
-	let avis = $state('');
 	let etat = $state('');
 	/** Advice asked and advice followed: what listening to the AI was worth is told at the end of each hand. */
 	let suivi = $state({ demandes: 0, suivis: 0 });
 	let dernier: string | null = null;
-	const ferme = $derived(duel && !partie.pret && phase === 'mise' && !partie.rachete);
+	const ferme = $derived(duel && !partie.pret && phase === 'mise');
 	const peutDoubler = $derived(!duel && phase === 'joueur' && joueur.length === 2 && staked <= partie.pile);
 
 	const pioche = () => {
@@ -37,13 +37,13 @@
 	}
 
 	async function distribuer() {
-		if (phase !== 'mise' || partie.busy || ferme || partie.rachete) return;
+		if (phase !== 'mise' || partie.busy || ferme) return;
 		if (duel) partie.busy = true;
 		else {
 			if (partie.mise > partie.pile) return void (etat = 'Il ne reste pas assez de jetons pour cette mise.');
 			partie.open((staked = partie.mise));
 		}
-		[joueur, banque, avis, dernier] = [[], [], '', null];
+		[joueur, banque, partie.avis, dernier] = [[], [], '', null];
 		phase = 'donne';
 		for (const mine of [true, false, true, false]) {
 			if (mine) joueur = [...joueur, pioche()];
@@ -60,7 +60,7 @@
 		if (phase !== 'joueur' || (coup === 'doubler' && !peutDoubler)) return;
 		if (dernier) suivi.suivis += Number(dernier === coup);
 		dernier = null;
-		avis = '';
+		partie.avis = '';
 		if (coup === 'rester') return void tourBanque();
 		if (coup === 'doubler') {
 			partie.open(staked);
@@ -87,13 +87,17 @@
 		finir();
 	}
 
-	/** The AI says the play that wins most often, and why; it never plays in the visitor's place. */
+	/**
+	 * Before the deal the AI says what to stake; during the hand, the play that wins most often, and why.
+	 * Against the Gardien the chart of a casino table is of no use: there it weighs every card to come. It never plays in the visitor's place.
+	 */
 	function demander() {
-		if (phase !== 'joueur' || duel) return;
-		const c = conseil(joueur, banque[0], peutDoubler);
+		if (phase === 'mise' && !duel && !partie.busy) return partie.demander('blackjack');
+		if (phase !== 'joueur') return;
+		const c = duel ? conseilDuel(joueur, banque[0]) : conseil(joueur, banque[0], peutDoubler);
 		if (!dernier) suivi.demandes++;
 		dernier = c.coup;
-		avis = `L'IA conseille : ${COUPS[c.coup]}. ${c.pourquoi}`;
+		partie.avis = `L'IA conseille : ${COUPS[c.coup]}. ${c.pourquoi}`;
 	}
 
 	function finir() {
@@ -110,16 +114,19 @@
 		if (fois > 1) manches.moi++;
 		else if (fois < 1) manches.lui++;
 		etat = `${mains()} ${issue} ${fois === 1 ? 'La manche est rejouée.' : `Manches : vous ${manches.moi}, le Gardien ${manches.lui}.`}`;
-		if (manches.moi === 2) {
+		const { manches: but } = partie.defi;
+		if (manches.moi === but) {
 			etat += ' Le Gardien rend le souvenir.';
-			partie.rachete = true;
+			manches = { moi: 0, lui: 0 };
+			partie.gagnes++;
 			partie.salle?.celebrate(true);
 			sound.play('gros');
-		} else if (manches.lui === 2) {
-			etat += ` Le Gardien garde le souvenir et prend ${PEAGE} jetons.`;
+		} else if (manches.lui === but) {
+			const peage = partie.peage;
+			etat += ` Le Gardien garde le souvenir et prend ${peage} jetons.`;
 			manches = { moi: 0, lui: 0 };
-			partie.open(Math.min(PEAGE, partie.pile));
-			partie.close(PEAGE, 0);
+			partie.open(Math.min(peage, partie.pile));
+			partie.close(peage, 0, false);
 		}
 	}
 
@@ -148,32 +155,22 @@
 <svelte:window onkeydown={key} />
 
 <p class="etat" aria-live="polite">
-	{#if ferme}Le guichet du Gardien n'ouvre qu'à {PRIX} jetons : il vous en manque {PRIX - partie.pile}.
-	{:else}{etat || (duel ? `Le premier à 2 manches gagne. Le Gardien joue le souvenir ; vous, ${PEAGE} jetons.` : 'Approchez de 21 sans dépasser. Distribuez pour commencer.')}{/if}
+	{#if duel && partie.fini}Le Gardien : « Je n'ai plus rien à garder. Les trois souvenirs sont rachetés. »
+	{:else if ferme}Le Gardien : « Ce souvenir vaut {partie.defi.prix} jetons. Il vous en manque {partie.defi.prix - partie.pile} : gagnez-les aux tables, puis revenez me défier. »
+	{:else}{etat || (duel ? `Le premier à ${partie.defi.manches} manches gagne. Le Gardien joue le souvenir ; vous, ${partie.peage} jetons.` : 'Approchez de 21 sans dépasser. Distribuez pour commencer.')}{/if}
 </p>
-{#if avis}<p class="avis" aria-live="polite">{avis}</p>{/if}
 {#if !duel && suivi.demandes && phase === 'mise'}<p class="mono suivi">Conseils de l'IA suivis : {suivi.suivis} sur {suivi.demandes}</p>{/if}
 <!-- Every button keeps its place from the deal to the last card: only what can be pressed changes. -->
+{#if !duel}<div class="barre"><Mise {partie} fige={phase !== 'mise' || partie.busy} /></div>{/if}
 <div class="barre">
-	{#if !duel}<Mise {partie} fige={phase !== 'mise' || partie.busy} />{/if}
-	<button class="label-btn" class:accent={phase === 'mise'} disabled={phase !== 'mise' || partie.busy || ferme || partie.rachete} onclick={distribuer}><kbd>Espace</kbd> {duel ? (manches.moi || manches.lui ? 'Manche suivante' : 'Défier le Gardien') : 'Distribuer'}</button>
+	<button class="label-btn" class:accent={phase === 'mise'} disabled={phase !== 'mise' || partie.busy || ferme} onclick={distribuer}><kbd>Espace</kbd> {duel ? (manches.moi || manches.lui ? 'Manche suivante' : 'Défier le Gardien') : 'Distribuer'}</button>
 	<button class="label-btn" class:accent={phase === 'joueur'} disabled={phase !== 'joueur'} onclick={() => jouer('tirer')}><kbd>T</kbd> Tirer</button>
 	<button class="label-btn" disabled={phase !== 'joueur'} onclick={() => jouer('rester')}><kbd>S</kbd> Rester</button>
-	{#if !duel}
-		<button class="label-btn" disabled={!peutDoubler} onclick={() => jouer('doubler')}><kbd>D</kbd> Doubler</button>
-		<button class="label-btn" disabled={phase !== 'joueur'} onclick={demander}><kbd>C</kbd> Conseil de l'IA</button>
-	{/if}
+	{#if !duel}<button class="label-btn" disabled={!peutDoubler} onclick={() => jouer('doubler')}><kbd>D</kbd> Doubler</button>{/if}
+	<button class="label-btn" disabled={phase === 'donne' || phase === 'banque' || (duel && phase === 'mise')} onclick={demander}><kbd>C</kbd> Conseil de l'IA</button>
 </div>
 
 <style>
-	.avis {
-		max-width: 38rem;
-		margin-inline: auto;
-		padding: 0.4rem 0.8rem;
-		border-left: 3px solid var(--brass);
-		background: rgb(20 20 19 / 0.85);
-		font-style: italic;
-	}
 	.suivi {
 		text-align: center;
 		color: var(--ink-soft);

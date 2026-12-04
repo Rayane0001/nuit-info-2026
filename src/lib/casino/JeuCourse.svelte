@@ -55,6 +55,7 @@
 		const k = touche(e, partie.pause);
 		if (ANIMAUX[Number(k) - 1]) choisir(Number(k) - 1);
 		else if (k === 'go') depart();
+		else if (k === 'c' && !partie.busy) partie.demander('course');
 		else if (k === 'arrowleft' || k === 'arrowright') partie.changer(k === 'arrowleft' ? -1 : 1);
 		else return;
 		e.preventDefault();
@@ -77,6 +78,7 @@
 </div>
 <div class="barre">
 	<Mise {partie} />
+	<button class="label-btn" disabled={partie.busy} onclick={() => partie.demander('course')}><kbd>C</kbd> Conseil de l'IA</button>
 	<button class="label-btn accent depart" disabled={partie.busy || choix === null} onclick={depart}><kbd>Espace</kbd> Départ</button>
 </div>
 
