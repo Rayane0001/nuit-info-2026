@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { failOnConsoleErrors } from './console.ts';
 
-test('first visit shows the trailer, « Passer » closes it onto the start button, reload skips it', async ({ page }) => {
+test('first visit shows the trailer, « Passer » closes it onto the museum, reload skips it', async ({ page }) => {
 	const noErrors = failOnConsoleErrors(page);
 	await page.goto('/', { waitUntil: 'networkidle' });
 
@@ -16,6 +16,7 @@ test('first visit shows the trailer, « Passer » closes it onto the start butto
 
 	await page.reload({ waitUntil: 'networkidle' });
 	await expect(dialog).toBeHidden();
+	await page.getByRole('button', { name: 'Registre', exact: true }).click();
 	await page.getByRole('button', { name: 'Revoir la bande-annonce' }).click();
 	await expect(dialog).toBeVisible();
 	noErrors();

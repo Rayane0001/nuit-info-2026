@@ -48,37 +48,23 @@ function pngColors(buf: Buffer): Set<string> {
 	return colors;
 }
 
-test('3D rotunda renders non-blank inside #exposition and DOM gap placement works alongside it', async ({ page }) => {
+test('the 3D museum renders non-blank, and the written registre places objects alongside it', async ({ page }) => {
 	const noErrors = failOnConsoleErrors(page);
 	await page.addInitScript(() => localStorage.setItem('bande-annonce', '1'));
 	await page.goto('/', { waitUntil: 'networkidle' });
-
-	await page.getByRole('button', { name: /Faites l'inventaire avant l'oubli/ }).click();
-	await expect(page.locator('#exposition')).toBeInViewport();
-
-	const canvas = page.locator('#exposition canvas');
+	const canvas = page.locator('canvas#commencer');
 	await expect(canvas).toBeVisible();
 	await page.waitForTimeout(800);
 
-	const box = await canvas.boundingBox();
-	expect(box).not.toBeNull();
-	const shot = await page.screenshot({
-		clip: {
-			x: Math.round(box!.x + box!.width * 0.28),
-			y: Math.round(box!.y + box!.height * 0.18),
-			width: Math.max(40, Math.round(box!.width * 0.62)),
-			height: Math.max(40, Math.round(box!.height * 0.5))
-		}
-	});
+	const box = (await canvas.boundingBox())!;
+	const shot = await page.screenshot({ clip: { x: Math.round(box.width * 0.2), y: Math.round(box.height * 0.45), width: Math.round(box.width * 0.6), height: Math.round(box.height * 0.4) } });
 	expect(pngColors(shot).size).toBeGreaterThan(4);
 
-	const registre = page.locator('details.registre');
-	await expect(registre).not.toHaveAttribute('open', '');
-	await registre.locator('summary').click();
-	await expect(registre).toHaveAttribute('open', '');
-
-	const gap = page.getByRole('button', { name: /^Placer entre/ }).first();
-	await gap.click();
+	const toggle = page.getByRole('button', { name: 'Registre', exact: true });
+	await expect(page.locator('#tiroir')).toBeHidden();
+	await toggle.click();
+	await expect(page.locator('#tiroir')).toBeVisible();
+	await page.getByRole('button', { name: /^Placer entre/ }).first().click();
 	await expect(page.getByText(/^(Bien inventorié|Mal inventorié — c'était en \d{4})$/).first()).toBeVisible();
 	noErrors();
 });
