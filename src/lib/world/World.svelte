@@ -95,6 +95,14 @@
 		inv.place(gap);
 	}
 
+	// Crossing the line is twenty years in a second: the picture goes to ink and the year runs from 2026 to 2046.
+	let an = $state(0);
+	function jump() {
+		if (reduced || visit.phase !== 'expo') return;
+		an = 2026;
+		const tick = setInterval(() => ++an === 2046 && clearInterval(tick), 55);
+	}
+
 	/** Over the line: the pawn walks itself there; without the 3D world the visit simply moves on. */
 	function passLine() {
 		lastInput = Date.now();
@@ -125,7 +133,7 @@
 					on: {
 						reach: (r) => (here = r),
 						use,
-						zone: (z) => ((zone = z), z === 'couloir' && visit.inventoryDone && visit.crossLine())
+						zone: (z) => ((zone = z), z === 'couloir' && visit.inventoryDone && (jump(), visit.crossLine()))
 					}
 				});
 			});
@@ -225,6 +233,7 @@
 	{#if inv.pending && inv.last && !showEnding}
 		{#key inv.last.cardId}<p class="verdict stamp" class:ok={inv.last.ok} class:ko={!inv.last.ok} aria-hidden="true">{inv.last.ok ? 'Bien placé' : 'Raté'}<span class="mono">{inv.last.year}</span></p>{/key}
 	{/if}
+	{#if an}<p class="saut mono" class:arrive={an === 2046} aria-hidden="true" onanimationend={() => (an = 0)}>{an}</p>{/if}
 	<p class="sr-only" aria-live="polite">
 		{#if inv.last}{inv.last.ok ? `Bien inventorié : ${inv.last.title}, ${inv.last.year}.` : `Mal inventorié : ${inv.last.title} — c'était en ${inv.last.year}.${inv.last.erasedTitle ? ` Un souvenir de 2046 s'efface : ${inv.last.erasedTitle}.` : ''}`}{/if}
 		{#if visit.inventoryDone}Inventaire terminé : {score} / {ROUND} bien placés.{/if}
@@ -372,6 +381,13 @@
 		display: grid; justify-items: center; padding: 0.35rem 1.4rem 0.5rem; border-width: 6px; background: var(--paper);
 		font: 600 clamp(1.8rem, 6vw, 3rem) / 1 var(--serif); text-transform: uppercase; letter-spacing: 0.04em;
 	}
+	.saut {
+		position: absolute; z-index: 5; inset: 0; margin: 0; display: grid; place-items: center; pointer-events: none;
+		background: var(--ink); color: var(--paper); font-size: clamp(4rem, 22vw, 15rem); font-weight: 600; letter-spacing: -0.02em;
+		animation: saut 2.1s ease-in-out both;
+	}
+	.saut.arrive { color: var(--vermilion); }
+	@keyframes saut { 0% { opacity: 0; } 12%, 78% { opacity: 1; } 100% { opacity: 0; } }
 	.verdict.ok { transform: rotate(-4deg); }
 	.verdict.ko { transform: rotate(3deg); }
 	.verdict span { font-size: 0.42em; letter-spacing: 0.2em; }
