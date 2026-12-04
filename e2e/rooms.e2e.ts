@@ -13,8 +13,11 @@ test('Salle des hasards: one call flips the card with its truth', async ({ page 
 
 test('Récolement: a room to walk, three tables for three anomalies, the AI proposes, the visitor stamps, the wall keeps both', async ({ page, request }) => {
 	const noErrors = failOnConsoleErrors(page);
-	const ticket = await (await request.post('/api/billets', { data: {} })).json();
-	expect((await request.post('/api/mises', { data: { ticket: ticket.id, jeton: 1, memory: 'toit' } })).ok()).toBe(true);
+	// A hand is eight cards: the ledger needs at least seven rows, even on a database that starts empty.
+	for (let t = 0; t < 3; t++) {
+		const ticket = await (await request.post('/api/billets', { data: {} })).json();
+		for (const jeton of [1, 2, 3]) expect((await request.post('/api/mises', { data: { ticket: ticket.id, jeton, memory: 'toit' } })).ok()).toBe(true);
+	}
 
 	await page.goto('/recolement', { waitUntil: 'networkidle' });
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Peut-on faire confiance à ce chiffre ?');

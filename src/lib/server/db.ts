@@ -9,8 +9,9 @@ export function platformEnv(): Env {
 }
 
 /** Edge rate limit keyed on the client IP; the IP itself is never stored. */
-export async function limit(rl: RateLimit, event: RequestEvent) {
-	const { success } = await rl.limit({ key: event.getClientAddress() });
+export async function limit(rl: RateLimit, event: RequestEvent, scope?: string) {
+	const ip = event.getClientAddress();
+	const { success } = await rl.limit({ key: scope ? `${scope}:${ip}` : ip });
 	if (!success) error(429, 'Trop de demandes. Le musée vous demande de patienter une minute.');
 }
 
@@ -32,13 +33,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export async function placeMise(db: D1Database, input: unknown): Promise<'created' | 'same'> {
 	const { ticket, jeton, memory } = (input ?? {}) as Record<string, unknown>;
 	if (typeof ticket !== 'string' || !UUID.test(ticket)) error(400, 'Billet invalide.');
+	const t = await getTicket(db, ticket);
+	if (t.source === 'ia') error(403, 'Les mises IA doivent être approuvées dans le Cabinet.');
 	if (jeton !== 1 && jeton !== 2 && jeton !== 3) error(400, 'Jeton invalide : 1, 2 ou 3.');
 	if (typeof memory !== 'string' || !memoryIds.includes(memory)) error(400, 'Souvenir inconnu.');
-	const t = await getTicket(db, ticket);
-	const { meta } = await db
-		.prepare('INSERT INTO mises (ticket_id, jeton, memory_id, source, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING')
-		.bind(ticket, jeton, memory, t.source, Date.now())
-		.run();
+
+	const insert = 'INSERT INTO mises (ticket_id, jeton, memory_id, source, created_at)';
+	const { meta } = await db.prepare(`${insert} VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
+		.bind(ticket, jeton, memory, t.source, Date.now()).run();
 	if (meta.changes) return 'created';
 	const prev = await db.prepare('SELECT memory_id FROM mises WHERE ticket_id = ? AND jeton = ?').bind(ticket, jeton).first<{ memory_id: string }>();
 	if (prev?.memory_id !== memory) error(409, 'Ce jeton est déjà misé sur un autre souvenir. Rien ne va plus.');

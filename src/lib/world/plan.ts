@@ -1,5 +1,5 @@
 /** The museum's floor plan, without any 3D: where the walls, frames and doors are, where the pawn may walk, what is within reach. Metres; the timeline wall faces +z. */
-import type { StampId } from '#lib/passport.svelte.ts';
+import { STAMPS, type StampId } from '#lib/passport.svelte.ts';
 
 /** The hall: x ∈ [−HALL_X, HALL_X], z ∈ [−HALL_Z, HALL_Z]; the timeline hangs on its north wall (z = −HALL_Z). */
 export const HALL_X = 10;
@@ -14,10 +14,12 @@ export const SPACING = 1.9;
 export const SPAWN: [number, number] = [-2.6, 3.2];
 
 /** The casino comes first: nearest the entrance, and on the left once the camera faces the doors. `what` says in plain words what is behind each. */
-export const DOORS: { id: Exclude<StampId, 'couloir'>; href: string; z: number; what: string }[] = [
-	{ id: 'hasards', href: '/casino', z: 2.6, what: 'Casino · 4 jeux en 3D' },
-	{ id: 'recolement', href: '/recolement', z: 0, what: "Enquête · trouvez l'erreur" },
-	{ id: 'boutique', href: '/boutique', z: -2.6, what: "Boutique · s'équiper pour 2046" }
+/** The Cabinet du Conservateur has a door but no passport stamp: it is where a visitor hands the museum to their AI, not a room to complete. */
+export const DOORS: { id: Exclude<StampId, 'couloir'> | 'cabinet'; title: string; href: string; z: number; what: string }[] = [
+	{ id: 'hasards', title: STAMPS.hasards, href: '/casino', z: 3, what: 'Casino · 4 jeux en 3D' },
+	{ id: 'recolement', title: STAMPS.recolement, href: '/recolement', z: 1, what: "Enquête · trouvez l'erreur" },
+	{ id: 'boutique', title: STAMPS.boutique, href: '/boutique', z: -1, what: "Boutique · s'équiper pour 2046" },
+	{ id: 'cabinet', title: 'Cabinet du Conservateur', href: '/cabinet', z: -3, what: 'Votre IA visite le musée' }
 ];
 
 /** Where a timeline item hangs, and where the pawn stands to use gap g (between items g − 1 and g). */

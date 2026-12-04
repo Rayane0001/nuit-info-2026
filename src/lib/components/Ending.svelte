@@ -110,7 +110,7 @@
 			<h3>Ce qu'ont choisi tous les visiteurs, humains ou IA</h3>
 			{#if visit.tally}
 				{@const t = visit.tally}
-				<p class="mono total">{t.total} jeton{t.total > 1 ? 's' : ''} posé{t.total > 1 ? 's' : ''} par tous les visiteurs</p>
+				<p class="mono total">{t.total} jeton{t.total > 1 ? 's' : ''} posé{t.total > 1 ? 's' : ''} par tous les visiteurs{t.established ? ' · cotes au pari mutuel' : ''}</p>
 				<Controle total={t.total} />
 				<ul>
 					{#each memories as m (m.id)}
@@ -118,7 +118,7 @@
 						<li>
 							<p class="row"><span>{m.title}</span><span class="mono">{l.count} · {formatShare(l.share)}</span></p>
 							<span class="bar" style="--w: {l.share * 100}%"></span>
-							<p class="mono sub">{l.cote === null ? '' : `rapporte × ${l.cote.toFixed(1).replace('.', ',')}`}{#if l.ia}{` · dont ${l.ia} par une IA`}{/if}</p>
+							<p class="mono sub">{l.cote === null ? '' : `cote × ${l.cote.toFixed(1).replace('.', ',')}`}{#if l.ia}{` · dont ${l.ia} par une IA`}{/if}</p>
 						</li>
 					{/each}
 				</ul>
@@ -137,6 +137,7 @@
 			{@const done = passport.stamps.includes(id)}
 			<a {href} class:done>{STAMPS[id]}{#if done}<span class="mono"> · tamponné</span>{/if}</a>
 		{/each}
+		<a href="/cabinet">Cabinet du Conservateur</a>
 	</nav>
 	{#if passport.complete}
 		<p class="honneur"><span class="mono">20ᵉ Nuit de l'Info · 3 décembre 2026</span> Visiteur d'honneur : vous avez parcouru tout le musée.</p>
@@ -147,8 +148,7 @@
 
 <style>
 	.fin {
-		padding: 3rem clamp(1rem, 4vw, 3rem) 4rem;
-		border-top: 3px solid var(--vermilion);
+		padding: 2rem clamp(1rem, 4vw, 3rem) 4rem;
 	}
 	.fin:focus {
 		outline: none;

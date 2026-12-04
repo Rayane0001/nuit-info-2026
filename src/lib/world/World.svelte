@@ -4,7 +4,6 @@
 	import { memories, memoryById, plaquesSource } from '#lib/collection.ts';
 	import { IDLE_MS } from '#lib/clock.ts';
 	import { ROUND } from '#lib/inventory.ts';
-	import { STAMPS } from '#lib/passport.svelte.ts';
 	import { sound } from '#lib/sound.svelte.ts';
 	import { Visit } from '#lib/visit.svelte.ts';
 	import Cartel from '#lib/components/Cartel.svelte';
@@ -16,12 +15,12 @@
 	import type { World } from './world3d.ts';
 	import Souvenirs from './Souvenirs.svelte';
 
-	let { behind, onreplay }: { behind: boolean; onreplay: () => void } = $props();
+	let { behind, beat, onready, onreplay }: { behind: boolean; beat: number; onready: () => void; onreplay: () => void } = $props();
 
 	const visit = new Visit();
 	const VISIT_KEY = 'visite';
 	const POLL_MS = 5000;
-	let reduced = false;
+	let reduced = $state(false);
 	const inv = new Inventaire(visit, () => reduced);
 	let canvas = $state<HTMLCanvasElement | null>(null);
 	let world = $state.raw<World | null>(null);
@@ -32,6 +31,8 @@
 	let coached = $state(false);
 	let showEnding = $state(false);
 	let zone = $state<Zone>('hall');
+	let eye = $state(false);
+	let lucarne = $state<{ x: number; y: number; w: number; h: number } | null>(null);
 	/** The frame on the wall whose cartel is being read. */
 	let reading = $state<number | null>(null);
 	let lastInput = Date.now();
@@ -51,7 +52,8 @@
 		if (here.kind === 'frame') return `Lire le cartel · ${inv.timeline[here.index]?.year}`;
 		if (here.kind === 'door') {
 			const { id } = here;
-			return `Entrer · ${STAMPS[id]} — ${DOORS.find((d) => d.id === id)!.what}`;
+			const door = DOORS.find((d) => d.id === id)!;
+			return `Entrer · ${door.title} — ${door.what}`;
 		}
 		return corridorOpen && visit.unplaced ? `Miser un jeton · ${memoryById(here.id).title}` : null;
 	});
@@ -79,7 +81,9 @@
 		});
 	});
 	$effect(() => {
-		world?.setPaused(behind || showEnding);
+		// Behind the trailer the hall is its film set: the camera plays the shot of the line on screen.
+		world?.film(behind && !reduced ? beat : null);
+		world?.setPaused((behind && reduced) || showEnding);
 	});
 
 	function use(r: NonNullable<Reach>) {
@@ -132,10 +136,13 @@
 					reduced,
 					on: {
 						reach: (r) => (here = r),
+						glance: (b) => (lucarne = b),
+						view: () => world?.eye((eye = !eye)),
 						use,
 						zone: (z) => ((zone = z), z === 'couloir' && visit.inventoryDone && (jump(), visit.crossLine()))
 					}
 				});
+				onready();
 			});
 		} else ((webgl = 'absent'), (registre = true));
 
@@ -171,26 +178,37 @@
 		heard = now;
 	});
 
-	// The ending: the corridor reacts first, then the ticket is printed over the world; the registry stays live.
-	$effect(() => {
-		if (visit.phase !== 'fin') return;
-		sessionStorage.setItem(VISIT_KEY, visit.snapshot());
-		sound.play('fin');
-		const show = setTimeout(async () => {
+	// The ending: the corridor reacts first, then the page turns to the ticket; the registry stays live.
+	function turn(fn: () => void | Promise<void>) {
+		if (!reduced && document.startViewTransition) document.startViewTransition(fn).ready.catch(() => {});
+		else fn();
+	}
+
+	function openEnding() {
+		turn(async () => {
 			showEnding = true;
 			registre = false;
 			await tick();
 			document.getElementById('fin')?.focus({ preventScroll: true });
-		}, reduced || !world ? 0 : 1400);
+		});
+	}
+
+	$effect(() => {
+		if (visit.phase !== 'fin') return;
+		sessionStorage.setItem(VISIT_KEY, visit.snapshot());
+		sound.play('fin');
+		const show = setTimeout(openEnding, reduced || !world ? 0 : 1400);
 		const poll = setInterval(() => visit.refresh(), POLL_MS);
 		return () => (clearTimeout(show), clearInterval(poll));
 	});
 
 	function closeEnding() {
-		showEnding = false;
-		// The free visit starts in the hall, by the frames and the doors, not at the dead end of the corridor.
-		if (zone === 'couloir') world?.respawn();
-		canvas?.focus();
+		turn(() => {
+			showEnding = false;
+			// The free visit starts in the hall, by the frames and the doors, not at the dead end of the corridor.
+			if (zone === 'couloir') world?.respawn();
+			canvas?.focus();
+		});
 	}
 
 	function restart() {
@@ -209,7 +227,7 @@
 			id="commencer"
 			bind:this={canvas}
 			tabindex="0"
-			aria-label="Le musée en 3D. Z, Q, S, D pour marcher, flèches gauche et droite ou glisser pour tourner la vue, E pour agir, ou touchez un endroit pour y aller. Tout se joue aussi au clavier avec le bouton « Version texte »."
+			aria-label="Le musée en 3D. Z, Q, S, D pour marcher, flèches gauche et droite ou glisser pour tourner la vue, E pour agir, V pour voir par les yeux du visiteur, ou touchez un endroit pour y aller. Tout se joue aussi au clavier avec le bouton « Version texte »."
 		></canvas>
 	{:else}
 		<p class="veille">Votre appareil n'affiche pas le musée en 3D : tout se joue ici, en version texte.</p>
@@ -225,14 +243,16 @@
 		{#if visit.phase === 'expo' && !visit.inventoryDone}
 			<button class="label-btn" aria-pressed={visit.frozen} onclick={() => (visit.frozen = !visit.frozen)}>Figer <span class="long">le temps</span></button>
 		{/if}
-		{#if visit.phase === 'fin' && !showEnding}<button class="label-btn accent" onclick={() => (showEnding = true)}>Billet</button>{/if}
+		{#if visit.phase === 'fin' && !showEnding}<button class="label-btn accent" onclick={openEnding}>Billet</button>{/if}
+		{#if world}<button class="label-btn" aria-pressed={eye} title="Voir par les yeux du visiteur (V)" onclick={() => world?.eye((eye = !eye))}>Vue</button>{/if}
 		<button class="label-btn" aria-pressed={sound.on} onclick={() => sound.toggle()}>Son</button>
 		<button class="label-btn" aria-expanded={registre} aria-controls="tiroir" onclick={() => (registre = !registre)}>Version texte</button>
 	</div>
 
 	{#if inv.pending && inv.last && !showEnding}
-		{#key inv.last.cardId}<p class="verdict stamp" class:ok={inv.last.ok} class:ko={!inv.last.ok} aria-hidden="true">{inv.last.ok ? 'Bien placé' : 'Raté'}<span class="mono">{inv.last.year}{#if inv.last.erasedTitle} · −1 souvenir de 2046{/if}</span></p>{/key}
+		{#key inv.last.cardId}<p class="verdict stamp" class:ok={inv.last.ok} class:ko={!inv.last.ok} aria-hidden="true">{inv.last.ok ? 'Bien placé' : 'Raté'}<span class="mono">{inv.last.year}{inv.last.erasedTitle ? ' · −1 souvenir de 2046' : ''}</span></p>{/key}
 	{/if}
+	{#if lucarne}<p class="lucarne mono" style:left="{lucarne.x}px" style:top="{lucarne.y}px" style:width="{lucarne.w}px" style:height="{lucarne.h}px" aria-hidden="true"><span>2046 s'efface</span></p>{/if}
 	{#if an}<p class="saut mono" class:arrive={an === 2046} aria-hidden="true" onanimationend={() => (an = 0)}>{an}</p>{/if}
 	<p class="sr-only" aria-live="polite">
 		{#if inv.last}{inv.last.ok ? `Bien inventorié : ${inv.last.title}, ${inv.last.year}.` : `Mal inventorié : ${inv.last.title} — c'était en ${inv.last.year}.${inv.last.erasedTitle ? ` Un souvenir de 2046 s'efface : ${inv.last.erasedTitle}.` : ''}`}{/if}
@@ -268,7 +288,7 @@
 				<h2>Inventaire terminé&nbsp;: {score}&nbsp;/&nbsp;{ROUND} bien placés</h2>
 				<p>Souvenirs du futur encore intacts : <strong>{visit.alive.length} sur {memories.length}</strong>.</p>
 			{/if}
-			{#if visit.phase === 'expo' && inv.last && !inv.last.ok && inv.last.erasedTitle && (inv.pending || visit.inventoryDone)}
+			{#if (reduced || !world) && visit.phase === 'expo' && inv.last && !inv.last.ok && inv.last.erasedTitle && (inv.pending || visit.inventoryDone)}
 				<p class="efface">Un souvenir de 2046 s'efface : <strong>{inv.last.erasedTitle}</strong></p>
 			{/if}
 			{#if briefing}
@@ -280,7 +300,7 @@
 				{#if world}
 					<p class="mono touches">
 						{#if tactile}Joystick pour marcher · glissez pour tourner la vue
-						{:else}<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> marcher · <kbd>←</kbd><kbd>→</kbd> ou glisser : tourner la vue · <kbd>E</kbd> poser{/if}
+						{:else}<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> marcher · <kbd>←</kbd><kbd>→</kbd> ou glisser : tourner la vue · <kbd>E</kbd> poser · <kbd>V</kbd> voir par ses yeux{/if}
 					</p>
 				{/if}
 				<button class="label-btn accent" onclick={() => (briefed = true)}>Compris, lancer le chrono{#if !tactile} <kbd>Entrée</kbd>{/if}</button>
@@ -306,10 +326,10 @@
 	</div>
 
 	{#if world && !showEnding && !briefing && zone === 'hall'}
-		<button class="panneau gauche" onclick={() => world?.walkToPoint(-HALL_X + 2.4, 1.3)}><span class="mono">Aller voir les 3 salles</span>Casino · Enquête · Boutique</button>
-		<button class="panneau droite" disabled={!visit.inventoryDone} onclick={passLine}><span class="mono">{visit.inventoryDone ? 'Aller au couloir →' : "Fermé : finissez l'inventaire"}</span>Couloir 2046</button>
+		<button class="panneau gauche" onclick={() => world?.walkToPoint(-HALL_X + 2.4, 1.3)}><span class="mono">← 4 portes · Salles</span>Casino · Enquête · Boutique · Cabinet</button>
+		<button class="panneau droite" disabled={!visit.inventoryDone} onclick={passLine}><span class="mono">{visit.inventoryDone ? 'Porte ouverte →' : "Porte fermée · finir l'inventaire"}</span>Couloir 2046 →</button>
 	{:else if world && !showEnding && zone === 'portes'}
-		<button class="panneau droite sortie" onclick={() => world?.walkToPoint(...SPAWN)}><span class="mono">Revenir</span>Hall de l'inventaire</button>
+		<button class="panneau droite sortie" onclick={() => world?.walkToPoint(...SPAWN)}><span class="mono">Revenir →</span>Hall de l'inventaire</button>
 	{/if}
 
 	<aside id="tiroir" class="tiroir" hidden={!registre} aria-label="Version texte du jeu">
@@ -329,16 +349,19 @@
 			</ul>
 		{/if}
 		<nav class="portes" aria-label="Portes du musée">
-			{#each DOORS as d (d.id)}<a href={d.href}>{STAMPS[d.id]}</a>{/each}
+			{#each DOORS as d (d.id)}<a href={d.href}>{d.title}</a>{/each}
 		</nav>
 		<button class="mono replay" onclick={onreplay}>▶ Revoir la bande-annonce</button>
 	</aside>
 
 	{#if showEnding}
-		<!-- The ticket is handed over inside the museum: the visit goes on behind it, and after it. -->
+		<!-- The ending is a full museum page, like the side rooms, not a modal popup over the 3D hall. -->
 		<div class="feuille">
 			<div class="billet">
-				<p class="billet-barre"><span class="mono">Votre billet de visite</span><button class="label-btn accent" onclick={closeEnding}>Continuer la visite →</button></p>
+				<header class="billet-barre">
+					<p class="mono">Musée des réussites de l'Humanité · Billet de visite</p>
+					<button class="label-btn" onclick={closeEnding}>← Continuer la visite</button>
+				</header>
 				<Ending {visit} onrestart={restart} />
 			</div>
 		</div>
@@ -363,6 +386,8 @@
 	.outils .label-btn:not(.accent, :hover, [aria-pressed='true']) { background: var(--paper); }
 	.marks { background: var(--paper); border: 2px solid var(--ink); padding: 0 0.6rem; }
 	.objet {
+		/* A gilt fillet inside the ink edge: the panel is a cartel of this gallery. */
+		box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 6px #c9a24b;
 		position: absolute; z-index: 2; top: 0.7rem; left: clamp(0.6rem, 2.5vw, 1.25rem);
 		width: min(23rem, calc(100% - 1.2rem));
 		background: var(--paper); border: 2px solid var(--ink); padding: 0.7rem 0.9rem;
@@ -381,6 +406,8 @@
 		display: grid; justify-items: center; padding: 0.35rem 1.4rem 0.5rem; border-width: 6px; background: var(--paper);
 		font: 600 clamp(1.8rem, 6vw, 3rem) / 1 var(--serif); text-transform: uppercase; letter-spacing: 0.04em;
 	}
+	.lucarne { position: absolute; z-index: 2; margin: 0; box-sizing: border-box; display: grid; align-items: end; justify-items: start; pointer-events: none; border: 3px solid var(--vermilion); box-shadow: 6px 6px 0 rgb(20 20 19 / 0.8); }
+	.lucarne span { background: var(--vermilion); color: var(--paper); padding: 0.2rem 0.5rem; font-size: 0.62rem; }
 	.saut {
 		position: absolute; z-index: 5; inset: 0; margin: 0; display: grid; place-items: center; pointer-events: none;
 		background: var(--ink); color: var(--paper); font-size: clamp(4rem, 22vw, 15rem); font-weight: 600; letter-spacing: -0.02em;
@@ -408,15 +435,18 @@
 	.touches kbd { color: var(--ink); background: #fff; border-radius: 3px; border-bottom-width: 2px; margin-right: 0.15em; }
 	.lecture { z-index: 3; max-height: calc(100% - 9rem); overflow-y: auto; }
 	.panneau {
-		position: absolute; z-index: 2; top: 46%; padding: 0.45rem 0.8rem; cursor: pointer; text-align: left;
+		position: absolute; z-index: 2; top: 46%; padding: 0.5rem 0.85rem; cursor: pointer; text-align: left;
 		background: var(--vermilion); color: var(--paper); border: 2px solid var(--ink); font: 500 1.05rem var(--serif);
+		box-shadow: 0 3px 12px rgb(20 20 19 / 0.35);
 	}
-	.panneau .mono { display: block; font-size: 0.62rem; opacity: 0.9; }
+	.panneau .mono { display: block; font-size: 0.62rem; opacity: 0.92; }
 	/* Low on the left: the visit panel above grows with the title of the object and must never sit under it. */
-	.panneau.gauche { top: auto; bottom: 5.5rem; left: 0; border-left: 0; background: var(--brass); color: var(--ink); }
-	.panneau.droite { right: 0; border-right: 0; }
+	.panneau.gauche { top: auto; bottom: 5.5rem; left: 0; border-left: 0; background: var(--ink); color: var(--paper); border-color: #c9a24b; }
+	.panneau.gauche .mono { color: #f0cf73; }
+	.panneau.droite { right: 0; border-right: 0; text-align: right; }
 	.panneau.sortie { top: auto; bottom: 5.5rem; }
-	.panneau:disabled { background: var(--paper); color: var(--ink-soft); cursor: default; }
+	.panneau:disabled { background: var(--paper); color: var(--ink); border-color: var(--ink); cursor: default; }
+	.panneau:disabled .mono { color: var(--vermilion); }
 	.tiroir {
 		position: absolute; z-index: 4; top: 3.4rem; right: 0; bottom: 0;
 		width: min(26rem, 100%); overflow-y: auto; background: var(--paper);
@@ -428,9 +458,10 @@
 	.portes { display: grid; gap: 0.3rem; border-top: var(--rule); padding-top: 0.6rem; }
 	.replay { justify-self: start; background: none; border: none; padding: 0; text-decoration: underline; cursor: pointer; color: inherit; }
 	.portes a::before { content: '→ '; color: var(--vermilion); }
-	.feuille { position: absolute; inset: 0; z-index: 5; overflow-y: auto; background: rgb(20 20 19 / 0.62); padding: clamp(0rem, 3vw, 2.2rem); animation: appear 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
-	.billet { max-width: 70rem; margin: 0 auto; background: var(--paper); border: 2px solid var(--ink); box-shadow: 0 1.2rem 3.5rem rgb(0 0 0 / 0.55); }
-	.billet-barre { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.9rem; background: var(--paper); border-bottom: 2px solid var(--ink); }
+	.feuille { position: fixed; inset: 0; z-index: 5; overflow-y: auto; overflow-x: clip; background: var(--paper); border-top: 3px solid var(--vermilion); }
+	.billet { max-width: 70rem; margin: 0 auto; }
+	.billet-barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 1.1rem clamp(1rem, 4vw, 3rem); border-bottom: var(--rule); color: var(--ink-soft); }
+	.billet-barre .label-btn { color: var(--ink); }
 	@media (max-width: 599px) {
 		.long { display: none; }
 		.marks { display: none; }
@@ -440,8 +471,8 @@
 		.kind { display: none; }
 		.objet h2 { font-size: 1.05rem; }
 		.objectif { font-size: 0.85rem; }
-		.panneau { top: 44%; font-size: 0.8rem; padding: 0.3rem 0.45rem; max-width: 7.5rem; }
-		.panneau .mono { font-size: 0.5rem; }
-		.panneau.gauche { bottom: 10.5rem; }
+		.panneau { top: auto; bottom: 10.2rem; font-size: 0.82rem; padding: 0.35rem 0.55rem; max-width: 9.5rem; }
+		.panneau .mono { font-size: 0.52rem; }
+		.panneau.gauche { bottom: 10.2rem; }
 	}
 </style>

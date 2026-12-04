@@ -1,8 +1,15 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
 
 export default defineConfig({
+	resolve: {
+		alias: {
+			'#lib': fileURLToPath(new URL('./src/lib', import.meta.url)),
+			'#mcp': fileURLToPath(new URL('./ia-qua-demander/src', import.meta.url))
+		}
+	},
 	plugins: [
 		sveltekit({
 			compilerOptions: {
@@ -22,7 +29,7 @@ export default defineConfig({
 				test: {
 					name: 'server',
 					environment: 'node',
-					include: ['src/**/*.{test,spec}.{js,ts}'],
+					include: ['src/**/*.{test,spec}.{js,ts}', 'ia-qua-demander/tests/**/*.{test,spec}.{js,ts}'],
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
 				}
 			}
