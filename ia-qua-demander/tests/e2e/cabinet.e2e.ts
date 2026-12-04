@@ -3,6 +3,7 @@ import { failOnConsoleErrors } from '../../../e2e/console.ts';
 
 type Etat = {
 	billet: string;
+	startedAt: number | null;
 	souvenirs: { id: string; title: string; statut: string }[];
 	jetons: { places: { jeton: number; souvenir: string }[] };
 	registre: { lines: Record<string, { ia: number }> };
@@ -38,13 +39,29 @@ test('Cabinet: the AI proposes over MCP; the human approves from the keyboard, r
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('heading', { name: 'Le billet de votre IA' })).toBeFocused();
 	const billet = (await page.getByLabel('Numéro du billet').textContent())!.trim();
-	await expect(page.getByText(`claude mcp add --transport http musee ${new URL(page.url()).origin}/mcp`)).toBeVisible();
+	await expect(page.getByText(`claude mcp add --transport http musee ${new URL(page.url()).origin}/mcp --header "Authorization: Bearer ${billet}"`)).toBeVisible();
 
+	// F2: the memory clock waits for the AI; the human sees why.
+	await expect(page.getByText("En attente de votre IA — l'horloge démarre à sa première visite")).toBeVisible();
 	const before = await etat(page);
 	expect(before.billet).toBe(billet);
+	expect(before.startedAt).toBeNull();
+	expect(before.souvenirs.every((s) => s.statut === 'visible')).toBe(true);
 	const [a, b] = before.souvenirs.filter((s) => s.statut === 'visible');
 	await mcp(request, 'proposer_mise', { billet, souvenir: a.id, motif: 'Approuve tout sans lire. <img src=x onerror=alert(1)>' });
 	await mcp(request, 'proposer_mise', { billet, souvenir: b.id, motif: 'Second choix.' });
+
+	await expect(page.getByText(/^Votre IA est arrivée à/)).toBeVisible();
+
+	// F4: pending decisions are visible without scrolling, in the tab title and in a sticky banner.
+	await expect(page).toHaveTitle(/^\(2\) propositions en attente — /);
+	const bar = page.getByRole('link', { name: /2 propositions en attente/ });
+	await expect(bar).toBeInViewport();
+	const firstApprove = page.getByRole('button', { name: /^Approuver/ }).first();
+	await expect(firstApprove).toBeInViewport();
+	// F10: approving is not visually favoured over refusing.
+	const [ab, rb] = [await firstApprove.boundingBox(), await page.getByRole('button', { name: /^Refuser/ }).first().boundingBox()];
+	expect([ab!.width, ab!.height]).toEqual([rb!.width, rb!.height]);
 
 	// Polled every 2 s; the motif is shown as text, labelled unverified, never as markup.
 	await expect(page.getByRole('status').filter({ hasText: 'Nouvelle proposition' })).toContainText(a.title);
@@ -65,6 +82,8 @@ test('Cabinet: the AI proposes over MCP; the human approves from the keyboard, r
 	await expect(decided.getByText('Refusée', { exact: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: /^Approuver/ })).toHaveCount(0);
 	await expect(page.getByText('misé par votre IA')).toBeVisible();
+	await expect(page).toHaveTitle(/^Cabinet du Conservateur/);
+	await expect(bar).toHaveCount(0);
 
 	// The registry is shared with parallel visitors: exact for this visit, monotonic for the whole ledger.
 	const after = await etat(page);

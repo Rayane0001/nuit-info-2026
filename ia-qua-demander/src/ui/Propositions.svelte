@@ -74,10 +74,10 @@
 					<blockquote>{p.motif || '(aucun motif)'}</blockquote>
 				</figure>
 				<div class="actions">
-					<button type="button" class="label-btn accent" disabled={busy !== null || !open} onclick={() => decide(p, 'approuver')}>
+					<button type="button" class="label-btn choice" disabled={busy !== null || !open} onclick={() => decide(p, 'approuver')}>
 						Approuver<span class="sr-only"> la mise sur {p.souvenir.title}</span>
 					</button>
-					<button type="button" class="label-btn" disabled={busy !== null || !open} onclick={() => decide(p, 'refuser')}>
+					<button type="button" class="label-btn choice" disabled={busy !== null || !open} onclick={() => decide(p, 'refuser')}>
 						Refuser<span class="sr-only"> la mise sur {p.souvenir.title}</span>
 					</button>
 				</div>
@@ -105,7 +105,7 @@
 
 <style>
 	.block { border-top: 3px solid var(--vermilion); padding-top: 1rem; display: flex; flex-direction: column; gap: 0.9rem; }
-	h2 { font-size: clamp(1.4rem, 3.5vw, 2rem); }
+	h2 { font-size: clamp(1.4rem, 3.5vw, 2rem); scroll-margin-top: 4rem; }
 	h3 { font-size: 1.2rem; }
 	.sub { margin-top: 0.6rem; }
 	.muted { color: var(--ink-soft); }
@@ -121,7 +121,9 @@
 	.motif { margin: 0; border: 1px dashed var(--ink-soft); padding: 0.6rem 0.8rem; }
 	.motif figcaption { color: var(--ink-soft); margin-bottom: 0.3rem; }
 	blockquote { margin: 0; font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; }
-	.actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+	/* Same size, same weight: the interface does not nudge toward approving. */
+	.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+	.choice { width: 100%; }
 	.alert { border-left: 3px solid var(--vermilion); padding-left: 0.75rem; color: var(--vermilion); }
 	.decided li { border-bottom: 1px solid color-mix(in srgb, var(--brass) 55%, transparent); padding: 0.5rem 0; }
 	.decided li.ok { border-left: 3px solid var(--vermilion); padding-left: 0.65rem; }
