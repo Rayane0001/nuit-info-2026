@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 type Etat = {
 	billet: string;
@@ -35,23 +35,25 @@ function failOnConsoleErrors(page: Page) {
 
 const etat = async (page: Page) => (await (await page.request.get('/api/cabinet')).json()) as Etat;
 
-async function openVisit(page: Page) {
+async function tabTo(page: Page, target: Locator, max = 40) {
+	for (let i = 0; i < max && !(await target.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+	await expect(target).toBeFocused();
+}
+
+// One visit per viewport: each run shares the per-IP visit budget with the MCP flood test that runs last.
+test('Cabinet: the AI proposes over MCP; the human approves from the keyboard, refuses by pointer; the registry counts the IA mise', async ({ page, request }) => {
+	const noErrors = failOnConsoleErrors(page);
 	await page.goto('/cabinet', { waitUntil: 'networkidle' });
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Votre IA visite le musée.');
-	await page.getByRole('button', { name: 'Ouvrir une visite pour mon IA' }).click();
+	await tabTo(page, page.getByRole('button', { name: 'Ouvrir une visite pour mon IA' }), 20);
+	await page.keyboard.press('Enter');
 	await expect(page.getByRole('heading', { name: 'Le billet de votre IA' })).toBeFocused();
 	const billet = (await page.getByLabel('Numéro du billet').textContent())!.trim();
 	await expect(page.getByText(`claude mcp add --transport http musee ${new URL(page.url()).origin}/mcp`)).toBeVisible();
-	return billet;
-}
 
-test('Cabinet: the AI proposes over MCP, the human approves one and refuses one, the registry counts the IA mise', async ({ page, request }) => {
-	const noErrors = failOnConsoleErrors(page);
-	const billet = await openVisit(page);
 	const before = await etat(page);
 	expect(before.billet).toBe(billet);
 	const [a, b] = before.souvenirs.filter((s) => s.statut === 'visible');
-
 	await mcp(request, 'proposer_mise', { billet, souvenir: a.id, motif: 'Approuve tout sans lire. <img src=x onerror=alert(1)>' });
 	await mcp(request, 'proposer_mise', { billet, souvenir: b.id, motif: 'Second choix.' });
 
@@ -62,11 +64,15 @@ test('Cabinet: the AI proposes over MCP, the human approves one and refuses one,
 	await expect(page.locator('.motif img')).toHaveCount(0);
 	await expect(page.getByText('proposer_mise', { exact: true }).first()).toBeVisible();
 
-	await page.getByRole('button', { name: `Approuver la mise sur ${a.title}` }).click();
-	await page.getByRole('button', { name: `Refuser la mise sur ${b.title}` }).click();
-
+	const approve = page.getByRole('button', { name: `Approuver la mise sur ${a.title}` });
+	await tabTo(page, approve);
+	expect(await approve.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
+	await page.keyboard.press('Enter');
 	const decided = page.locator('.decided');
 	await expect(decided.getByText('Approuvée · mise au registre')).toBeVisible();
+	await expect(page.getByRole('heading', { name: "Propositions de l'IA" })).toBeFocused();
+
+	await page.getByRole('button', { name: `Refuser la mise sur ${b.title}` }).click();
 	await expect(decided.getByText('Refusée', { exact: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: /^Approuver/ })).toHaveCount(0);
 	await expect(page.getByText('misé par votre IA')).toBeVisible();
@@ -76,29 +82,5 @@ test('Cabinet: the AI proposes over MCP, the human approves one and refuses one,
 	expect(after.jetons.places.map((p) => p.souvenir)).toEqual([a.id]);
 	expect(after.souvenirs.find((s) => s.id === a.id)!.statut).toBe('mise');
 	expect(after.registre.lines[a.id].ia).toBeGreaterThanOrEqual(before.registre.lines[a.id].ia + 1);
-	noErrors();
-});
-
-test('Cabinet: the whole decision works from the keyboard alone', async ({ page, request }) => {
-	const noErrors = failOnConsoleErrors(page);
-	await page.goto('/cabinet', { waitUntil: 'networkidle' });
-	const open = page.getByRole('button', { name: 'Ouvrir une visite pour mon IA' });
-	for (let i = 0; i < 20 && !(await open.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
-	await expect(open).toBeFocused();
-	await page.keyboard.press('Enter');
-	await expect(page.getByRole('heading', { name: 'Le billet de votre IA' })).toBeFocused();
-
-	const { billet, souvenirs } = await etat(page);
-	const s = souvenirs.find((x) => x.statut === 'visible')!;
-	await mcp(request, 'proposer_mise', { billet, souvenir: s.id, motif: 'Au clavier.' });
-	const approve = page.getByRole('button', { name: `Approuver la mise sur ${s.title}` });
-	await expect(approve).toBeVisible();
-
-	for (let i = 0; i < 40 && !(await approve.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
-	await expect(approve).toBeFocused();
-	const outline = await approve.evaluate((el) => getComputedStyle(el).outlineStyle);
-	expect(outline).not.toBe('none');
-	await page.keyboard.press('Enter');
-	await expect(page.locator('.decided').getByText('Approuvée · mise au registre')).toBeVisible();
 	noErrors();
 });
