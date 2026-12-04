@@ -7,8 +7,11 @@
 			`Commence par etat_de_la_visite avec ce billet, parcours la collection, puis propose jusqu'à 3 mises avec proposer_mise en donnant ton motif. ` +
 			`Tu ne peux pas miser toi-même : je déciderai de chaque proposition dans le Cabinet du Conservateur.`
 	);
-	const claudeCode = $derived(`claude mcp add --transport http musee ${mcpUrl}`);
-	const jsonConfig = $derived(JSON.stringify({ mcpServers: { musee: { type: 'http', url: mcpUrl } } }, null, 2));
+	// The billet travels as a Bearer header so the AI need not repeat it; the tools still accept it as an argument.
+	const claudeCode = $derived(`claude mcp add --transport http musee ${mcpUrl} --header "Authorization: Bearer ${billet}"`);
+	const jsonConfig = $derived(
+		JSON.stringify({ mcpServers: { musee: { type: 'http', url: mcpUrl, headers: { Authorization: `Bearer ${billet}` } } } }, null, 2)
+	);
 
 	let copied = $state('');
 

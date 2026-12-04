@@ -19,7 +19,10 @@ export type Proposition = {
 
 export type EtatCabinet = {
 	billet: string;
-	startedAt: Instant;
+	/** null until the AI's first MCP call starts the memory clock. */
+	startedAt: Instant | null;
+	/** Visit expiry (2 h after creation). */
+	expiresAt: Instant;
 	now: Instant;
 	souvenirs: { id: string; inv: string; title: string; year: number; statut: StatutSouvenir }[];
 	jetons: { places: { jeton: number; souvenir: string }[]; libres: number[] };
