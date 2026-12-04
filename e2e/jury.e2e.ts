@@ -50,7 +50,7 @@ test('jury path: the 3D hall → inventory of 8 objects → the pawn walks over 
 	await expect(page.getByRole('heading', { name: /^Il reste \d+ Nuits à écrire\.$/ })).toBeVisible();
 	await expect(page.locator('.sceau')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Partager mon inventaire' })).toBeVisible();
-	await expect(page.getByText(/mises? au registre/)).toBeVisible();
+	await expect(page.getByText(/jetons? posés? par tous les visiteurs/)).toBeVisible();
 	await expect(page.getByText(/^Passeport · 1 \/ 4 tampons$/)).toBeVisible();
 	for (const door of ['Salle des hasards heureux', 'Récolement', 'Boutique du musée']) await expect(page.getByRole('link', { name: door })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Salle des hasards heureux' })).toHaveAttribute('href', '/casino');

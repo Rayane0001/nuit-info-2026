@@ -87,13 +87,16 @@ const shade = <T extends THREE.Object3D>(o: T): T => (o.traverse((c) => c instan
 function panelling(x0: number, z0: number, x1: number, z1: number, nx: number, nz: number, top: number) {
 	const g = new THREE.Group(), len = Math.hypot(x1 - x0, z1 - z0), cx = (x0 + x1) / 2 + nx * 0.06, cz = (z0 + z1) / 2 + nz * 0.06, along = x0 === x1;
 	const box = (h: number, y: number, depth: number, hex: number) => block(along ? depth : len, h, along ? len : depth, cx + nx * depth * 0.3, y, cz + nz * depth * 0.3, hex);
-	g.add(box(1, 0.5, 0.08, WOOD), box(0.07, 1.02, 0.14, BRASS), box(0.12, 0.08, 0.1, INK), box(0.3, top - 0.15, 0.12, PAPER), box(0.06, top - 0.32, 0.14, INK));
+	g.add(box(1, 0.5, 0.08, WOOD), box(0.07, 1.02, 0.14, BRASS), box(0.12, 0.08, 0.1, INK));
 	// Raised panels in the dado, every 1.2 m.
 	for (let t = 0.6; t < len - 0.3; t += 1.2) {
 		const px = along ? cx + nx * 0.06 : Math.min(x0, x1) + t, pz = along ? Math.min(z0, z1) + t : cz + nz * 0.06;
 		g.add(block(along ? 0.02 : 0.9, 0.6, along ? 0.9 : 0.02, px, 0.5, pz, 0x4a372a));
 	}
-	return shade(g);
+	shade(g);
+	// Added after the shading: from up there the crown would throw a stray stripe of shadow across the hall.
+	g.add(box(0.3, top - 0.15, 0.12, PAPER), box(0.06, top - 0.32, 0.14, INK));
+	return g;
 }
 
 function bench(x: number, z: number) {
@@ -154,7 +157,8 @@ function nuitPlaques() {
 export function createOrnements() {
 	const root = new THREE.Group();
 	root.add(panelling(-HALL_X, -HALL_Z, HALL_X, -HALL_Z, 0, 1, WALL_H));
-	const edges = [-HALL_Z, ...DOORS.flatMap((d) => [d.z - 0.85, d.z + 0.85]), HALL_Z * 3];
+	// North to south whatever the order of DOORS, or the dado runs across the doorways.
+	const edges = [-HALL_Z, ...DOORS.map((d) => d.z).sort((a, b) => a - b).flatMap((z) => [z - 0.85, z + 0.85]), HALL_Z * 3];
 	for (let i = 0; i < edges.length; i += 2) root.add(panelling(-HALL_X, edges[i], -HALL_X, edges[i + 1], 1, 0, WALL_H));
 	for (const [a, b] of [[-HALL_Z, -CORRIDOR_Z], [CORRIDOR_Z, HALL_Z * 3]]) root.add(panelling(HALL_X, a, HALL_X, b, -1, 0, WALL_H));
 	for (const o of OBSTACLES) root.add(o.hx > 0.5 ? bench(o.x, o.z) : palm(o.x, o.z));

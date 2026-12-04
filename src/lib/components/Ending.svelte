@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { futureYears, memories, memoryById } from '#lib/collection.ts';
-	import { formatCote, formatShare } from '#lib/ledger.ts';
+	import { formatShare } from '#lib/ledger.ts';
 	import { frenchDate, ics, inauguration } from '#lib/ics.ts';
 	import { PASTILLE_KEY } from '#lib/bluff.ts';
 	import { rachete } from '#lib/casino/rachat.ts';
@@ -43,9 +43,9 @@
 
 <section class="fin appear" id="fin" aria-labelledby="fin-title" tabindex="-1">
 	<header>
-		<p class="mono">Rien ne va plus</p>
+		<p class="mono">Votre visite est terminée</p>
 		<h2 id="fin-title">Il reste {left} Nuits à écrire.</h2>
-		<p class="bet">Pari pris : 3 décembre 2026. À tenir avant 2046.</p>
+		<p class="bet">Vingt Nuits de l'Info nous séparent de 2046. {saved.length ? `Vos jetons en ont gravé ${saved.length} : les autres restent à inventer.` : 'Elles restent toutes à inventer.'}</p>
 	</header>
 
 	<Plaques3D bind:active={walled} plaques={futureYears.map((year) => ({ year, title: byYear.get(year)?.title ?? null }))} />
@@ -65,7 +65,7 @@
 
 	<div class="cols">
 		<article class="billet appear" style:--d="1.2s" aria-label="Votre billet">
-			<p class="mono head">Billet · {visit.ticket ? `n° ${visit.ticket.slice(0, 8)}` : 'hors registre'}</p>
+			<p class="mono head">Billet · {visit.ticket ? `n° ${visit.ticket.slice(0, 8)}` : 'non enregistré'}</p>
 			<div class="verdict">
 				<p class="sceau">{r.title}</p>
 				<p>{r.why}</p>
@@ -75,8 +75,8 @@
 				{#if visit.tally}
 					{@const v = verdict(visit.jetons, visit.tally)}
 					{@const g = gain(visit.jetons, visit.tally)}
-					<p><span class="mono">Style de mise · {v.title}</span> — {v.why}</p>
-					{#if visit.placed}<p class="mono">Gain si ces futurs arrivent : {g === null ? 'cote non établie' : `${g.toFixed(1).replace('.', ',')} jetons pour 3 misés`}</p>{/if}
+					<p><span class="mono">Votre façon de miser · {v.title}</span> — {v.why}</p>
+					{#if visit.placed && g !== null}<p>Si ces futurs arrivent, vos 3 jetons en vaudront <strong>{g.toFixed(1).replace('.', ',')}</strong> : moins un souvenir est choisi par les autres visiteurs, plus il rapporte.</p>{/if}
 				{/if}
 			</div>
 			{#if saved.length}
@@ -91,46 +91,47 @@
 					{/each}
 				</ul>
 			{:else}
-				<p class="none">Aucun jeton misé. Les vingt plaques restent vierges : rien n'est perdu, rien n'est promis.</p>
+				<p class="none">Vous n'avez posé aucun jeton : les vingt plaques restent vierges.</p>
 			{/if}
 			{#if tapis}
 				<div class="dossier">
-					<p class="mono">Tapis · dossier complet · {tapis.inv}</p>
+					<p class="mono">Vos trois jetons sur le même souvenir : voici son dossier · {tapis.inv}</p>
 					<p>{tapis.dossier}</p>
 				</div>
 			{/if}
 			{#if pastille}<p class="mono"><span class="dot"></span> Pastille d'honneur · Salle des hasards heureux</p>{/if}
 			{#if rachat}<p><span class="mono">Souvenir racheté aux tables · {rachat.inv}</span> {rachat.title}, {rachat.year}</p>{/if}
-			<p class="inaug">Inauguration : {frenchDate(inauguration())} — 40ᵉ Nuit de l'Info</p>
+			<p class="inaug">Rendez-vous à l'inauguration : {frenchDate(inauguration())}, 40ᵉ Nuit de l'Info</p>
 			<a class="label-btn" href={icsHref} download="inauguration-2046.ics">Ajouter au calendrier</a>
 		</article>
 
 		<div class="registre appear" style:--d="1.5s" aria-live="polite">
-			<h3>Ce qu'ont misé les visiteurs, humains ou IA</h3>
+			<h3>Ce qu'ont choisi tous les visiteurs, humains ou IA</h3>
 			{#if visit.tally}
 				{@const t = visit.tally}
-				<p class="mono total">{t.total} mise{t.total > 1 ? 's' : ''} au registre{t.established ? '' : ` · cotes établies à partir de 20`}</p>
+				<p class="mono total">{t.total} jeton{t.total > 1 ? 's' : ''} posé{t.total > 1 ? 's' : ''} par tous les visiteurs</p>
 				<ul>
 					{#each memories as m (m.id)}
 						{@const l = t.lines[m.id]}
 						<li>
 							<p class="row"><span>{m.title}</span><span class="mono">{l.count} · {formatShare(l.share)}</span></p>
 							<span class="bar" style="--w: {l.share * 100}%"></span>
-							<p class="mono sub">{formatCote(l.cote)}{#if l.ia}{` · dont ${l.ia} par une IA`}{/if}</p>
+							<p class="mono sub">{l.cote === null ? '' : `rapporte × ${l.cote.toFixed(1).replace('.', ',')}`}{#if l.ia}{` · dont ${l.ia} par une IA`}{/if}</p>
 						</li>
 					{/each}
 				</ul>
-				<a href="/recolement">D'où vient ce chiffre ?</a>
+				<a href="/recolement">Vérifier ces chiffres dans la salle d'enquête →</a>
 			{:else if visit.ledgerError}
-				<p class="err">Registre injoignable : {visit.ledgerError} Votre visite est complète, mais vos mises n'ont pas été enregistrées.</p>
+				<p class="err">Le serveur n'a pas répondu ({visit.ledgerError}). Votre visite est complète, mais vos jetons n'ont pas été comptés avec ceux des autres.</p>
 			{:else}
-				<p class="mono">Lecture du registre…</p>
+				<p class="mono">Chargement des jetons des autres visiteurs…</p>
 			{/if}
 		</div>
 	</div>
 
 	<nav class="doors" aria-label="Passeport du musée : portes latérales">
 		<p class="mono">Passeport · {passport.stamps.length} / {Object.keys(STAMPS).length} tampons</p>
+		<p>Trois autres salles vous attendent : chacune tamponne votre passeport.</p>
 		{#each DOORS as [id, href] (id)}
 			{@const done = passport.stamps.includes(id)}
 			<a {href} class:done>{STAMPS[id]}{#if done}<span class="mono"> · tamponné</span>{/if}</a>
@@ -140,7 +141,7 @@
 		<p class="honneur"><span class="mono">20ᵉ Nuit de l'Info · 3 décembre 2026</span> Visiteur d'honneur : vous avez parcouru tout le musée.</p>
 	{/if}
 
-	<button class="label-btn again" onclick={onrestart}>Revenir au 3 décembre 2026</button>
+	<button class="label-btn again" onclick={onrestart}>Rejouer une visite</button>
 </section>
 
 <style>

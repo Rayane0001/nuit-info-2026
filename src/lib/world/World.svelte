@@ -222,6 +222,9 @@
 		<button class="label-btn" aria-expanded={registre} aria-controls="tiroir" onclick={() => (registre = !registre)}>Version texte</button>
 	</div>
 
+	{#if inv.pending && inv.last && !showEnding}
+		{#key inv.last.cardId}<p class="verdict stamp" class:ok={inv.last.ok} class:ko={!inv.last.ok} aria-hidden="true">{inv.last.ok ? 'Bien placé' : 'Raté'}<span class="mono">{inv.last.year}</span></p>{/key}
+	{/if}
 	<p class="sr-only" aria-live="polite">
 		{#if inv.last}{inv.last.ok ? `Bien inventorié : ${inv.last.title}, ${inv.last.year}.` : `Mal inventorié : ${inv.last.title} — c'était en ${inv.last.year}.${inv.last.erasedTitle ? ` Un souvenir de 2046 s'efface : ${inv.last.erasedTitle}.` : ''}`}{/if}
 		{#if visit.inventoryDone}Inventaire terminé : {score} / {ROUND} bien placés.{/if}
@@ -345,8 +348,9 @@
 	.mark.kept { background: var(--vermilion); border-color: var(--vermilion); }
 	.mark.lost { background: transparent; border-color: var(--vermilion); opacity: 0.6; }
 	.outils { position: absolute; z-index: 3; top: 0.7rem; right: clamp(0.6rem, 2.5vw, 1.25rem); display: flex; align-items: stretch; gap: 0.4rem; }
-	.outils .label-btn { min-height: 36px; padding: 0.3em 0.7em; font-size: 0.68rem; background: var(--paper); }
-	.outils .label-btn.accent { background: var(--vermilion); }
+	.outils .label-btn { min-height: 36px; padding: 0.3em 0.7em; font-size: 0.68rem; }
+	/* Paper only at rest: hovered or pressed, the global ink and vermilion grounds keep the label readable. */
+	.outils .label-btn:not(.accent, :hover, [aria-pressed='true']) { background: var(--paper); }
 	.marks { background: var(--paper); border: 2px solid var(--ink); padding: 0 0.6rem; }
 	.objet {
 		position: absolute; z-index: 2; top: 0.7rem; left: clamp(0.6rem, 2.5vw, 1.25rem);
@@ -362,6 +366,14 @@
 	.encre span.bas { background: var(--vermilion); }
 	.efface { border: 1px solid var(--vermilion); color: var(--vermilion); padding: 0.35rem 0.55rem; font-size: 0.88rem; }
 	.stamp { justify-self: start; font-size: 0.7rem; }
+	.verdict {
+		position: absolute; z-index: 2; inset: auto 0 15%; margin-inline: auto; width: fit-content; pointer-events: none;
+		display: grid; justify-items: center; padding: 0.35rem 1.4rem 0.5rem; border-width: 6px; background: var(--paper);
+		font: 600 clamp(1.8rem, 6vw, 3rem) / 1 var(--serif); text-transform: uppercase; letter-spacing: 0.04em;
+	}
+	.verdict.ok { transform: rotate(-4deg); }
+	.verdict.ko { transform: rotate(3deg); }
+	.verdict span { font-size: 0.42em; letter-spacing: 0.2em; }
 	.bas {
 		position: absolute; z-index: 2; inset: auto 0 0; pointer-events: none;
 		display: flex; align-items: flex-end; gap: 1rem; padding: 0.9rem clamp(0.6rem, 2.5vw, 1.25rem);
@@ -383,7 +395,8 @@
 		background: var(--vermilion); color: var(--paper); border: 2px solid var(--ink); font: 500 1.05rem var(--serif);
 	}
 	.panneau .mono { display: block; font-size: 0.62rem; opacity: 0.9; }
-	.panneau.gauche { left: 0; border-left: 0; background: var(--brass); color: var(--ink); }
+	/* Low on the left: the visit panel above grows with the title of the object and must never sit under it. */
+	.panneau.gauche { top: auto; bottom: 5.5rem; left: 0; border-left: 0; background: var(--brass); color: var(--ink); }
 	.panneau.droite { right: 0; border-right: 0; }
 	.panneau.sortie { top: auto; bottom: 5.5rem; }
 	.panneau:disabled { background: var(--paper); color: var(--ink-soft); cursor: default; }
@@ -412,5 +425,6 @@
 		.objectif { font-size: 0.85rem; }
 		.panneau { top: 44%; font-size: 0.8rem; padding: 0.3rem 0.45rem; max-width: 7.5rem; }
 		.panneau .mono { font-size: 0.5rem; }
+		.panneau.gauche { bottom: 10.5rem; }
 	}
 </style>

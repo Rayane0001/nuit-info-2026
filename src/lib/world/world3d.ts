@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createCommande } from '#lib/casino/commande.ts';
 import { FRAME_UNITS, GHOST_UNITS, HAND_UNITS, drawFrame, drawGhost, drawHand } from '#lib/gallery-textures.ts';
 import { BRASS, INK, VERMILION, block, createDecor, inked, matte } from './decor.ts';
-import { beacon, createGuide } from './guide.ts';
+import { beacon, createBurst, createGuide } from './guide.ts';
 import { DOORS, GAP_Z, HALL_X, HALL_Z, SPAWN, frameX, gapX, inCorridorZone, memoryX, memoryZ, move, reach, route, standFor, zoneOf, type Layout, type Reach, type Zone } from './plan.ts';
 import { pool } from './ornements.ts';
 import { MEMORY_PX, drawMemory, type MemoryCard } from './textures.ts';
@@ -77,7 +77,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 	let handKey = '';
 
 	// The timeline: one frame per item, sliding along the north wall as the frise grows.
-	type Frame = { group: THREE.Group; plate: THREE.Mesh; tex: THREE.CanvasTexture; key: string; x: number; flying: number };
+	type Frame = { group: THREE.Group; plate: THREE.Mesh; tex: THREE.CanvasTexture; key: string; x: number; flying: number; ok?: boolean };
 	const frames = new Map<string, Frame>();
 	const frameGeo = new THREE.PlaneGeometry(FRAME_W, FRAME_H), boxGeo = new THREE.BoxGeometry(FRAME_W + 0.12, FRAME_H + 0.12, 0.08);
 	const frameAt = (item: Item, x: number, index: number) => {
@@ -101,6 +101,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 			frames.set(item.id, f);
 		}
 		f.x = x;
+		f.ok = item.verdict;
 		f.plate.userData = { kind: 'frame', index };
 		const key = `${item.year}|${item.title}|${item.verdict}|${fontsReady}`;
 		if (key !== f.key) {
@@ -113,8 +114,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		}
 	};
 
-	const guide = createGuide(), marks: THREE.Mesh[] = [];
-	scene.add(guide.arrows);
+	const guide = createGuide(), burst = createBurst(), marks: THREE.Mesh[] = [];
+	let shake = 0;
+	scene.add(guide.arrows, burst.bits);
 	for (const d of DOORS) {
 		const mark = beacon(BRASS);
 		mark.position.set(-HALL_X + 0.6, 2.35, d.z);
@@ -326,6 +328,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		camPos.lerp(tmp, ease);
 		camLook.lerp(tmp.set(who.x + cx * 2.2, 1.3, (who.z + cz * 2.2) * lerp(1, mid, west) + aside), ease);
 		camera.position.copy(camPos);
+		// A wrong frame jolts the picture as it hits the wall.
+		if ((shake = Math.max(0, shake - dt * 3)) > 0) camera.position.y += Math.sin(now / 18) * 0.09 * shake;
 		camera.lookAt(camLook);
 
 		const carrying = Boolean(state?.current) && !inCorridorZone(who.x);
@@ -342,8 +346,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 			f.group.position.x = lerp(f.group.position.x, f.x, k);
 			f.group.position.y = lerp(f.group.position.y, FRAME_Y, k);
 			f.group.position.z = lerp(f.group.position.z, -HALL_Z + 0.06, k);
-			if (f.flying && Math.abs(f.group.position.z + HALL_Z) < 0.1) f.flying = 0;
+			if (f.flying && Math.abs(f.group.position.z + HALL_Z) < 0.25) {
+				f.flying = 0;
+				burst.fire(f.group.position.x, FRAME_Y, -HALL_Z + 0.2, f.ok !== false);
+				if (f.ok === false) shake = 1;
+			}
 		}
+		burst.step(dt);
 		for (const mk of marks) ((mk.position.y = (mk.userData.y ??= mk.position.y) + Math.sin(now / 260) * 0.08), (mk.rotation.y = now / 700));
 		const targets: [number, number][] = state?.guide === 'gaps' ? layout.open.map((gap) => standFor({ kind: 'gap', gap }, layout)) : state?.guide === 'line' ? [[HALL_X + 2.5, 0]] : [];
 		guide.trace(who.x, who.z, targets.filter(([tx, tz]) => Math.hypot(tx - who.x, tz - who.z) > 1.2), now);

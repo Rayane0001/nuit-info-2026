@@ -80,9 +80,10 @@ export function createDecor() {
 		for (const dz of [-0.8, 0.8]) root.add(block(0.12, 2.75, 0.12, -HALL_X + 0.05, 1.375, d.z + dz, BRASS));
 		root.add(block(0.12, 0.12, 1.72, -HALL_X + 0.05, 2.75, d.z, BRASS));
 		root.add(at(sign(d.what, STAMPS[d.id], 2.45), -HALL_X + 0.02, 3.4, d.z, Math.PI / 2));
-		const mat = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.5), matte(VERMILION));
+		// Short enough to stop before the brass plaques set in the floor.
+		const mat = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.5), matte(VERMILION));
 		mat.rotation.x = -Math.PI / 2;
-		root.add(at(mat, -HALL_X + 0.7, 0.01, d.z));
+		root.add(at(mat, -HALL_X + 0.5, 0.01, d.z));
 	}
 
 	// The line of 3 December 2026, and over the doorway the year it leads to.
