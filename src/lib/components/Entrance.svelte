@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { exhibits } from '#lib/collection.ts';
-	import Cartel from './Cartel.svelte';
 	import Corridor from './Corridor.svelte';
 
-	let { remaining, erased, onstart }: { remaining: number; erased: number; onstart: () => void } = $props();
+	let { remaining, erased, onstart, onreplay }: { remaining: number; erased: number; onstart: () => void; onreplay: () => void } = $props();
+
 </script>
 
 <header class="entree">
@@ -12,14 +11,19 @@
 		<div class="drawing"><Corridor {erased} /></div>
 		<div class="aside">
 			<h1>Inventaire avant oubli</h1>
-			<p class="thesis">« Chaque réussite fut un pari. »</p>
-			<p class="mono count" aria-live="polite">Souvenirs restants : <strong>{remaining}</strong></p>
-			<div class="first"><Cartel exhibit={exhibits[0]} /></div>
+			<p class="story">Un soir, vous avez tapé n'importe quoi dans une IA obscure. Elle vous a montré 2046. Vous en êtes revenu avec sept souvenirs du futur… et <em>ils s'effacent déjà</em>.</p>
+
+			<ol class="rules">
+				<li><strong>Remettez chaque objet à sa date</strong> : réussites de l'Humanité, sujets des Nuits de l'Info… avant que leur encre ne s'efface.</li>
+				<li><strong>Chaque erreur efface un souvenir du futur</strong> : sept souvenirs de 2046 dépendent de votre inventaire.</li>
+				<li><strong>Passez la ligne</strong> du 3 décembre 2026 et gravez trois futurs avec vos jetons.</li>
+			</ol>
+
+			<!-- svelte-ignore a11y_autofocus -->
+			<button id="commencer" class="label-btn accent start" onclick={onstart} autofocus>Faites l'inventaire avant l'oubli !</button>
+			<p class="mono remaining">Souvenirs restants : {remaining}</p>
+			<button class="mono replay" onclick={onreplay}>▶ Revoir la bande-annonce</button>
 		</div>
-	</div>
-	<div class="cta">
-		<button class="prompt" onclick={onstart}>Saisissez n'importe quoi<span class="caret" aria-hidden="true"></span></button>
-		<p class="mono hint">une touche, un geste : n'importe quoi</p>
 	</div>
 </header>
 
@@ -39,73 +43,60 @@
 	.grid {
 		flex: 1;
 		display: grid;
-		grid-template-columns: minmax(0, 1.5fr) minmax(16rem, 1fr);
+		grid-template-columns: minmax(0, 1.3fr) minmax(18rem, 1fr);
 		gap: clamp(1rem, 4vw, 3.5rem);
 		align-items: center;
 	}
 	h1 {
-		font-size: clamp(2.6rem, 6vw, 4.8rem);
+		font-size: clamp(2.6rem, 5.5vw, 4.4rem);
 		font-weight: 450;
 		letter-spacing: -0.01em;
+		line-height: 1.02;
 	}
-	.thesis {
-		font-style: italic;
-		font-size: 1.3rem;
-		margin: 0.4rem 0 1.2rem;
+	.story {
+		font-size: 1.2rem;
+		margin: 0.6rem 0 1rem;
+		max-width: var(--measure);
 	}
-	.count {
-		margin-bottom: 1.4rem;
-		font-size: 0.85rem;
-	}
-	.count strong {
+	.story em {
 		color: var(--vermilion);
-		font-weight: 400;
 	}
-	.cta {
-		text-align: center;
+	.start {
+		margin-top: 1.4rem;
+		font-size: 0.95rem;
+		padding: 0.9em 1.6em;
 	}
-	.prompt {
-		background: none;
-		border: none;
-		font: inherit;
-		font-size: clamp(1.5rem, 3.5vw, 2.3rem);
-		color: var(--ink);
-		cursor: pointer;
-		padding: 0.2em 0.4em;
-		min-height: 44px;
-	}
-	.caret {
-		display: inline-block;
-		width: 0.5em;
-		height: 1em;
-		margin-left: 0.15em;
-		vertical-align: -0.12em;
-		background: var(--vermilion);
-		animation: blink 1.1s steps(1) infinite;
-	}
-	.hint {
+	.remaining {
+		margin-top: 0.6rem;
 		color: var(--ink-soft);
 	}
-	@keyframes blink {
-		50% {
-			opacity: 0;
-		}
+	.rules {
+		margin: 1rem 0 0;
+		padding-left: 1.4rem;
+		display: grid;
+		gap: 0.3rem;
+		max-width: var(--measure);
 	}
-	/* On phones the call to action must sit inside the first screen, before the cartel. */
+	.replay {
+		margin-top: 1rem;
+		min-height: 44px;
+		padding: 0;
+		background: none;
+		border: none;
+		color: var(--ink-soft);
+		text-decoration: underline;
+		cursor: pointer;
+	}
+	.rules strong {
+		font-weight: 600;
+	}
 	@media (max-width: 760px) {
-		.grid,
-		.aside {
-			display: contents;
+		.grid {
+			grid-template-columns: minmax(0, 1fr);
 		}
-		.cta {
-			order: 1;
-			text-align: left;
-		}
-		.first {
-			order: 2;
-		}
-		.count {
-			margin-bottom: 0;
+		.drawing {
+			max-height: 28svh;
+			overflow: hidden;
 		}
 	}
 </style>

@@ -1,5 +1,6 @@
 import { memoryIds } from '#lib/collection.ts';
 import { nextToErase, placedCount } from '#lib/clock.ts';
+import { ROUND } from '#lib/inventory.ts';
 import type { Tally } from '#lib/ledger.ts';
 import { api } from '#lib/api.ts';
 
@@ -12,6 +13,9 @@ export class Visit {
 	alive = $state<string[]>([...memoryIds]);
 	jetons = $state<Record<string, number>>({});
 	frozen = $state(false);
+	/** One entry per inventoried card: placed at its date or not. */
+	results = $state<boolean[]>([]);
+	inventoryDone = $derived(this.results.length === ROUND);
 	ticket = $state<string | null>(null);
 	tally = $state<Tally | null>(null);
 	/** Why the ledger could not be reached; shown on screen, never hidden. */
@@ -21,7 +25,6 @@ export class Visit {
 	unplaced = $derived(JETONS - this.placed);
 	saved = $derived(memoryIds.filter((id) => this.jetons[id]));
 	tapis = $derived(this.saved.length === 1 && this.placed === JETONS ? this.saved[0] : null);
-	nextOut = $derived(this.phase === 'souvenirs' ? nextToErase({ alive: this.alive, jetons: this.jetons, unplaced: this.unplaced }) : null);
 
 	start() {
 		if (this.phase === 'entree') this.phase = 'expo';
@@ -33,12 +36,11 @@ export class Visit {
 		this.openTicket();
 	}
 
-	/** Returns false when the clock has nothing left to take. */
-	tick(): boolean {
-		const id = this.nextOut;
-		if (!id) return false;
-		this.alive = this.alive.filter((x) => x !== id);
-		return true;
+	/** A card placed or timed out. A wrong date costs one memory of the future, never below the three jetons' worth. */
+	inventoried(ok: boolean) {
+		this.results = [...this.results, ok];
+		const id = ok ? null : nextToErase({ alive: this.alive, jetons: {}, unplaced: JETONS });
+		if (id) this.alive = this.alive.filter((x) => x !== id);
 	}
 
 	place(id: string) {
@@ -64,10 +66,32 @@ export class Visit {
 		this.commit();
 	}
 
+	/** A finished visit, as this tab keeps it: a visitor back from a side room finds their ticket, not the entrance. */
+	snapshot() {
+		return JSON.stringify({ alive: this.alive, jetons: this.jetons, results: this.results, ticket: this.ticket });
+	}
+
+	/** Returns false, and changes nothing, when there is no finished visit to come back to. */
+	resume(saved: string | null): boolean {
+		if (!saved) return false;
+		try {
+			const v = JSON.parse(saved) as Pick<Visit, 'alive' | 'jetons' | 'results' | 'ticket'>;
+			const known = (ids: string[]) => ids.every((id) => memoryIds.includes(id));
+			if (!known(v.alive) || !known(Object.keys(v.jetons)) || placedCount(v.jetons) > JETONS || v.results.length !== ROUND) throw new Error('visite incohérente');
+			Object.assign(this, { alive: v.alive, jetons: v.jetons, results: v.results.map(Boolean), ticket: v.ticket ? String(v.ticket) : null, phase: 'fin' });
+		} catch (e) {
+			console.warn(`Visite enregistrée illisible, on repart de l'entrée : ${(e as Error).message}`);
+			return false;
+		}
+		this.refresh();
+		return true;
+	}
+
 	restart() {
 		this.phase = 'expo';
 		this.alive = [...memoryIds];
 		this.jetons = {};
+		this.results = [];
 		this.ticket = null;
 		this.tally = null;
 		this.ledgerError = null;

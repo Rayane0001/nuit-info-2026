@@ -66,3 +66,27 @@ export function replayDoubleCount(mises: Mise[], memoryIds: string[]): ReplayRes
 		}));
 	return { mise, miseRef: `${mise.ticket}:${mise.jeton}`, avant, double, corrige, moved };
 }
+
+function shuffle<T>(items: T[], random: () => number): T[] {
+	const out = [...items];
+	for (let i = out.length - 1; i > 0; i--) {
+		const j = Math.floor(random() * (i + 1));
+		[out[i], out[j]] = [out[j], out[i]];
+	}
+	return out;
+}
+
+/** n ledger rows containing the target mise twice at random positions, never duplicating any other row. */
+export function suspects(mises: Mise[], miseRef: string, n = 8, random = Math.random): Mise[] {
+	if (n < 2) throw new Error(`suspects requires n >= 2, got ${n}`);
+	const unique = dedupe(mises);
+	const target = unique.find((m) => `${m.ticket}:${m.jeton}` === miseRef);
+	if (!target) throw new Error(`Unknown mise_ref: ${miseRef}`);
+	const others = shuffle(
+		unique.filter((m) => `${m.ticket}:${m.jeton}` !== miseRef),
+		random
+	)
+		.slice(0, n - 2)
+		.map((m) => ({ ...m }));
+	return shuffle([{ ...target }, { ...target }, ...others], random);
+}

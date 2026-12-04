@@ -61,7 +61,7 @@ export function normalize(raw: Raw, slug: string) {
 		nature: raw.natureLabel,
 		family: raw.parentProductNatureLabel,
 		catchline: raw.catchline.trim(),
-		designedFor: raw.designedFor.trim(),
+		designedFor: raw.designedFor.trim().replace(/\b[A-Z]+\b/g, (w) => SHOUTED_LEVELS[w] ?? w),
 		levels: struct('niveau de pratique'),
 		pack: Number(struct('conditionnement').join(' ').match(/lot de (\d+)/)?.[1] ?? 1),
 		sports: (raw.sportDisciplines ?? []).map((s) => s.name),
@@ -146,8 +146,12 @@ export function levelGap(p: Product, level: Level): string | null {
 }
 
 /** Deterministic summary per level, from the product's own sentences: the fallback when the AI is unavailable. */
+/** Decathlon writes the practice level in capitals (« joueur DEBUTANT »), which shouts in a sentence. */
+const SHOUTED_LEVELS: Record<string, string> = { DEBUTANT: 'débutant', DEBUTANTS: 'débutants', CONFIRME: 'confirmé', CONFIRMES: 'confirmés', EXPERT: 'expert', EXPERTS: 'experts' };
+
 export function brief(p: Product, level: Level): string {
-	if (level === 'debutant') return `${p.designedFor} ${p.benefits.map((b) => b.value).slice(0, 2).join(' ')}`;
+	// Decathlon's « designed for » often continues « Conçu pour : … » in lower case.
+	if (level === 'debutant') return `${/^\p{Ll}/u.test(p.designedFor) ? `Conçu pour ${p.designedFor}` : p.designedFor} ${p.benefits.map((b) => b.value).slice(0, 2).join(' ')}`;
 	if (level === 'expert') return p.benefits.map((b) => `${b.label} : ${b.value}`).join(' · ');
 	return p.catchline.replace(/\s*\n\s*/g, ' ');
 }
