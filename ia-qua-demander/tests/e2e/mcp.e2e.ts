@@ -147,7 +147,9 @@ test('rejects invalid MCP requests, origins and oversized bodies', async ({ requ
 		const response = await rpc(request, 'tools/call', { name: 'proposer_mise', arguments: args });
 		expect(response.result?.isError ?? Boolean(response.error)).toBe(true);
 	}
-	expect((await request.post('/mcp', { headers: { origin: 'https://ailleurs.invalid' }, data: {} })).status()).toBe(403);
+	for (const origin of ['https://ailleurs.invalid', 'null']) {
+		expect((await request.post('/mcp', { headers: { origin }, data: {} })).status()).toBe(403);
+	}
 	expect((await request.post('/mcp', { data: { oversized: 'x'.repeat(20_000) } })).status()).toBe(413);
 	expect((await state(request)).propositions).toEqual([]);
 });

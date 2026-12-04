@@ -143,7 +143,7 @@ describe('Cabinet approvals', () => {
 			await decision(await proposeFirst(), { decision: 'refuser' });
 		}
 		const { propositions } = await currentState();
-		expect(propositions).toHaveLength(51);
+		expect(propositions).toHaveLength(21);
 		expect(propositions.at(-1)).toMatchObject({ id: ongoing.id, statut: 'en_attente' });
 		expect(propositions[0].createdAt).toBe(visit.startedAt + 53);
 	});

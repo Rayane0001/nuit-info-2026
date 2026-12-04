@@ -87,7 +87,7 @@ export async function visitState(db: D1Database, visit: Visit) {
 			UNION ALL
 			SELECT * FROM (
 				SELECT * FROM propositions WHERE ticket_id = ? AND (statut <> 'en_attente' OR expires_at <= ?)
-				ORDER BY created_at DESC, id LIMIT 50
+				ORDER BY created_at DESC, id LIMIT 20
 			)
 			ORDER BY created_at DESC, id`)
 			.bind(visit.id, now, visit.id, now).all<Proposal>()
