@@ -115,8 +115,8 @@ leur raison (même document).
 
 ### Tri du scan v2 de `src/` : de la détection à la preuve
 
-`gs scan src` (`evidence/scan-src.json`) : 46 fichiers analysés, 6 non pris en charge,
-**7 constats**, 41 ms. Chaque constat a été trié en lisant le code ; les six constats non corrigés ont été revérifiés et
+`gs scan src` sur le commit `e5e31e3` (`evidence/scan-src.json`) : 46 fichiers analysés, 6 non pris en charge,
+**7 constats**, 41 ms (sur `main` `a61b66d` le 4 déc. : 43 candidats non triés, voir [Reproductibilité](evidence/national/README.md#reproductibilité-4-déc-2026)). Chaque constat a été trié en lisant le code ; les six constats non corrigés ont été revérifiés et
 mesurés indépendamment ([`evidence/verification/national-residual.md`](evidence/verification/national-residual.md)) :
 
 | Constat | Règle | Verdict | Raison |
@@ -130,7 +130,7 @@ mesurés indépendamment ([`evidence/verification/national-residual.md`](evidenc
 | `src/lib/server/catalogue.ts:6` regex dans `map` | `js.regex-in-loop` | **faux positif en pratique** | Exécuté à chaque chargement du module (build/prérendu et démarrage de chaque isolat Worker qui sert `/api/boutique`) : 2 évaluations (≈ 1 µs) ; le coût du chargement vient surtout des 370 Ko de JSON (≈ 0,7 ms sous Node). |
 
 La chaîne complète du skill sur le projet national est donc visible : **scan** (`db.ts:55`,
-gravité haute) → **tri** (réel : le coût croît avec les visites) → **correctif proposé** minimal
+confiance haute) → **tri** (réel : le coût croît avec les visites) → **correctif proposé** minimal
 (patch `evidence/national/01-registre-lectures-bornees.patch`, `src/` non modifié) → **mesure** avec garde d'équivalence
 (tableau ci-dessus : réponse 390 fois plus petite à 10 000 visites) → **tests** 36/36. Sur les
 trois lectures SQL complètes signalées, une seule méritait un correctif ; les deux autres sont

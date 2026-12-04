@@ -98,3 +98,23 @@ node --import "$E/bench/register.mjs" "$E/bench/registre-bench.mjs" \
 ```
 
 Le harnais dure environ 5 s. Codes de sortie : 0 si les versions sont équivalentes, 3 sinon.
+
+## Reproductibilité (4 déc. 2026)
+
+Les mesures ci-dessus portent sur `e5e31e3` et restent inchangées. Le 4 déc. 2026, la même commande a été relancée sur ce commit et sur `main` (`a61b66d`), avec le scanner actuel du dépôt (il n'existe pas encore dans `e5e31e3`, on le lance donc dans une copie exportée). Gravités lues dans la sortie `--json` : le suffixe `[règle/xxx]` de la sortie texte est la **confiance**, pas la gravité.
+
+| Commit | Constats | Gravité | Fichiers analysés | Patch `git apply --check` |
+|---|---|---|---|---|
+| `e5e31e3` (historique, 3 déc.) | **7** | 6 moyenne (3 `js.find-in-loop`, 3 `sql.unbounded-select` : `db.ts:49`, `db.ts:55`, `journal.ts:9`), 1 faible (`js.regex-in-loop`) | 46 | **s'applique** |
+| `13295be` (4 déc.) | 7, identiques (`src/` inchangé) | idem | 46 | s'applique |
+| `a61b66d` (`main`, 4 déc.) | **43** | 27 haute (`js.gpu-in-render-loop`, nouveau code 3D/casino/monde, confiance moyenne), 13 moyenne (10 `js.find-in-loop`, 3 `sql.unbounded-select` : `db.ts:62`, `db.ts:68`, `journal.ts:9`), 3 faible (`js.regex-in-loop`) | 116 | **échoue** (`src/lib/recolement.test.ts`, `src/routes/recolement/+page.svelte` ont changé) |
+
+Les 36 nouveaux constats de `a61b66d` sont des **candidats statiques non triés** : aucun n'a été lu ni mesuré. La lecture non bornée visée par le patch existe toujours : `db.ts:55` est devenu **`src/lib/server/db.ts:68`** (`allMises`, toujours appelé par `GET /api/registre`). Le patch devra être refait sur le code actuel ; le gain mesuré ci-dessus vaut pour `e5e31e3`.
+
+```sh
+R=$PWD; rm -rf /tmp/gs-e5e31e3; mkdir -p /tmp/gs-e5e31e3
+git archive e5e31e3 | tar -x -C /tmp/gs-e5e31e3
+(cd /tmp/gs-e5e31e3 && node "$R/greenskill/skill/scripts/gs.mjs" scan src)   # 7 signalement(s), 46 fichier(s)
+(cd /tmp/gs-e5e31e3 && git apply --check "$R/greenskill/docs/evidence/national/01-registre-lectures-bornees.patch")   # sans sortie : s'applique
+node greenskill/skill/scripts/gs.mjs scan src   # à a61b66d : 43 signalement(s), 116 fichier(s) ; évolue avec le musée
+```
