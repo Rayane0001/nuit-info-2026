@@ -24,7 +24,7 @@ ia-qua-demander/
 ├── src/server/    museum.ts (outils, ressource, prompt) · collection.ts (schémas, cartel non fiable) · transport.ts (/mcp)
 ├── src/security/  cabinet.ts (visite, cookie propriétaire) · proposals.ts (propositions, approbation atomique) · http.ts (Origin, taille, comparaison à temps constant)
 ├── src/ui/        Cabinet, Billet, Visite, Propositions, Registre, Pourquoi (.svelte) · cabinet-api.ts
-├── tests/unit/    cabinet.test.ts (18 tests) · d1.ts (D1 sur node:sqlite avec les vraies migrations)
+├── tests/unit/    cabinet.test.ts (19 tests) · http.test.ts (2, liste blanche d'hôtes) · d1.ts (D1 sur node:sqlite avec les vraies migrations)
 ├── tests/e2e/     mcp.e2e.ts (6) · cabinet.e2e.ts (mobile + bureau)
 ├── demos/         client-scripte.mjs (client scripté, pas une IA)
 └── docs/          ARCHITECTURE · SECURITY · RAPPORT · DEMO · evidence/
@@ -40,6 +40,7 @@ Adaptateurs minces hors du dossier, chacun nécessaire :
 | `src/routes/cabinet/+page.svelte` | Page `/cabinet`, qui monte `src/ui/Cabinet.svelte`. |
 | `src/lib/server/db.ts` | `placeMise` refuse en 403 les billets `ia` non approuvés, ce qui ferme le contournement par `/api/mises`. |
 | `src/lib/components/Ending.svelte` | Une porte « Cabinet du Conservateur » en fin de visite. |
+| `wrangler.jsonc` | `vars.ALLOWED_HOSTS` : liste blanche des noms d'hôtes publics. |
 | `package.json`, `tsconfig.json`, `vite.config.ts`, `playwright.config.ts` | L'alias `#mcp/*` et les chemins de tests relient ce dossier à l'outillage du musée. |
 
 ## Prérequis
@@ -58,7 +59,7 @@ npm run preview     # migrations D1 locales + Worker sur http://localhost:4173
 
 Avant de brancher un client, ouvrez `/cabinet`, cliquez sur « Ouvrir une visite pour mon IA » et copiez le billet.
 
-**Claude Code** (vérifié, voir `docs/evidence/claude-code.txt`) :
+**Claude Code** (vérifié, voir `docs/evidence/claude-code.txt` et `claude-code-smoke-final.txt`) :
 
 ```bash
 claude mcp add --transport http musee http://localhost:4173/mcp
@@ -100,12 +101,12 @@ Aucun outil MCP n'approuve, et `/api/mises` refuse les billets IA. Le modèle de
 
 ## Tests
 
-Tests exécutés le 4 décembre 2026 vers 03:15, tous hors ligne :
+Tests exécutés le 4 décembre 2026 vers 03:22, après la dernière fusion, tous hors ligne :
 
 | Commande | Résultat |
 |---|---|
-| `npx vitest --run` | 52/52 tests, dont 18 dans `tests/unit/cabinet.test.ts` |
-| `npx svelte-check --tsconfig ./tsconfig.json` | 0 erreur, 0 avertissement |
+| `npx vitest --run` | 55/55 tests (9 fichiers), dont 19 dans `tests/unit/cabinet.test.ts` et 2 dans `tests/unit/http.test.ts` |
+| `npx svelte-check --tsconfig ./tsconfig.json` | 0 erreur, 0 avertissement (à lancer avant le build : sinon il analyse aussi la sortie générée dans `.svelte-kit/output`) |
 | `PLAYWRIGHT_PORT=4231 npx playwright test` | 28/28 : parcours mobile et bureau, Cabinet, 6 tests MCP. Le test d'inondation passe en dernier. |
 | `cd greenskill && npm test` | 118 + 9 |
 
@@ -116,11 +117,12 @@ Deux contraintes pour les relances :
 
 ## Déploiement
 
-Le déploiement se fait uniquement depuis `main`, en trois étapes :
+Le déploiement se fait uniquement depuis `main`, en quatre étapes :
 
 1. Lancez `wrangler d1 create inventaire` et reportez le `database_id` dans `wrangler.jsonc`.
 2. Appliquez les migrations distantes : `npx wrangler d1 migrations apply inventaire --remote`. La migration `0002_cabinet.sql` en fait partie.
 3. Vérifiez les liaisons de limites de débit `RL_BILLETS` (30/60 s) et `RL_MISES` (90/60 s), déjà déclarées.
+4. **Obligatoire** : mettez le nom d'hôte public exact dans `vars.ALLOWED_HOSTS` de `wrangler.jsonc` (plusieurs noms séparés par des virgules). Sinon, `/mcp` et `/api/cabinet` répondent 403 « Hôte refusé » en production : seuls `localhost` et `127.0.0.1` sont acceptés par défaut (protection contre le DNS rebinding).
 
 Le cookie propriétaire est `Secure` par défaut en HTTPS.
 
