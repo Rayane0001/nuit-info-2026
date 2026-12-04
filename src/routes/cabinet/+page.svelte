@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import Cabinet from '../../../ia-qua-demander/src/ui/Cabinet.svelte';
+	import Cabinet from '#mcp/ui/Cabinet.svelte';
 </script>
 
 <svelte:head>

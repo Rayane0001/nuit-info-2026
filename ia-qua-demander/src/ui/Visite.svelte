@@ -5,19 +5,19 @@
 
 	const STATUT = { visible: 'visible', efface: 'effacé', mise: 'misé' } as const;
 	const fmt = new Intl.DateTimeFormat('fr-FR', { timeStyle: 'medium' });
-	const journal = $derived([...etat.activite].reverse());
 	const placed = $derived(etat.jetons.places.length);
+	const libres = $derived(etat.jetons.libres.length);
 </script>
 
 <section class="block" aria-labelledby="visite-title">
 	<h2 id="visite-title">La visite de votre IA, en direct</h2>
 
-	<div class="jetons" aria-label="Jetons : {placed} placé{placed > 1 ? 's' : ''}, {etat.jetons.libres} libre{etat.jetons.libres > 1 ? 's' : ''}">
+	<div class="jetons" aria-label="Jetons : {placed} placé{placed > 1 ? 's' : ''}, {libres} libre{libres > 1 ? 's' : ''}">
 		<p class="mono">Jetons</p>
 		<p aria-hidden="true">
-			{#each etat.jetons.places as j (j.jeton)}<span class="dot"></span>{/each}{#each Array(etat.jetons.libres) as _, i (i)}<span class="dot empty"></span>{/each}
+			{#each etat.jetons.places as j (j.jeton)}<span class="dot"></span>{/each}{#each etat.jetons.libres as j (j)}<span class="dot empty"></span>{/each}
 		</p>
-		<p class="mono muted">{placed} placé{placed > 1 ? 's' : ''} · {etat.jetons.libres} libre{etat.jetons.libres > 1 ? 's' : ''}</p>
+		<p class="mono muted">{placed} placé{placed > 1 ? 's' : ''} · {libres} libre{libres > 1 ? 's' : ''}</p>
 	</div>
 
 	<h3>Les souvenirs, selon la même horloge que pour vous</h3>
@@ -32,9 +32,9 @@
 	</ul>
 
 	<h3>Journal des appels</h3>
-	{#if journal.length}
+	{#if etat.activite.length}
 		<ol class="journal">
-			{#each journal as a, i (`${toMs(a.at)}:${a.outil}:${i}`)}
+			{#each etat.activite as a, i (`${toMs(a.at)}:${a.outil}:${i}`)}
 				<li>
 					<span class="mono muted">{fmt.format(toMs(a.at))}</span>
 					<span class="mono outil">{a.outil}</span>

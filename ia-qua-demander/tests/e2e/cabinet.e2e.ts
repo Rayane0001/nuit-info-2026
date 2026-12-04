@@ -1,6 +1,11 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-type Etat = { billet: string; souvenirs: { id: string; title: string; statut: string }[]; registre: { lines: Record<string, { ia: number }> } };
+type Etat = {
+	billet: string;
+	souvenirs: { id: string; title: string; statut: string }[];
+	jetons: { places: { jeton: number; souvenir: string }[] };
+	registre: { lines: Record<string, { ia: number }> };
+};
 
 let rpc = 0;
 /** What an external AI does: a plain MCP HTTP call carrying only the billet, never the owner cookie. */
@@ -66,10 +71,11 @@ test('Cabinet: the AI proposes over MCP, the human approves one and refuses one,
 	await expect(page.getByRole('button', { name: /^Approuver/ })).toHaveCount(0);
 	await expect(page.getByText('misé par votre IA')).toBeVisible();
 
+	// The registry is shared with parallel visitors: exact for this visit, monotonic for the whole ledger.
 	const after = await etat(page);
-	expect(after.registre.lines[a.id].ia).toBe(before.registre.lines[a.id].ia + 1);
-	expect(after.registre.lines[b.id].ia).toBe(before.registre.lines[b.id].ia);
+	expect(after.jetons.places.map((p) => p.souvenir)).toEqual([a.id]);
 	expect(after.souvenirs.find((s) => s.id === a.id)!.statut).toBe('mise');
+	expect(after.registre.lines[a.id].ia).toBeGreaterThanOrEqual(before.registre.lines[a.id].ia + 1);
 	noErrors();
 });
 

@@ -1,6 +1,6 @@
 import type { Tally } from '#lib/ledger.ts';
 
-/** Shapes of the Cabinet HTTP contract (DESIGN.md): the UI only ever reads what the server says. */
+/** Shapes of the Cabinet HTTP contract (DESIGN.md); lists arrive newest first. */
 export type StatutSouvenir = 'visible' | 'efface' | 'mise';
 export type StatutProposition = 'en_attente' | 'approuvee' | 'refusee' | 'expiree' | 'caduque';
 export type Instant = number | string;
@@ -22,7 +22,7 @@ export type EtatCabinet = {
 	startedAt: Instant;
 	now: Instant;
 	souvenirs: { id: string; inv: string; title: string; year: number; statut: StatutSouvenir }[];
-	jetons: { places: { jeton: number; souvenir: string }[]; libres: number };
+	jetons: { places: { jeton: number; souvenir: string }[]; libres: number[] };
 	propositions: Proposition[];
 	activite: { at: Instant; outil: string; resume: string }[];
 	registre: Tally;

@@ -17,7 +17,7 @@
 	};
 
 	const pending = $derived(propositions.filter((p) => p.statut === 'en_attente'));
-	const decided = $derived(propositions.filter((p) => p.statut !== 'en_attente').reverse());
+	const decided = $derived(propositions.filter((p) => p.statut !== 'en_attente'));
 
 	// Server time = client time + skew, so the countdown matches the server's 3-minute expiry.
 	let now = $state(Date.now());
