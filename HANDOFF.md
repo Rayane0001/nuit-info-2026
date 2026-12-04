@@ -15,6 +15,7 @@
 | `main` | Shared | Production deploys only | Full app, not deployed (offline for now) |
 | `feat/corridor` | Rayane | National core + 5 défis; since the last merge: the walkable 3D museum, new trailer, Récolement in three steps, plain-word ticket | Merged into `main` |
 | `dev` | Mirac | CGI casino room, linked to the museum (`feat/corridor` merged in) | Merged into `main` locally on 4 Dec (jury-path test passed); push `main` to deploy |
+| `defi/mcp` | Oussama | MCP server: Cabinet approval, host allow-list (`ALLOWED_HOSTS` is a deploy prerequisite) | **Not on `main`**: 26 commits ahead; a dry-run merge on 4 Dec 04:25 conflicts in `HANDOFF.md`, `README.md`, `playwright.config.ts`, `src/lib/components/Ending.svelte`, `tsconfig.json` |
 | `defi/greenskill` (from `gs/integration`) | GreenSkill workers | `greenskill/`, `.claude/skills/greenskill-analyser`, CI `greenskill.yml` | Local; supervisor fast-forwards; not merged to `main` |
 
 ## Code Map
