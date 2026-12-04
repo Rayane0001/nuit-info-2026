@@ -21,14 +21,10 @@ async function mcp(request: APIRequestContext, name: string, args: Record<string
 	return data.result;
 }
 
-/** The only tolerated console line is the contract's 401 for « no visit yet » on GET /api/cabinet. */
+/** Zero tolerance: with no visit yet the server answers 204, so not even a network error may be logged. */
 function failOnConsoleErrors(page: Page) {
 	const errors: string[] = [];
-	page.on('console', (m) => {
-		if (m.type() !== 'error') return;
-		if (m.location().url.endsWith('/api/cabinet') && m.text().includes('401')) return;
-		errors.push(m.text());
-	});
+	page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 	page.on('pageerror', (e) => errors.push(e.message));
 	return () => expect(errors).toEqual([]);
 }

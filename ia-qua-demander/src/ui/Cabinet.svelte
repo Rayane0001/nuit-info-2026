@@ -19,6 +19,7 @@
 	let opening = $state(false);
 	let openError = $state('');
 	let announce = $state('');
+	let expired = $state('');
 
 	let inflight = false;
 	let known: Set<string> | null = null;
@@ -28,6 +29,11 @@
 		inflight = true;
 		try {
 			const next = await lireCabinet();
+			if (!next) {
+				etat = null;
+				phase = 'sans-visite';
+				return;
+			}
 			skew = toMs(next.now) - Date.now();
 			const fresh = next.propositions.filter((p) => p.statut === 'en_attente' && known && !known.has(p.id));
 			if (fresh.length)
@@ -39,6 +45,7 @@
 		} catch (e) {
 			if (e instanceof CabinetError && e.status === 401) {
 				etat = null;
+				expired = e.message;
 				phase = 'sans-visite';
 			} else if (etat) pollError = `Liaison interrompue, nouvel essai dans 2 s : ${(e as Error).message}`;
 			else {
@@ -53,6 +60,7 @@
 	async function open() {
 		opening = true;
 		openError = '';
+		expired = '';
 		try {
 			await ouvrirVisite();
 			await refresh();
@@ -116,6 +124,7 @@
 	{:else if phase === 'sans-visite'}
 		<section class="start" aria-labelledby="start-title">
 			<h2 id="start-title" class="sr-only">Ouvrir une visite</h2>
+			{#if expired}<p class="alert" role="alert">{expired}</p>{/if}
 			<button type="button" class="label-btn accent big" disabled={opening} onclick={open}>
 				{opening ? 'Ouverture…' : 'Ouvrir une visite pour mon IA'}
 			</button>
