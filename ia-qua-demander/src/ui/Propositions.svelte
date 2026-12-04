@@ -16,7 +16,7 @@
 		caduque: 'Caduque'
 	};
 
-	const pending = $derived(propositions.filter((p) => p.statut === 'en_attente'));
+	const pending = $derived(propositions.filter((p) => p.statut === 'en_attente').sort((a, b) => a.jeton - b.jeton));
 	const decided = $derived(propositions.filter((p) => p.statut !== 'en_attente'));
 
 	// Server time = client time + skew, so the countdown matches the server's 3-minute expiry.
@@ -26,7 +26,7 @@
 		const t = setInterval(() => (now = Date.now()), 1000);
 		return () => clearInterval(t);
 	});
-	const remaining = (p: Proposition) => Math.max(0, Math.ceil((toMs(p.expiresAt) - (now + skew)) / 1000));
+	const remaining = (p: Proposition) => Math.max(0, Math.floor((toMs(p.expiresAt) - (now + skew)) / 1000));
 	const mmss = (s: number) => `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
 	const short = (e: string) => `${e.slice(0, 4)} ${e.slice(4, 8)} ${e.slice(8, 12)}`.toUpperCase();
 
