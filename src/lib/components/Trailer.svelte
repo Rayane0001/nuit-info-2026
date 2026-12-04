@@ -5,20 +5,24 @@
 	let { onend }: { onend: () => void } = $props();
 
 	const INTRO = "Un soir, vous avez tapé n'importe quoi dans une IA obscure.";
-	const TOTAL_MS = 15_500;
+	/** The first cut ran 15.5 s and visitors found it long: every time below is that cut, scaled by K. */
+	const K = 0.78;
+	const TOTAL_MS = 15_500 * K;
 	const BEATS = [
-		{ at: 0, caption: INTRO },
-		{ at: 3000, caption: 'Les réussites de l’Humanité ont perdu leur date.' },
-		{ at: 8000, caption: '3 décembre 2026' },
-		{ at: 10000, caption: 'Sept souvenirs du futur. Chaque erreur en efface un.' },
-		{ at: 13000, caption: 'Inventaire avant oubli. Remettez chaque objet à sa date.' }
+		{ at: 0 * K, caption: INTRO },
+		{ at: 3000 * K, caption: 'Les réussites de l’Humanité ont perdu leur date.' },
+		{ at: 8000 * K, caption: '3 décembre 2026' },
+		{ at: 10000 * K, caption: 'Sept souvenirs du futur. Chaque erreur en efface un.' },
+		// The last line stays a beat longer than the corridor: it has to be read.
+		{ at: 14000 * K, caption: 'Inventaire avant oubli. Remettez chaque objet à sa date.' }
 	] as const;
 
 	const ARCHES = Array.from({ length: 11 }, (_, i) => 550 + i * 700);
 	const LINE_Z = 4300;
 
 	/** Time (ms) when the camera reaches corridor depth d (matches @keyframes fly). */
-	function passMs(d: number): number {
+	const passMs = (d: number) => Math.round(fullPassMs(d) * K);
+	function fullPassMs(d: number): number {
 		if (d <= 3750) return Math.round(2945 + (d / 3750) * 5053);
 		if (d <= 4400) return Math.round(7998 + ((d - 3750) / 650) * 1503);
 		if (d <= 4750) return Math.round(9501 + ((d - 4400) / 350) * 497);
@@ -51,7 +55,7 @@
 		const timers: ReturnType<typeof setTimeout>[] = [];
 		let typer: ReturnType<typeof setInterval> | undefined;
 		if (!reduced) {
-			typer = setInterval(() => ++typed >= INTRO.length && clearInterval(typer), 34);
+			typer = setInterval(() => ++typed >= INTRO.length && clearInterval(typer), 18);
 			for (let i = 1; i < BEATS.length; i++) {
 				timers.push(setTimeout(() => {
 					beat = i;
@@ -70,7 +74,7 @@
 	});
 </script>
 
-<div class="trailer" role="dialog" aria-modal="true" aria-label="Bande-annonce" style:--total="{TOTAL_MS}ms">
+<div class="trailer" class:seuil={beat === 4} role="dialog" aria-modal="true" aria-label="Bande-annonce" style:--total="{TOTAL_MS}ms" style:--k={K}>
 	{#if !reduced}<div class="progress" aria-hidden="true"></div>{/if}
 	<button type="button" class="label-btn skip" bind:this={skipBtn} onclick={finish}>Passer</button>
 	<p class="sr-only" aria-live="polite" aria-atomic="true">{announced}</p>
@@ -92,25 +96,25 @@
 				<div class="ceiling" aria-hidden="true"></div>
 
 				{#each ARCHES as d (d)}
-					<div class="arch" style:--z="-{d}px" style:--delay="{passMs(d) - 3400}ms" aria-hidden="true"></div>
+					<div class="arch" style:--z="-{d}px" style:--delay="{passMs(d) - 3400 * K}ms" aria-hidden="true"></div>
 				{/each}
 
 				{#each exhibits as e, i (e.id)}
 					{@const d = 900 + i * 520}
-					<article class="frame past" style:--s={i % 2 ? 1 : -1} style:--z="-{d}px" style:--delay="{passMs(d) - 2100}ms">
+					<article class="frame past" style:--s={i % 2 ? 1 : -1} style:--z="-{d}px" style:--delay="{passMs(d) - 2100 * K}ms">
 						<p class="mono meta"><span>Date : ?</span><span>{e.inv}</span></p>
 						<h3>{e.title}</h3>
 						<p class="mono tag">Date perdue</p>
 					</article>
 				{/each}
 
-				<div class="threshold" style:--z="-{LINE_Z}px" style:--delay="{passMs(LINE_Z) - 2900}ms">
+				<div class="threshold" style:--z="-{LINE_Z}px" style:--delay="{passMs(LINE_Z) - 2900 * K}ms">
 					<span class="mono lintel">3 décembre 2026</span>
 				</div>
 
 				{#each memories as m, i (m.id)}
 					{@const d = 5150 + i * 370}
-					<article class="frame future" style:--s={i % 2 ? 1 : -1} style:--z="-{d}px" style:--delay="{passMs(d) - 1750}ms">
+					<article class="frame future" style:--s={i % 2 ? 1 : -1} style:--z="-{d}px" style:--delay="{passMs(d) - 1750 * K}ms">
 						<p class="mono meta"><span class="v">{m.year}</span><span>{m.inv}</span></p>
 						<h3>{m.title}</h3>
 						<p class="mono tag">Souvenir en effacement</p>
@@ -121,7 +125,7 @@
 		</div>
 
 		{#if beat >= 1 && beat <= 3}
-			<p class="caption" class:vermilion={beat === 2} aria-hidden="true">{BEATS[beat].caption}</p>
+			{#key beat}<p class="caption" class:vermilion={beat === 2} aria-hidden="true">{BEATS[beat].caption}</p>{/key}
 		{/if}
 	{/if}
 
@@ -157,7 +161,7 @@
 	}
 	.skip { position: fixed; top: 1rem; right: 1rem; z-index: 10; background: var(--paper); }
 	.intro { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; padding: 2rem; animation: intro-vis var(--total) linear forwards; }
-	.typewriter { max-width: 28ch; font-size: clamp(1.35rem, 3.2vw, 2.3rem); line-height: 1.3; min-height: 3.9em; }
+	.typewriter { max-width: 24ch; font-size: clamp(1.7rem, 4.4vw, 3.2rem); line-height: 1.2; min-height: 3.6em; }
 	.chevron { color: var(--vermilion); font-size: 1.15em; margin-right: 0.35em; }
 	.cursor { display: inline-block; width: 2px; height: 1em; margin-left: 0.12em; background: var(--vermilion); vertical-align: -0.1em; animation: blink 0.65s steps(2) infinite; }
 	.stage { position: fixed; inset: 0; perspective: var(--persp); perspective-origin: 50% 48%; animation: scene-vis var(--total) linear forwards; }
@@ -165,40 +169,44 @@
 	.floor, .ceiling, .arch, .threshold, .frame { position: absolute; left: 50%; top: 50%; }
 	.floor, .ceiling {
 		width: calc(var(--hw) * 2); height: 8400px; transform-origin: 50% 0%; backface-visibility: hidden;
-		border-inline: 1px solid color-mix(in srgb, var(--ink) 26%, var(--paper));
+		border-inline: 2px solid color-mix(in srgb, var(--ink) 55%, var(--paper));
 	}
-	.floor { transform: translate(-50%, var(--hh)) rotateX(-90deg); background: color-mix(in srgb, var(--ink) 3%, var(--paper)); }
+	.floor { transform: translate(-50%, var(--hh)) rotateX(-90deg); background: color-mix(in srgb, var(--ink) 9%, var(--paper)); }
 	.ceiling { transform: translate(-50%, calc(-1 * var(--hh))) rotateX(-90deg); border-color: color-mix(in srgb, var(--brass) 55%, var(--paper)); }
 	.spine { position: absolute; inset: 0 36%; border-inline: 1px solid color-mix(in srgb, var(--brass) 50%, var(--paper)); }
 	.floor-line { position: absolute; inset-inline: 0; height: 22px; background: var(--vermilion); }
 	.arch, .threshold {
 		width: calc(var(--hw) * 2); height: calc(var(--hh) * 2);
 		transform: translate(-50%, -50%) translateZ(var(--z));
-		opacity: 0; animation: pass 3700ms linear var(--delay) forwards;
+		opacity: 0; animation: pass calc(var(--k) * 3700ms) linear var(--delay) forwards;
 	}
-	.arch { border: 1px solid color-mix(in srgb, var(--ink) 18%, var(--paper)); border-top-color: color-mix(in srgb, var(--brass) 60%, var(--paper)); }
-	.threshold { border: 3px solid var(--vermilion); border-bottom: 0; display: flex; justify-content: center; align-items: flex-start; animation-duration: 3200ms; }
+	.arch { border: 2px solid color-mix(in srgb, var(--ink) 50%, var(--paper)); border-top-color: var(--brass); }
+	.threshold { border: 6px solid var(--vermilion); border-bottom: 0; display: flex; justify-content: center; align-items: flex-start; animation-duration: calc(var(--k) * 3200ms); }
 	.lintel { background: var(--vermilion); color: var(--paper); padding: 0.4em 1em; transform: translateY(-50%); font-size: 0.85rem; }
 	.frame {
 		top: 49%; width: clamp(195px, 24vw, 310px); padding: 0.9rem 1.05rem;
-		background: var(--paper); border: 2px solid var(--ink);
+		background: var(--paper); border: 3px solid var(--ink); box-shadow: 0 0.5rem 1.6rem rgb(20 20 19 / 0.28);
 		outline: 1px solid var(--brass); outline-offset: -6px; opacity: 0;
 		transform: translate(-50%, -50%) translateX(calc(var(--s) * var(--fx))) translateZ(var(--z)) rotateY(calc(-1 * var(--s) * var(--angle)));
 	}
-	.frame.past { animation: pass 2400ms linear var(--delay) forwards; }
-	.frame.future { border: 1px dashed var(--ink); outline: none; animation: future-frame 2000ms linear var(--delay) forwards; }
+	.frame.past { animation: pass calc(var(--k) * 2400ms) linear var(--delay) forwards; }
+	.frame.future { border: 1px dashed var(--ink); outline: none; animation: future-frame calc(var(--k) * 2000ms) linear var(--delay) forwards; }
 	.meta { display: flex; justify-content: space-between; gap: 0.5rem; color: var(--ink-soft); margin-bottom: 0.45rem; }
 	.meta .v { color: var(--vermilion); }
 	.frame h3 { font-size: clamp(0.95rem, 1.55vw, 1.25rem); line-height: 1.2; margin-bottom: 0.55rem; }
 	.tag { color: var(--ink-soft); border-top: 1px solid color-mix(in srgb, var(--ink) 25%, var(--paper)); padding-top: 0.35rem; }
-	.fog { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 48%, var(--paper) 0%, color-mix(in srgb, var(--paper) 75%, transparent) 12%, transparent 32%); }
+	.fog { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 48%, var(--paper) 0%, color-mix(in srgb, var(--paper) 60%, transparent) 7%, transparent 20%); }
 	.caption {
-		position: fixed; bottom: clamp(1.2rem, 4vh, 2.4rem); left: 50%; transform: translateX(-50%); z-index: 6;
-		background: var(--paper); border: var(--rule); padding: 0.5rem 1.1rem;
-		font-size: clamp(1rem, 2.2vw, 1.35rem); max-width: calc(100vw - 2rem); text-align: center;
+		position: fixed; bottom: clamp(2rem, 11vh, 6rem); left: 50%; translate: -50% 0; z-index: 6;
+		background: var(--ink); color: var(--paper); padding: 0.35em 0.7em;
+		font-size: clamp(1.5rem, 4.4vw, 3.4rem); line-height: 1.1; width: max-content; max-width: calc(100vw - 2rem); text-align: center;
+		animation: slam 220ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 	}
-	.caption.vermilion { border-color: var(--vermilion); color: var(--vermilion); font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
-	.card { position: relative; z-index: 6; max-width: 34rem; padding: 2rem 1.5rem; text-align: center; display: grid; justify-items: center; gap: 0.9rem; animation: card-in 450ms ease-out forwards; }
+	.caption.vermilion { background: var(--vermilion); font-family: var(--mono); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+	/* On the title card the paper thins out: the real hall, already drawn behind, is the cover picture. */
+	.trailer { transition: background-color 700ms ease-out; }
+	.trailer.seuil { background: rgb(245 240 230 / 0.35); }
+	.card { position: relative; z-index: 6; max-width: min(34rem, calc(100% - 2.2rem)); padding: 2rem clamp(1rem, 5vw, 2.2rem); background: var(--paper); border: 2px solid var(--ink); box-shadow: 10px 10px 0 rgb(20 20 19 / 0.85); text-align: center; display: grid; justify-items: center; gap: 0.9rem; animation: card-in 450ms ease-out forwards; }
 	.kicker { color: var(--ink-soft); border-bottom: 1px solid var(--brass); padding-bottom: 0.45rem; }
 	.card h2 { font-size: clamp(2.4rem, 6vw, 4.2rem); font-weight: 450; letter-spacing: -0.01em; }
 	.story { font-size: 1.12rem; color: var(--ink-soft); max-width: 38ch; }
@@ -224,6 +232,7 @@
 		85% { opacity: 0.14; filter: blur(4px); }
 		100% { opacity: 0; filter: blur(6px); }
 	}
+	@keyframes slam { from { opacity: 0; scale: 1.25; } to { opacity: 1; scale: 1; } }
 	@keyframes card-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 	@media (max-width: 640px) {
 		.trailer { --angle: 26deg; --fx: 98px; }

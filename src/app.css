@@ -149,6 +149,32 @@ a:hover {
 	}
 }
 
+/* A rubber stamp: double ink rule, slightly askew, slammed down. */
+.stamp {
+	display: inline-block;
+	padding: 0.1rem 0.45rem;
+	border: 3px double currentColor;
+	font-size: 0.68rem;
+	animation: stamp-in 0.38s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.stamp.static {
+	animation: none;
+}
+.stamp.ok {
+	color: var(--ink);
+	transform: rotate(-1.5deg);
+}
+.stamp.ko {
+	color: var(--vermilion);
+	transform: rotate(1.5deg);
+}
+@keyframes stamp-in {
+	from {
+		transform: scale(2) rotate(-8deg);
+		opacity: 0;
+	}
+}
+
 /* Between rooms: the old page slides off like a turned catalogue leaf, the new one settles in. */
 @media (prefers-reduced-motion: no-preference) {
 	::view-transition-old(root) {
