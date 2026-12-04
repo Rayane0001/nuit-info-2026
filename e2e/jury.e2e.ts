@@ -34,7 +34,6 @@ async function inventory(page: Page, keyboard = false) {
 }
 
 test('jury path: the 3D hall → inventory of 8 objects → the pawn walks over the line → three jetons → ending with rank, share and registry', async ({ page }) => {
-	test.slow(); // The whole journey, with the pawn really walking over the line in software-rendered WebGL.
 	const noErrors = failOnConsoleErrors(page);
 	await page.goto('/', { waitUntil: 'networkidle' });
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inventaire avant oubli');

@@ -5,7 +5,8 @@ export default defineConfig({
 	testMatch: '**/*.e2e.ts',
 	timeout: 60_000,
 	webServer: { command: 'npm run build && npm run preview', port: 4173, reuseExistingServer: !process.env.CI },
-	use: { baseURL: 'http://localhost:4173' },
+	// The 3D rooms on the real GPU: software WebGL draws them at 8 frames a second and the suite takes five times longer.
+	use: { baseURL: 'http://localhost:4173', launchOptions: { args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=gl'] } },
 	projects: [
 		{ name: 'mobile', testIgnore: /mcp/, use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
 		{ name: 'desktop', testIgnore: /mcp/, use: { ...devices['Desktop Chrome'] } },
