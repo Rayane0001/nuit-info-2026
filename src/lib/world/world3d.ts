@@ -365,7 +365,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 	}
 	camPos.set(who.x, 5, who.z + 6.6);
 	camLook.set(who.x, 1.3, who.z - 2.2);
-	if (intro) (camPos.set(-2, 11, 15), camLook.set(4, 1.5, -2));
+	// Kept under the top of the walls, so the opening shot never shows the void over them.
+	if (intro) (camPos.set(-2, 8, 14.5), camLook.set(3, canvas.clientWidth < canvas.clientHeight ? -3.5 : -0.5, -2));
 	raf = requestAnimationFrame(frame);
 
 	return {

@@ -74,7 +74,7 @@
 	});
 </script>
 
-<div class="trailer" role="dialog" aria-modal="true" aria-label="Bande-annonce" style:--total="{TOTAL_MS}ms" style:--k={K}>
+<div class="trailer" class:seuil={beat === 4} role="dialog" aria-modal="true" aria-label="Bande-annonce" style:--total="{TOTAL_MS}ms" style:--k={K}>
 	{#if !reduced}<div class="progress" aria-hidden="true"></div>{/if}
 	<button type="button" class="label-btn skip" bind:this={skipBtn} onclick={finish}>Passer</button>
 	<p class="sr-only" aria-live="polite" aria-atomic="true">{announced}</p>
@@ -203,7 +203,10 @@
 		animation: slam 220ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 	}
 	.caption.vermilion { background: var(--vermilion); font-family: var(--mono); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-	.card { position: relative; z-index: 6; max-width: 34rem; padding: 2rem 1.5rem; text-align: center; display: grid; justify-items: center; gap: 0.9rem; animation: card-in 450ms ease-out forwards; }
+	/* On the title card the paper thins out: the real hall, already drawn behind, is the cover picture. */
+	.trailer { transition: background-color 700ms ease-out; }
+	.trailer.seuil { background: rgb(245 240 230 / 0.35); }
+	.card { position: relative; z-index: 6; max-width: min(34rem, calc(100% - 2.2rem)); padding: 2rem clamp(1rem, 5vw, 2.2rem); background: var(--paper); border: 2px solid var(--ink); box-shadow: 10px 10px 0 rgb(20 20 19 / 0.85); text-align: center; display: grid; justify-items: center; gap: 0.9rem; animation: card-in 450ms ease-out forwards; }
 	.kicker { color: var(--ink-soft); border-bottom: 1px solid var(--brass); padding-bottom: 0.45rem; }
 	.card h2 { font-size: clamp(2.4rem, 6vw, 4.2rem); font-weight: 450; letter-spacing: -0.01em; }
 	.story { font-size: 1.12rem; color: var(--ink-soft); max-width: 38ch; }

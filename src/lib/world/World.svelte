@@ -195,7 +195,7 @@
 	}
 </script>
 
-<main class="monde" inert={behind}>
+<main class="monde" class:derriere={behind} inert={behind}>
 	{#if webgl === 'ok'}
 		<canvas
 			id="commencer"
@@ -257,7 +257,7 @@
 				{/if}
 			{:else if visit.inventoryDone}
 				<h2>Inventaire terminé&nbsp;: {score}&nbsp;/&nbsp;{ROUND} bien placés</h2>
-				<p>Souvenirs du futur encore intacts : <strong>{visit.alive.length} sur {memories.length}</strong>. Le couloir vers 2046 est ouvert, à droite.</p>
+				<p>Souvenirs du futur encore intacts : <strong>{visit.alive.length} sur {memories.length}</strong>.</p>
 			{/if}
 			{#if visit.phase === 'expo' && inv.last && !inv.last.ok && inv.last.erasedTitle && (inv.pending || visit.inventoryDone)}
 				<p class="efface">Un souvenir de 2046 s'efface : <strong>{inv.last.erasedTitle}</strong></p>
@@ -339,6 +339,8 @@
 
 <style>
 	.monde { position: fixed; inset: 0; overflow: hidden; background: var(--ink); }
+	/* Behind the trailer's title card only the hall shows, not its panels. */
+	.monde.derriere > :global(:not(canvas)) { visibility: hidden; }
 	canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
 	/* The room darkens towards the edges of the picture, like an old print. */
 	.monde::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; box-shadow: inset 0 0 18vmin rgb(20 20 19 / 0.55); }
