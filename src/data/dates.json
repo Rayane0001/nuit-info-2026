@@ -1,0 +1,58 @@
+{
+	"zero": {
+		"id": "new-horizons",
+		"year": 2006,
+		"text": "New Horizons décolle le 19 janvier 2006 et survole Pluton le 14 juillet 2015. Le zéro de cette roulette : l'année où commence l'inventaire du musée.",
+		"source": "https://science.nasa.gov/mission/new-horizons/"
+	},
+	"enonces": {
+		"plomb": "Le dernier litre d'essence au plomb pour voitures est vendu dans le monde",
+		"philae": "Premier atterrissage d'un robot sur une comète",
+		"ondes": "Premier signal d'ondes gravitationnelles capté par un observatoire",
+		"trou-noir": "Première image d'un trou noir",
+		"polio": "L'Afrique est certifiée exempte de poliovirus sauvage",
+		"paludisme": "Premier vaccin contre le paludisme recommandé par l'OMS",
+		"yinmn": "Découverte du bleu YInMn, premier nouveau pigment bleu depuis deux siècles",
+		"fausse-teigne": "On découvre qu'une chenille digère le polyéthylène",
+		"enzyme-pet": "Une enzyme mangeuse de plastique PET est rendue plus vorace par erreur",
+		"nanofils": "Une batterie à nanofils survit à des centaines de milliers de cycles",
+		"perytons": "Le mystère des « perytons » du radiotélescope de Parkes est résolu",
+		"new-horizons": "Départ de la première sonde vers Pluton",
+		"plastique": "Dernier déchet plastique repêché en Méditerranée",
+		"glacier": "Premier glacier alpin à regagner du terrain",
+		"mot-de-passe": "Dernier mot de passe",
+		"toit": "Dernière nuit passée dehors faute de toit",
+		"telephone": "Dernier téléphone jeté",
+		"etoiles": "Première nuit étoilée au-dessus de Paris",
+		"antibiotique": "Premier antibiotique trouvé par hasard dans le compost d'une cantine"
+	},
+	"ia": {
+		"consigne": "Tu es le guide IA d'un musée et tu joues à la roulette des dates. On te montre l'intitulé d'une œuvre, rien d'autre. Réponds uniquement de mémoire, par un seul objet JSON sans texte autour, de la forme {\"annee\": 2000, \"confiance\": 50, \"phrase\": \"…\"}. « annee » : l'année de l'évènement telle que tu la connais (un entier), ou null si tu n'en as vraiment aucune idée. « confiance » : ta confiance dans cette année, de 0 à 100. « phrase » : une seule phrase en français, 20 mots au plus, qui justifie ta réponse.",
+		"enregistrement": {
+			"modele": "Claude Haiku 5.5",
+			"date": "3 décembre 2026",
+			"conditions": "Les 19 intitulés en une seule demande, mêmes définitions des trois champs, sans outil, sans fichier, sans recherche. Réponses conservées telles quelles, erreurs comprises."
+		},
+		"reponses": [
+			{ "id": "plomb", "annee": 2021, "confiance": 90, "phrase": "L'Algérie fut le dernier pays à abandonner la vente d'essence au plomb, à l'échelle mondiale." },
+			{ "id": "philae", "annee": 2014, "confiance": 95, "phrase": "La sonde Rosetta a largué ce petit robot, qui s'est posé sur le noyau glacé d'une comète." },
+			{ "id": "ondes", "annee": 2015, "confiance": 90, "phrase": "Les deux détecteurs jumeaux de l'observatoire LIGO ont enregistré ce signal, annoncé début 2016." },
+			{ "id": "trou-noir", "annee": 2019, "confiance": 95, "phrase": "Un réseau mondial de radiotélescopes a capturé l'ombre de cet objet au centre de la galaxie M87." },
+			{ "id": "polio", "annee": 2020, "confiance": 85, "phrase": "Après des décennies de campagnes de vaccination, la région africaine a été déclarée libérée de cette maladie." },
+			{ "id": "paludisme", "annee": 2021, "confiance": 85, "phrase": "Ce vaccin a été recommandé après de longs essais menés auprès d'enfants en Afrique subsaharienne." },
+			{ "id": "yinmn", "annee": 2009, "confiance": 60, "phrase": "Ce pigment a été découvert presque par hasard dans un laboratoire de chimie américain, puis largement diffusé plus tard." },
+			{ "id": "fausse-teigne", "annee": 2017, "confiance": 80, "phrase": "Des chercheurs espagnols ont observé que cette chenille de cire pouvait ronger et dégrader le plastique." },
+			{ "id": "enzyme-pet", "annee": 2020, "confiance": 35, "phrase": "Une modification accidentelle d'une enzyme de recyclage du plastique a finalement accéléré son action sur les bouteilles." },
+			{ "id": "nanofils", "annee": null, "confiance": 10, "phrase": "Je ne connais pas de publication précise sur cette batterie et sa durée de vie en cycles." },
+			{ "id": "perytons", "annee": 2015, "confiance": 85, "phrase": "Les signaux parasites captés par ce radiotélescope australien venaient finalement d'appareils électroménagers mal isolés." },
+			{ "id": "new-horizons", "annee": 2006, "confiance": 95, "phrase": "La sonde a quitté la Terre pour survoler Pluton, puis poursuivre sa route vers la ceinture de Kuiper." },
+			{ "id": "plastique", "annee": null, "confiance": 5, "phrase": "Il n'existe aucun registre fiable qui désigne un tel déchet comme le dernier repêché." },
+			{ "id": "glacier", "annee": null, "confiance": 5, "phrase": "Je n'ai pas de source fiable sur un glacier alpin ayant regagné du terrain pour la première fois." },
+			{ "id": "mot-de-passe", "annee": null, "confiance": 0, "phrase": "Un dernier mot de passe n'a pas de date identifiable, car il change à chaque nouvelle création." },
+			{ "id": "toit", "annee": null, "confiance": 0, "phrase": "Une dernière nuit sans toit ne correspond à aucun évènement daté que je connaisse." },
+			{ "id": "telephone", "annee": null, "confiance": 0, "phrase": "Le dernier téléphone jeté n'est pas un évènement documenté que je puisse dater." },
+			{ "id": "etoiles", "annee": null, "confiance": 5, "phrase": "Je ne connais pas de date précise pour une première nuit étoilée au-dessus de Paris." },
+			{ "id": "antibiotique", "annee": null, "confiance": 5, "phrase": "Je ne connais pas de découverte documentée d'un antibiotique issu d'un compost de cantine." }
+		]
+	}
+}

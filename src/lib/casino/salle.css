@@ -1,0 +1,64 @@
+/* One look for every table: their components only add what is theirs. */
+.salle {
+	.tables,
+	.actions,
+	.barre {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		align-items: center;
+	}
+	.tables,
+	.barre {
+		justify-content: center;
+	}
+	kbd {
+		font-family: var(--mono);
+		font-size: 0.85em;
+		padding: 0.05rem 0.4rem;
+		border: 1px solid currentColor;
+		color: var(--ink);
+	}
+	.label-btn kbd {
+		color: inherit;
+		opacity: 0.75;
+	}
+	/* A finger has no keys: their hints would only be noise on a phone. */
+	@media (pointer: coarse) {
+		.barre kbd {
+			display: none;
+		}
+	}
+	h1 {
+		font-size: clamp(1.5rem, 4.5vw, 2rem);
+		font-weight: 400;
+	}
+	.note {
+		color: var(--ink-soft);
+		text-transform: none;
+	}
+	a.label-btn {
+		text-decoration: none;
+		display: inline-flex;
+		align-items: center;
+	}
+	/* The one line that says what is happening at the table: the result is read here, not in a panel. */
+	.etat {
+		align-self: center;
+		max-width: 44rem;
+		padding: 0.35rem 0.9rem;
+		background: rgb(20 20 19 / 0.85);
+		font-size: clamp(1rem, 3.6vw, 1.25rem);
+		text-align: center;
+	}
+	.barre strong {
+		font-weight: 400;
+		color: var(--brass);
+	}
+	.label-btn.accent strong {
+		color: inherit;
+	}
+	.communs {
+		font-size: 0.85em;
+	}
+}

@@ -50,6 +50,27 @@ test('jury path: entrance → inventory of 8 objects → line → three jetons �
 	await expect(page.getByText(/mises? au registre/)).toBeVisible();
 	await expect(page.getByText(/^Passeport · 1 \/ 4 tampons$/)).toBeVisible();
 	for (const door of ['Salle des hasards heureux', 'Récolement', 'Boutique du musée']) await expect(page.getByRole('link', { name: door })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Salle des hasards heureux' })).toHaveAttribute('href', '/casino');
+	noErrors();
+});
+
+test('back from the casino, the visitor finds their ticket and the memory bought back at the tables', async ({ page }) => {
+	const noErrors = failOnConsoleErrors(page);
+	await page.addInitScript(() => {
+		localStorage.setItem('bande-annonce', '1');
+		localStorage.setItem('pastille-hasards', '1');
+		localStorage.setItem('souvenir-rachete', 'toit');
+		sessionStorage.setItem('visite', JSON.stringify({ alive: ['toit'], jetons: { toit: 3 }, results: [true, true, false, true, true, true, false, true], ticket: null }));
+	});
+	await page.goto('/', { waitUntil: 'networkidle' });
+	await expect(page.getByRole('heading', { name: 'Il reste 19 Nuits à écrire.' })).toBeVisible();
+	const billet = page.getByRole('article', { name: 'Votre billet' });
+	await expect(billet.getByText(/^Souvenir racheté aux tables · SOUV\. 2046-004/)).toBeVisible();
+	await expect(billet.getByText("Pastille d'honneur · Salle des hasards heureux")).toBeVisible();
+	await page.getByRole('link', { name: 'Salle des hasards heureux' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rachetez un souvenir');
+	await page.getByRole('link', { name: '← Couloir' }).click();
+	await expect(page.getByRole('heading', { name: 'Il reste 19 Nuits à écrire.' })).toBeVisible();
 	noErrors();
 });
 

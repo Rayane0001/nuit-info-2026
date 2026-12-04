@@ -11,6 +11,7 @@
 	const visit = new Visit();
 	const POLL_MS = 5000;
 	const TRAILER_KEY = 'bande-annonce';
+	const VISIT_KEY = 'visite';
 	/** Before the line the erosion only eats the far end of the drawing, never a memory. */
 	const AMBIENT_MAX = 3;
 	let erased = $state(0);
@@ -54,6 +55,7 @@
 	onMount(() => {
 		reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		showTrailer = localStorage.getItem(TRAILER_KEY) !== '1';
+		visit.resume(sessionStorage.getItem(VISIT_KEY));
 		// Input only delays the guide: the visit starts from the button, a scroll, or the guide itself.
 		const onInput = () => (lastInput = Date.now());
 		const events = ['keydown', 'pointerdown', 'wheel', 'touchstart'] as const;
@@ -94,6 +96,8 @@
 	// The ending: show it, then keep the registry live (AI visitors' mises land here too).
 	$effect(() => {
 		if (visit.phase !== 'fin') return;
+		// Kept for this tab only: the side rooms lead back to the ticket.
+		sessionStorage.setItem(VISIT_KEY, visit.snapshot());
 		tick().then(() => go('fin'));
 		const poll = setInterval(() => visit.refresh(), POLL_MS);
 		return () => clearInterval(poll);
@@ -106,5 +110,5 @@
 	<Entrance remaining={visit.alive.length} {erased} behind={showTrailer} onstart={begin} onreplay={() => (showTrailer = true)} />
 	<Permanent {visit} />
 	<Memories {visit} />
-	{#if visit.phase === 'fin'}<Ending {visit} onrestart={() => (visit.restart(), tick().then(() => go('exposition')))} />{/if}
+	{#if visit.phase === 'fin'}<Ending {visit} onrestart={() => (sessionStorage.removeItem(VISIT_KEY), visit.restart(), tick().then(() => go('exposition')))} />{/if}
 </main>

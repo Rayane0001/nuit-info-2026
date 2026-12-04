@@ -6,6 +6,8 @@ Toutes les ressources externes utilisées dans le projet (polices, icônes, imag
 |---|---|---|---|---|
 | EB Garamond | Police (auto-hébergée via Fontsource) | Georg Duffner, Octavio Pardo | SIL Open Font License 1.1 | https://github.com/octaviopardo/EBGaramond12 · https://fontsource.org/fonts/eb-garamond |
 | IBM Plex Mono | Police (auto-hébergée via Fontsource) | IBM (Mike Abbink, Bold Monday) | SIL Open Font License 1.1 | https://github.com/IBM/plex · https://fontsource.org/fonts/ibm-plex-mono |
+| three.js | Bibliothèque 3D (salle `/casino` ; aucun modèle ni texture externe : tout est géométrie dessinée dans le code) | three.js authors | MIT | https://github.com/mrdoob/three.js |
+| Stratégie de base du blackjack (conseil de l'IA à la table de `/casino`) | Données (table de décision, banque qui tire sur 17 souple) | Contributeurs de Wikipédia, article « Blackjack » | CC BY-SA 4.0 | https://en.wikipedia.org/wiki/Blackjack#Basic_strategy |
 | Sujets, participants, équipes, sites et défis des éditions 2007–2025 | Données | Nuit de l'Info | Faits publics cités | https://www.nuitdelinfo.com/ |
 | Faits des cartels, souvenirs « déjà en cours » et cartes de la Salle des hasards | Données | Sources citées sur chaque cartel | Faits publics cités | Liens `source` dans [`src/data/collection.json`](src/data/collection.json), affichés sur chaque cartel |
 | Cartel « Injection de prompt » | Données | OWASP Top 10 for LLM Applications, LLM01 | CC BY-SA 4.0 | https://genai.owasp.org/llmrisk/llm01-prompt-injection/ |

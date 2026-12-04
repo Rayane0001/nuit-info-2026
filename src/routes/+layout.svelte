@@ -11,7 +11,11 @@
 	// Rooms turn like the pages of a catalogue (View Transitions API; browsers without it just cut).
 	onNavigate((nav) => {
 		if (!document.startViewTransition || nav.from?.url.pathname === nav.to?.url.pathname) return;
-		return new Promise((resolve) => document.startViewTransition(async () => (resolve(), await nav.complete)));
+		return new Promise((resolve) => {
+			const turn = document.startViewTransition(async () => (resolve(), await nav.complete));
+			// A browser may give the animation up (the viewport changed size mid-way): the room is reached all the same, it just cuts.
+			turn.ready.catch(() => {});
+		});
 	});
 	$effect(() => {
 		if (!passport.fresh) return;

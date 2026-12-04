@@ -66,6 +66,27 @@ export class Visit {
 		this.commit();
 	}
 
+	/** A finished visit, as this tab keeps it: a visitor back from a side room finds their ticket, not the entrance. */
+	snapshot() {
+		return JSON.stringify({ alive: this.alive, jetons: this.jetons, results: this.results, ticket: this.ticket });
+	}
+
+	/** Returns false, and changes nothing, when there is no finished visit to come back to. */
+	resume(saved: string | null): boolean {
+		if (!saved) return false;
+		try {
+			const v = JSON.parse(saved) as Pick<Visit, 'alive' | 'jetons' | 'results' | 'ticket'>;
+			const known = (ids: string[]) => ids.every((id) => memoryIds.includes(id));
+			if (!known(v.alive) || !known(Object.keys(v.jetons)) || placedCount(v.jetons) > JETONS || v.results.length !== ROUND) throw new Error('visite incohérente');
+			Object.assign(this, { alive: v.alive, jetons: v.jetons, results: v.results.map(Boolean), ticket: v.ticket ? String(v.ticket) : null, phase: 'fin' });
+		} catch (e) {
+			console.warn(`Visite enregistrée illisible, on repart de l'entrée : ${(e as Error).message}`);
+			return false;
+		}
+		this.refresh();
+		return true;
+	}
+
 	restart() {
 		this.phase = 'expo';
 		this.alive = [...memoryIds];

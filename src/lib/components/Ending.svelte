@@ -3,6 +3,7 @@
 	import { formatCote, formatShare } from '#lib/ledger.ts';
 	import { frenchDate, ics, inauguration } from '#lib/ics.ts';
 	import { PASTILLE_KEY } from '#lib/bluff.ts';
+	import { rachete } from '#lib/casino/rachat.ts';
 	import type { Visit } from '#lib/visit.svelte.ts';
 	import { gain, rank, verdict } from '#lib/score.ts';
 	import { shareText } from '#lib/inventory.ts';
@@ -18,7 +19,9 @@
 	const left = $derived(20 - saved.length);
 	const tapis = $derived(visit.tapis ? memoryById(visit.tapis) : null);
 	const pastille = typeof localStorage !== 'undefined' && localStorage.getItem(PASTILLE_KEY) === '1';
-	const DOORS: [StampId, string][] = [['hasards', '/hasards'], ['recolement', '/recolement'], ['boutique', '/boutique']];
+	const rachat = typeof localStorage === 'undefined' ? null : rachete(localStorage);
+	// The Salle des hasards heureux is the room one walks into; its card table stays one link away inside.
+	const DOORS: [StampId, string][] = [['hasards', '/casino'], ['recolement', '/recolement'], ['boutique', '/boutique']];
 	onMount(() => passport.stamp('couloir'));
 	const r = $derived(rank(visit.results));
 	let shared = $state('');
@@ -97,6 +100,7 @@
 				</div>
 			{/if}
 			{#if pastille}<p class="mono"><span class="dot"></span> Pastille d'honneur · Salle des hasards heureux</p>{/if}
+			{#if rachat}<p><span class="mono">Souvenir racheté aux tables · {rachat.inv}</span> {rachat.title}, {rachat.year}</p>{/if}
 			<p class="inaug">Inauguration : {frenchDate(inauguration())} — 40ᵉ Nuit de l'Info</p>
 			<a class="label-btn" href={icsHref} download="inauguration-2046.ics">Ajouter au calendrier</a>
 		</article>
