@@ -2,6 +2,7 @@
 	"extends": "$app/tsconfig",
 	"compilerOptions": {
 		"strict": true,
+		"paths": { "#lib/*": ["./src/lib/*"], "#mcp/*": ["./ia-qua-demander/src/*"] },
 		"types": [
 			"$app/types",
 			"./worker-configuration.d.ts"
@@ -9,6 +10,8 @@
 	},
 	"include": [
 		"src",
+		"ia-qua-demander/src",
+		"ia-qua-demander/tests",
 		"vite.config.ts",
 		"playwright.config.ts"
 	]
