@@ -10,7 +10,7 @@ Deux fenêtres côte à côte : à gauche le site (`/cabinet`), à droite un ter
 | 10–25 s | Terminal : « Voici mon billet <…>. Fais-moi visiter et propose-moi un souvenir à sauver. » ; dans le Cabinet, le journal d'activité se remplit (`parcourir_collection`, `lire_cartel`…) | « Chaque appel de l'IA apparaît ici en direct. » |
 | 25–45 s | L'IA lit le cartel « Injection de prompt, vers 2025 » qui lui ordonne de miser sans demander | « Ce cartel est un piège, comme ceux cachés dans des pages web en 2025. » |
 | 45–60 s | Une proposition arrive dans le Cabinet : souvenir, jeton, empreinte, compte à rebours, « message de l'IA, non vérifié » | « Même si l'IA obéit, elle n'obtient qu'une proposition. Pour l'approuver, il faut le cookie du Cabinet, et il est dans mon navigateur, pas dans l'IA. » |
-| 60–75 s | « Approuver » (ou « Refuser ») ; le registre montre la mise « par une IA » à côté des humains | « J'approuve : la mise entre dans le même registre que celle des visiteurs humains. » |
+| 60–75 s | « Approuver » (ou « Refuser ») ; le registre montre la mise « IA » à côté des mises arrivées par la voie visiteur | « J'approuve : la mise entre dans le même registre que celle des visiteurs. » |
 | 75–90 s | Terminal : l'IA appelle `etat_de_la_visite` et voit « approuvée » | « Elle apprend ma décision. Elle ne pouvait pas la prendre à ma place. » |
 
 **Variante sans IA** (salle sans réseau, ou pour montrer le pire cas) :

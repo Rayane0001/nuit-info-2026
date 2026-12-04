@@ -40,7 +40,7 @@ SDK `@modelcontextprotocol/server` **2.4.0** (paquet `core` 2.4.0), `createMcpHa
 | Outil | `lire_cartel({id})` | Lecture : cartel structuré, texte d'exposition dans un champ marqué « donnée non fiable » | `readOnlyHint: true` |
 | Outil | `etat_de_la_visite({billet})` | Lecture : souvenirs visibles, jetons, propositions et leur statut | `readOnlyHint: true` |
 | Outil | `proposer_mise({billet, souvenir, motif})` | **Agit** sans miser : crée une proposition en attente | `readOnlyHint: false`, `destructiveHint: false`, `idempotentHint: false`, `openWorldHint: false` |
-| Outil | `consulter_registre()` | Lecture : décompte public humains / IA depuis le registre | `readOnlyHint: true` |
+| Outil | `consulter_registre()` | Lecture : décompte public par voie d'arrivée (voie visiteur « humain » / Cabinet « IA ») | `readOnlyHint: true` |
 | Ressource | `musee://collection` | Collection en JSON | — |
 | Prompt | `visite_guidee({billet})` | Fait de l'assistant un guide qui propose, n'impose pas | — |
 

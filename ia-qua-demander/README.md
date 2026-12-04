@@ -45,7 +45,7 @@ Adaptateurs minces hors du dossier, chacun nécessaire :
 
 ## Prérequis
 
-Node 22 ou plus récent (vérifié avec Node 26). Installez les dépendances à la racine du dépôt. Ce dossier n'a aucune dépendance propre : son `package.json` ne contient que des scripts qui délèguent à la racine.
+Node **22.17 ou plus récent, en version paire** (22, 24, 26) : `@sveltejs/kit` 3.4.1 exige `>=22.17` et `vitest` 5.1.2 `^22.12.0 || ^24.0.0 || >=26.0.0` (champs `engines` des dépendances installées). Vérifié : Node 26.13 (poste) et Node 22.23.5 (conteneur `node:22.23.5`, voir Tests). Installez les dépendances à la racine du dépôt. Ce dossier n'a aucune dépendance propre : son `package.json` ne contient que des scripts qui délèguent à la racine.
 
 ## Installer et lancer en local
 
@@ -124,14 +124,24 @@ Le déploiement se fait uniquement depuis `main`, en quatre étapes :
 1. Lancez `wrangler d1 create inventaire` et reportez le `database_id` dans `wrangler.jsonc`.
 2. Appliquez les migrations distantes : `npx wrangler d1 migrations apply inventaire --remote`. La migration `0002_cabinet.sql` en fait partie.
 3. Vérifiez les liaisons de limites de débit `RL_BILLETS` (30/60 s) et `RL_MISES` (90/60 s), déjà déclarées.
-4. **Obligatoire** : mettez le nom d'hôte public exact dans `vars.ALLOWED_HOSTS` (plusieurs noms séparés par des virgules ; c'est la protection contre le DNS rebinding). Vérifiez ensuite qu'un `POST /mcp` en ligne ne répond pas 403.
+4. **Obligatoire** : mettez le nom d'hôte public exact dans `vars.ALLOWED_HOSTS`. C'est la protection contre le DNS rebinding.
+   - Mettez le nom d'hôte seul, sans `https://`, sans port et sans chemin. Séparez plusieurs noms par des virgules.
+   - Avec `workers_dev: true`, l'hôte est `inventaire-avant-oubli.<sous-domaine de votre compte>.workers.dev` : recopiez exactement l'URL affichée par `npx wrangler deploy`.
+   - Pour un domaine personnalisé, ajoutez aussi son nom.
+   - Pour une fois, sans modifier le fichier : `npx wrangler deploy --var ALLOWED_HOSTS:<nom-d-hote>`.
+   - Vérifiez ensuite qu'un `POST /mcp` en ligne ne répond pas 403 « Hôte refusé ».
 
 Le cookie propriétaire est `Secure` par défaut en HTTPS.
+
+## Dépendances
+
+`npm audit` signale 5 alertes hautes, toutes dues à `ws` (GHSA-37g9-w4hg-h9qr) dans les outils de développement `wrangler` et `miniflare`. `npm audit --omit=dev` n'en signale aucune. Le détail est dans `docs/SECURITY.md`.
 
 ## Limites
 
 - **Pas d'OAuth** : l'autorisation est optionnelle dans la spécification MCP. La voie de production, avec `@cloudflare/workers-oauth-provider`, est décrite dans `docs/SECURITY.md`.
 - **Billet au porteur** : valable 2 h, il permet de proposer mais jamais d'approuver.
+- **« Humain » = voie visiteur** : le registre classe les mises par route d'arrivée. La voie visiteur publique est scriptable ; un billet du Cabinet ne peut pas l'emprunter.
 - **Pas de preuve de présence humaine** : l'approbation prouve la possession du cookie du Cabinet. Un agent qui ouvre lui-même sa propre visite en HTTP peut approuver ses propres propositions (comme n'importe quel visiteur), jamais celles d'une autre visite. Feuille de route : OAuth 2.1 et WebAuthn (`docs/SECURITY.md`).
 - **Limites de débit** : comptées par IP et par emplacement Cloudflare. Un jury qui partage une même IP partage aussi les limites.
 - **Activité visible dans le Cabinet** : seuls les appels qui portent un billet y apparaissent. `lire_cartel` n'en prend pas.

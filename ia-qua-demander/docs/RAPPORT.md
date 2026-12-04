@@ -33,6 +33,7 @@ C'est la recommandation d'OWASP (LLM01, LLM06) : moindre privilège, approbation
 - **Pas d'OAuth** : l'autorisation est optionnelle dans la spécification MCP et le musée n'a pas de comptes. Nous livrons une capacité bornée (le billet propose) et une séparation des droits (seul le cookie du Cabinet approuve), et décrivons la voie OAuth 2.1 de production (`docs/SECURITY.md`).
 - **Pas de preuve de présence humaine** : une approbation prouve la possession du cookie du Cabinet, pas qu'un humain a cliqué. Un agent qui parle HTTP lui-même peut ouvrir **sa propre** visite et approuver ses propres propositions, ce qui revient à être lui-même un visiteur ; il ne peut jamais approuver dans la visite de quelqu'un d'autre (vérifié : 403 / 401). Feuille de route : comptes OAuth 2.1 et WebAuthn avec présence de l'utilisateur.
 - **Liste blanche d'hôtes fermée par défaut** : `/mcp` et le Cabinet n'acceptent que `localhost`, `127.0.0.1` et les noms de `ALLOWED_HOSTS`. La mise en ligne exige d'y ajouter le nom d'hôte public, sinon ces deux entrées répondent 403. Le musée n'est pas concerné.
+- **« Humain » = voie visiteur** : le registre classe une mise selon la route par laquelle elle est arrivée. La voie visiteur (`/api/billets` + `/api/mises`) est publique et scriptable, comme tout musée sans comptes ; un billet du Cabinet, lui, ne peut pas l'emprunter (403). L'empreinte lie l'approbation à une action précise ; ce n'est pas une signature.
 - Défense en profondeur, pas immunité : une personne peut encore approuver sans lire.
 
 ## Vérifié
