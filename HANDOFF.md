@@ -13,11 +13,11 @@
 ## Active Branches & Ownership
 | Branch | Owner | Scope | Status |
 |---|---|---|---|
-| `main` | Shared | Production deploys only | Full app, not deployed (offline for now) |
+| `main` | Shared | Production deploys only | Full app, in production: on 4 Dec 07:15 the public site served exactly the build of `0bf928e` (same hashed assets) |
 | `feat/corridor` | Rayane | National core + 5 défis; since the last merge: the walkable 3D museum, new trailer, Récolement in three steps, plain-word ticket | Merged into `main` |
-| `dev` | Mirac | CGI casino room, linked to the museum (`feat/corridor` merged in) | Merged into `main` locally on 4 Dec (jury-path test passed); push `main` to deploy |
-| `defi/mcp` | Oussama | MCP server in `ia-qua-demander/`: the AI proposes, the Cabinet approves; host allow-list (`ALLOWED_HOSTS` is a deploy prerequisite) | Merged into `main` on 4 Dec ~06:40 CET by fast-forward (`main` = `defi/mcp` tip at delivery, see `git log`; the earlier `ee50976` landed via `de3d598` at 05:45). Includes the audit remediation (clock starts at the AI's first call, Bearer billet, rate limits, Cabinet door in the 3D hall, proposal cap), reviewed r5 APPROVED. Open deploy prerequisites: `vars.ALLOWED_HOSTS` is still `""` (set the production hostname), `database_id` is still the all-zero placeholder, remote D1 migrations `0001`–`0003` not applied, production URL not known (README still `https://TODO`) |
-| `defi/greenskill` (from `gs/integration`) | GreenSkill workers | `greenskill/`, `.claude/skills/greenskill-analyser`, CI `greenskill.yml` | Local; supervisor fast-forwards; not merged to `main` |
+| `dev` | Mirac | CGI casino room, linked to the museum (`feat/corridor` merged in) | Casino merged into `main` and live. On 4 Dec 07:15 `dev` is 2 commits ahead of `main` (`16beb0b` Récolement in three tables, merge `f499d5b`): not on `main`, not in production |
+| `defi/mcp` | Oussama | MCP server in `ia-qua-demander/`: the AI proposes, the Cabinet approves; host allow-list (`ALLOWED_HOSTS` is a deploy prerequisite) | Merged into `main` on 4 Dec ~06:40 CET by fast-forward (`main` = `defi/mcp` tip at delivery, see `git log`; the earlier `ee50976` landed via `de3d598` at 05:45). Includes the audit remediation (clock starts at the AI's first call, Bearer billet, rate limits, Cabinet door in the 3D hall, proposal cap), reviewed r5 APPROVED. Deploy prerequisites closed in `8873004` (`ALLOWED_HOSTS`, real `database_id`); checked on production 4 Dec 07:20: `/mcp` lists its 5 tools, a visit opens, a proposal is created then refused, the registry total is unchanged |
+| `defi/greenskill` (from `gs/integration`) | GreenSkill workers | `greenskill/`, `.claude/skills/greenskill-analyser`, CI `greenskill.yml` | Merged into `main`; CI `greenskill` green |
 
 ## Code Map
 - `src/data/collection.json` → `src/lib/collection.ts`: every exhibit, memory, plaque, bluff card (one source of truth for site, MCP, tests).
@@ -30,5 +30,5 @@
 - Tests: `src/**/*.test.ts` (Vitest), `e2e/` (Playwright: `jury` plays the inventory through the Registre drawer and walks the pawn over the line, idle judge (without WebGL), keyboard-only; `gallery` checks the 3D world is non-blank; `casino` walks the 3D room, plays its four games and beats the Gardien; `dates` plays the roulette; `ia-qua-demander/tests/e2e/`: Cabinet and MCP attacks), GreenSkill: `cd greenskill && npm test` (skill + demos + packaged zip; `npm run test:skill` runs `node --test .claude/skills/greenskill-analyser/scripts/test/*.test.mjs` via the symlink; pass test files or globs, a bare directory fails on Node 22).
 
 ## Next Priorities
-1. `wrangler login` → create D1, deploy from `main`, put the URL in README.
+1. Deployed; the production URL is in README. No deploy after 08:01. Before the hand-in, the owner of the Cloudflare account may empty the registry of the team's test stakes (destructive, never run by an agent): `npx wrangler d1 execute inventaire --remote --command "DELETE FROM journal; DELETE FROM mises; DELETE FROM totals; DELETE FROM tickets;"`
 2. Register the 5 défis; teammate handles in README.

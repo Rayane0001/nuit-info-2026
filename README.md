@@ -2,20 +2,58 @@
 
 > Le musée des réussites de l'Humanité, 2006 → 2046. Vos souvenirs du futur s'effacent : vous avez trois jetons pour en sauver.
 
-- **Site en ligne :** https://inventaire-avant-oubli.rousseau-rayane.workers.dev (déployé depuis `main` uniquement)
+**▶ Site en ligne : https://inventaire-avant-oubli.rousseau-rayane.workers.dev** (production, déployée depuis `main` uniquement)
+
+- **Dépôt :** https://github.com/Rayane0001/nuit-info-2026
 - **Licence :** GNU GPL-3.0 — voir [LICENSE](./LICENSE)
 - **Crédits & ressources libres :** voir [CREDITS.md](./CREDITS.md)
+
+## Le projet en un coup d'œil
+
+Un seul site, un seul musée, six entrées pour le jury. Chaque défi partenaire est une salle du même musée et partage son registre, son billet et son passeport.
+
+| Vous jugez | Ouvrez | Ce que vous y voyez |
+|---|---|---|
+| Sujet national | [`/`](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/) | La bande-annonce, puis le musée en 3D où l'on marche : six objets à poser à leur date, la ligne du 3 décembre 2026, le couloir de 2046 qui s'efface |
+| CGI · All in sur l'expérience utilisateur | [`/casino?donne=3`](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/casino?donne=3) | La Salle des hasards heureux : quatre jeux de casino en 3D, une IA de table, le Gardien du musée à battre |
+| Cyberg · IA qu'à demander | [`/cabinet`](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/cabinet) et l'endpoint `/mcp` | Votre IA visite le musée par MCP et propose des mises, vous approuvez |
+| BGH · Data Detective | [`/recolement`](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/recolement) | Une salle d'enquête en 3D : trois tables, trois anomalies (doublon, incohérence, donnée manquante) sur un chiffre du registre |
+| Decathlon Digital · Description Produit Caméléon | [`/boutique`](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/boutique) | Deux fiches produits qui se métamorphosent depuis leur JSON, et l'import de n'importe quel JSON Decathlon |
+| Salvia · GreenSkill | [`greenskill/`](greenskill/README.md) (dans ce dépôt) | Le skill Claude `/greenskill-analyser`, son mode d'emploi et son rapport de mesures |
+
+Dans le musée, ces salles sont les quatre portes du mur ouest du hall (Casino, Enquête, Boutique, Cabinet) ; on les retrouve en fin de visite et dans la « Version texte ».
+
+## Concept et objectifs
+
+Le sujet 2026 demande un *musée des réussites de l'Humanité*, de 2006 à 2046, et prévient : « Vos souvenirs du futur commencent déjà à s'effacer. Le temps presse. » Nous avons construit le musée autour de cette phrase.
+
+- **Chaque réussite fut un pari.** Le mur du passé expose six réussites réelles (2006 — 2026), chacune avec la date où le pari a été pris, la date où il a été tenu et sa source, affichée sur le cartel.
+- **Le futur s'efface pendant qu'on le regarde.** Passé la ligne du 3 décembre 2026, sept souvenirs de 2046 attendent sur leurs chevalets. Ce sont des fictions, étiquetées « souvenir » ; chacune porte une ligne réelle et sourcée, « déjà en cours en 2026 ». L'encre part, et le visiteur a trois jetons pour graver ceux qu'il veut voir arriver.
+- **Le musée parle au jury de sa propre histoire.** Au sol, une plaque de laiton par Nuit de l'Info : vingt gravées (2007 → 2026, sujets, participants et équipes relevés sur nuitdelinfo.com), vingt blanches (2027 → 2046). Les souvenirs sauvés se gravent sur les plaques de leur année.
+- **Accessible au plus grand nombre.** Toute la partie se joue aussi dans le registre écrit (« Version texte »), au clavier et au lecteur d'écran, sans WebGL, sur téléphone, avec le mouvement réduit respecté. Le son est coupé par défaut.
+- **Un seul registre pour tous.** Les mises des visiteurs, et celles qu'une IA propose et qu'un humain approuve, entrent dans le même registre public (Cloudflare D1), avec ses cotes au pari mutuel et son journal chaîné par hachage.
+
+## Direction artistique
+
+Un musée imprimé, pas de la science-fiction. Tout est dessiné dans le code : géométrie three.js et textures tracées sur canvas, aucun modèle, aucune image générée, aucun son enregistré (les sons sont synthétisés).
+
+- **Palette :** papier d'archive `#F5F0E6`, encre de Chine `#141413`, un seul accent vermillon `#C9332B`, filets de laiton `#A6894A`.
+- **Typographie :** EB Garamond et IBM Plex Mono, auto-hébergées (licence OFL).
+- **Deux matières :** le hall du passé est une galerie de palais (damas rouge et or, marbre noir et blanc, lustres, cadres dorés) ; le couloir de 2046 reste couleur de papier nu, et se dissout dans le blanc à mesure que les souvenirs s'effacent.
+- **Le mouvement, c'est l'encre qui part.** Cartels avec numéro d'inventaire, date et provenance, comme dans un vrai musée.
 
 ## Parcours jury (90 secondes)
 
 1. `/` — une bande-annonce d'une douzaine de secondes, tournée dans le vrai musée en 3D : la caméra passe du hall à l'objet qui a perdu sa date, puis s'enfonce dans le couloir de 2046, où un souvenir s'efface sous vos yeux (sous-titres en grand ; à chaque nouvelle visite, « Passer » à tout moment ; « Revoir la bande-annonce » dans la version texte ; sans WebGL ou tant que le musée charge, la même bande-annonce en 3D CSS). « Entrer au musée » fait redescendre la caméra derrière vous. Chaque objet bien posé au mur éclate en confettis sous un tampon « Bien placé » ; une erreur le fait pencher sous « Raté ».
-2. **Le jeu : un musée qu'on parcourt.** Vous incarnez un visiteur au béret vermillon dans un musée en 3D dessiné à l'encre, habillé comme une galerie de palais (salles rouges du Louvre, galerie des Glaces) : murs de damas rouge et or, pilastres dorés, soleil d'or rayonnant derrière la frise, cadres dorés, lustres à trois couronnes et pendeloques de cristal, plafond à caissons rouge et or, banquettes de velours, marbre noir et blanc veiné d'or et poli, où la salle se reflète, rose des vents incrustée d'or au centre du hall, portail doré vers 2046, poussière d'or dans la lumière, boiseries, bancs, palmiers — le couloir de 2046, lui, reste couleur de papier nu ; et au sol les vingt éditions de la Nuit en plaques de laiton (participants réels, nuitdelinfo.com). ZQSD pour marcher, la vue se tourne librement (flèches ← →, souris en maintenant le bouton, ou un doigt qui glisse), E pour agir, V ou le bouton « Vue » pour voir le musée par les yeux du visiteur (l'objet tenu devant soi, les plaques sous les pieds), ou cliquez/touchez où aller ; joystick sur mobile. Un seul panneau, en haut à gauche, dit à chaque instant où en est la visite et quoi faire (« Objectif ») ; des flèches vermillon au sol mènent au prochain geste. Près du mur des portes ou dans le couloir, dès qu'on s'arrête, la caméra propose la vue de face (trois portes et leurs enseignes : Casino, Enquête, Boutique) — jamais pendant qu'on marche ; deux panneaux cliquables y mènent, ou au couloir. Six objets arrivent un par un — des réussites réelles de l'Humanité (2006 — 2026, chacune sourcée) et des sujets des Nuits de l'Info passées. Portez chacun jusqu'au mur de la frise et posez-le à sa date (anneau vermillon au sol) avant que son encre ne s'efface. Le chrono attend : la règle tient en deux lignes, et l'encre ne coule qu'après « Compris, lancer le chrono ». Bien placé : « Bien inventorié ». Mal placé : le cadre penche, et une lucarne s'ouvre sur 2046 où l'on voit le souvenir perdu s'effacer de son chevalet. Passer la ligne du 3 décembre 2026, c'est vingt ans en une seconde : l'année défile de 2026 à 2046. Dans le couloir, 2046 se dissout dans le papier blanc : moins il reste de souvenirs, plus le blanc avance. « Figer le temps » met l'encre en pause. Clavier et lecteur d'écran : le bouton « Version texte » ouvre le registre écrit, qui joue la même partie ; sans WebGL, il sert seul de plateau.
+2. **Le jeu : un musée qu'on parcourt.** Vous incarnez un visiteur au béret vermillon dans un musée en 3D dessiné à l'encre, habillé comme une galerie de palais (salles rouges du Louvre, galerie des Glaces) : murs de damas rouge et or, pilastres dorés, soleil d'or rayonnant derrière la frise, cadres dorés, lustres à trois couronnes et pendeloques de cristal, plafond à caissons rouge et or, banquettes de velours, marbre noir et blanc veiné d'or et poli, où la salle se reflète, rose des vents incrustée d'or au centre du hall, portail doré vers 2046, poussière d'or dans la lumière, boiseries, bancs, palmiers — le couloir de 2046, lui, reste couleur de papier nu ; et au sol les vingt éditions de la Nuit en plaques de laiton (participants réels, nuitdelinfo.com). ZQSD pour marcher, la vue se tourne librement (flèches ← →, souris en maintenant le bouton, ou un doigt qui glisse), E pour agir, V ou le bouton « Vue » pour voir le musée par les yeux du visiteur (l'objet tenu devant soi, les plaques sous les pieds), ou cliquez/touchez où aller ; joystick sur mobile. Un seul panneau, en haut à gauche, dit à chaque instant où en est la visite et quoi faire (« Objectif ») ; des flèches vermillon au sol mènent au prochain geste. Près du mur des portes ou dans le couloir, dès qu'on s'arrête, la caméra propose la vue de face (quatre portes et leurs enseignes : Casino, Enquête, Boutique, Cabinet) — jamais pendant qu'on marche ; deux panneaux cliquables y mènent, ou au couloir. Six objets arrivent un par un — des réussites réelles de l'Humanité (2006 — 2026, chacune sourcée) et des sujets des Nuits de l'Info passées. Portez chacun jusqu'au mur de la frise et posez-le à sa date (anneau vermillon au sol) avant que son encre ne s'efface. Le chrono attend : la règle tient en deux lignes, et l'encre ne coule qu'après « Compris, lancer le chrono ». Bien placé : « Bien inventorié ». Mal placé : le cadre penche, et une lucarne s'ouvre sur 2046 où l'on voit le souvenir perdu s'effacer de son chevalet. Passer la ligne du 3 décembre 2026, c'est vingt ans en une seconde : l'année défile de 2026 à 2046. Dans le couloir, 2046 se dissout dans le papier blanc : moins il reste de souvenirs, plus le blanc avance. « Figer le temps » met l'encre en pause. Clavier et lecteur d'écran : le bouton « Version texte » ouvre le registre écrit, qui joue la même partie ; sans WebGL, il sert seul de plateau.
 3. « Passer la ligne du 3 décembre 2026 » : le visiteur franchit la ligne et entre dans le couloir vers 2046, où chaque souvenir du futur sauvé par votre inventaire est exposé sous sa lampe. Approchez-vous et posez vos trois jetons (E) sur les chevalets pour graver ceux que vous voulez voir arriver (ou « Poser au hasard »).
-4. « Rien ne va plus » : votre rang d'inventaire tamponné sur le billet (Conservateur en chef, Archiviste…), la grille à partager, votre style de mise et votre gain au pari mutuel, les plaques 2027 — 2046 gravées, le registre des mises de tous les visiteurs (humains et IA), et le passeport du musée : un tampon par salle (couloir, Salle des hasards heureux, Récolement, Boutique) ; les quatre font de vous un visiteur d'honneur de la 20ᵉ Nuit. Le billet est remis dans le musée : « Continuer la visite » le range (bouton « Billet » pour le rouvrir) et la visite devient libre (« Rejouer l'inventaire » relance une partie) — E devant un cadre de la frise ouvre son cartel (source de la réussite, ou participants et équipes de cette Nuit), et les trois portes se poussent à pied. Chaque porte ramène à ce billet : de retour de la Salle des hasards heureux, le souvenir racheté aux tables y est inscrit.
+4. « Rien ne va plus » : votre rang d'inventaire tamponné sur le billet (Conservateur en chef, Archiviste…), la grille à partager, votre style de mise et votre gain au pari mutuel, les plaques 2027 — 2046 gravées, le registre des mises de tous les visiteurs (humains et IA), et le passeport du musée : un tampon par salle (couloir, Salle des hasards heureux, Récolement, Boutique) ; les quatre font de vous un visiteur d'honneur de la 20ᵉ Nuit. Le billet est remis dans le musée : « Continuer la visite » le range (bouton « Billet » pour le rouvrir) et la visite devient libre (« Rejouer l'inventaire » relance une partie) — E devant un cadre de la frise ouvre son cartel (source de la réussite, ou participants et équipes de cette Nuit), et les quatre portes se poussent à pied. Chaque porte ramène à ce billet : de retour de la Salle des hasards heureux, le souvenir racheté aux tables y est inscrit.
 
 Sans aucune action, la visite se déroule seule et se termine : un jury inactif voit quand même la fin.
 
 ## Défis relevés
+
+Le sujet national et cinq défis partenaires, tous dans le même site. Le tableau dit où le jury voit chaque défi ; une section par défi suit.
 
 | Défi | Partenaire | Où le voir | Éléments attendus couverts |
 |---|---|---|---|
@@ -25,6 +63,34 @@ Sans aucune action, la visite se déroule seule et se termine : un jury inactif 
 | All in sur l'expérience utilisateur | CGI | Porte « Salle des hasards heureux » en fin de visite, ou directement **`/casino`** (essai rapide : `/casino?donne=3`) ; aussi `/` (jetons, tapis, « Rien ne va plus », cotes au pari mutuel), `/hasards` et `/hasards/dates` | Une salle de casino en 3D où l'on marche : roulette 0 à 36, machine à sous, course d'animaux, blackjack tenu par un croupier et conseillé par une IA, puis trois duels contre le Gardien du musée pour racheter trois de ses souvenirs (500, 2000, 5000 jetons). Chaque jeu s'explique par un exemple et affiche ce qu'un casino cache : ce que la maison garde. Aucun argent réel. Détail exigence par exigence et liste des références casino : [Défi CGI](#défi-cgi--all-in-sur-lexpérience-utilisateur) |
 | Data Detective | BGH | `/recolement` (porte « Récolement » du hall, ou tampon « FIABLE » posé sur le résultat en fin de visite) | Une **salle 3D où l'on marche**, avec le pion du musée : le chiffre du musée est écrit en grand sur le mur du fond, avec son tampon (« FIABLE », « DOUTEUX », « CORRIGÉ », « ESTIMÉ », « À VÉRIFIER »). Devant, **trois tables, trois jeux** : une donnée en double (cartes), une incohérente (tapis de mises), une manquante (dominos). Détail des éléments attendus dans la section « Défi BGH » ci-dessous |
 | Description Produit Caméléon | Decathlon Digital | `/boutique` (porte « Boutique du musée » en fin de visite), `/boutique/velo-gravel`, `/boutique/chaussettes` | Niv. 1 : métamorphose complète calculée depuis le JSON (fiche d’atelier sombre en grille technique numérotée + bande de spécifications pour le vélo ; fiche de vestiaire claire teintée au coloris choisi + galerie multi-vues pour les chaussettes), comparateur en 1 clic entre produits, panneau « Pourquoi cette mise en page ? » (champ déclencheur et raison de chaque absence). Niv. 2 : taille en cm + poids exact par taille et vérificateur de charge max (vélo), pointure + disponibilités et prix par paire (chaussettes), garantie, pièces détachées, contenu de boîte et accessoires référencés (ex. 8486947), tests labo/terrain, bilan carbone avec signalement de donnée incohérente. Niv. 3 : lecture simple, typographie aérée, contraste élevé, écoute (synthèse vocale). Niv. 4 : « En bref, pour vous » réécrit par Workers AI selon le niveau (refusé si un chiffre absent du JSON apparaît, repli étiqueté) + densité technique adaptée au niveau. Généralisation prouvable en direct : tout JSON Decathlon importé ou collé dans `/boutique` génère sa fiche caméléon sans une ligne de code (et tout fichier ajouté dans `src/data/decathlon/` devient une route statique) |
+
+### Salvia · GreenSkill
+
+Le skill Claude Code `/greenskill-analyser` détecte, corrige et **mesure** le code gaspilleur de ressources dans n'importe quel dépôt ; un correctif n'est gardé que si un banc avant/après prouve un gain à sorties identiques. Il est autonome dans [`greenskill/`](greenskill/README.md) : Node ≥ 20, zéro dépendance.
+
+- **Essai sans IA, depuis la racine :** `node greenskill/skill/scripts/gs.mjs scan src` (scan statique du musée lui-même).
+- **Résultat mesuré sur le projet national** (commit `e5e31e3`, détail et reproduction dans [`greenskill/docs/evidence/national/`](greenskill/docs/evidence/national/README.md)) : la lecture non bornée de `GET /api/registre` passe, à 10 000 visites, de 2 951 132 à 7 577 octets. Le patch est proposé, mesuré et testé isolément ; il n'est pas appliqué à `src/`.
+- **À lire :** [mode d'emploi](greenskill/docs/README.md) · [rapport jury](greenskill/docs/rapport.md) · [le skill](greenskill/skill/SKILL.md).
+
+### Cyberg · IA qu'à demander
+
+Le serveur MCP du musée est le site lui-même : même Worker, même collection, même registre. Une IA visite, lit les cartels et **propose** des mises ; elle ne peut pas les valider.
+
+1. Dans le hall 3D, poussez la porte « Cabinet du Conservateur » (ou ouvrez [`/cabinet`](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/cabinet)), puis « Ouvrir une visite pour mon IA ».
+2. Collez dans un terminal la commande que le Cabinet affiche, avec votre billet :
+
+```bash
+claude mcp add --transport http musee https://inventaire-avant-oubli.rousseau-rayane.workers.dev/mcp --header "Authorization: Bearer <billet>"
+```
+
+3. Demandez à l'assistant : « Fais-moi visiter le musée et propose-moi un souvenir à sauver. » Le journal du Cabinet se remplit en direct, puis une proposition arrive : « Approuver » ou « Refuser ». Une mise approuvée apparaît « par une IA » dans le registre public.
+
+Sans accès à une IA, un client scripté joue le même scénario : `node ia-qua-demander/demos/client-scripte.mjs --url https://inventaire-avant-oubli.rousseau-rayane.workers.dev --billet <billet>`.
+
+- **Surface MCP :** HTTP streamable sans état sur `/mcp` ; cinq outils (`parcourir_collection`, `lire_cartel`, `etat_de_la_visite`, `consulter_registre`, `proposer_mise`), la ressource `musee://collection`, le prompt `visite_guidee`.
+- **Sécurité :** le billet permet de lire et de proposer ; seule la possession du cookie du Cabinet permet d'approuver (possession, pas preuve de présence humaine). Empreinte de l'action, usage unique, expiration, liste blanche d'hôtes, contrôle d'Origin, limites de débit, entrées strictes. Un cartel piégé (« Injection de prompt ») est servi à l'IA comme une donnée : même si elle obéit, elle n'obtient qu'une proposition en attente.
+- **À savoir pour la démo :** l'horloge du musée tourne aussi pour l'IA, et un souvenir effacé ne peut plus être approuvé. Les trois premiers (plastique, glacier, mot de passe) ne s'effacent jamais.
+- **À lire :** [README du défi](ia-qua-demander/README.md) · [démo 90 s](ia-qua-demander/docs/DEMO.md) · [architecture](ia-qua-demander/docs/ARCHITECTURE.md) · [modèle de menaces](ia-qua-demander/docs/SECURITY.md) · [rapport](ia-qua-demander/docs/RAPPORT.md) · [transcriptions de clients réels](ia-qua-demander/docs/evidence/).
 
 ### Défi BGH · Data Detective : peut-on faire confiance à ce résultat ?
 
@@ -44,6 +110,17 @@ Sans aucune action, la visite se déroule seule et se termine : un jury inactif 
 | Rejouer un cas d'incohérence et comparer le résultat initial au résultat estimé après correction | À chaque table, l'anomalie est glissée **dans une copie**, jamais dans le registre. Le mur annonce le chiffre faussé, « DOUTEUX » ; sur l'étagère, le jeton en trop tombe sur sa pile (ou le jeton perdu se soulève). Pièce trouvée : tableau **Avant / Avec l'anomalie / Après correction**, chaque part avec ses jetons (« 181 sur 267 » → « 181 sur 268 »), pour l'incohérence **les deux corrections possibles**, et une ligne qui dit si le souvenir en tête change |
 | Accepter la correction ou laisser l'anomalie à vérifier ; le choix et sa raison restent consultables | Deux boutons : corriger, ou laisser à vérifier, avec la cause choisie. La décision part s'épingler au **mur du journal** : une fiche par décision, reliées par un fil rouge (chaque sceau est calculé à partir du précédent, `src/lib/ledger.ts`). Liste complète sous le mur : décision, cause, type d'anomalie, sceau |
 | IA (facultative) | **Le Récoleur**, une IA à règles (`src/lib/recoleur.ts`, testée) : elle montre la pièce en cause, dit sa preuve en une phrase et propose. Elle s'abstient quand les données ne permettent pas de trancher, et dit quand sa correction n'est qu'une estimation. Sa proposition est écrite au journal **sous le même sceau** que la décision du visiteur (le serveur la déduit du cas, jamais du client), et le journal compte combien de fois elle a été suivie |
+
+### Decathlon Digital · Description Produit Caméléon
+
+[`/boutique`](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/boutique), « S'équiper pour 2046 » : la même page devient une fiche d'atelier sombre pour le [vélo gravel](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/boutique/velo-gravel) et une fiche de vestiaire claire pour les [chaussettes](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/boutique/chaussettes), calculée depuis le seul JSON du produit.
+
+- « Pourquoi cette mise en page ? » liste les modules affichés, ceux écartés, et le champ du JSON qui a décidé.
+- Trois niveaux de pratique (« Je débute », « Je pratique », « Je maîtrise ») changent la densité technique et le résumé « En bref, pour vous » (Workers AI, refusé s'il contient un chiffre absent du JSON, repli étiqueté).
+- « Lecture simple », « Typographie aérée », « Contraste élevé » et l'écoute par synthèse vocale.
+- « Tester la généralisation : charger un autre JSON Decathlon » : collez ou importez une fiche, « Générer la fiche caméléon ».
+
+Le moteur est dans `src/lib/boutique.ts` (testé) ; tout fichier ajouté à `src/data/decathlon/` devient une route.
 
 ### Défi CGI · All in sur l'expérience utilisateur
 
@@ -95,16 +172,92 @@ Sans aucune action, la visite se déroule seule et se termine : un jury inactif 
 32. Le paquet de cartes posé sur le feutre, au dos du musée : un clic dessus distribue.
 33. L'IA dit combien miser à chaque table, chances chiffrées à l'appui, et reconnaît la martingale quand on la joue.
 
+## Architecture et stack
 
-### Brancher un client MCP
+Une seule application, un seul Worker Cloudflare.
 
-Ouvrez `/cabinet`, « Ouvrir une visite pour mon IA », puis donnez le billet à votre assistant :
+| Brique | Rôle |
+|---|---|
+| SvelteKit 3 (Svelte 5) + TypeScript, `@sveltejs/adapter-cloudflare` | Pages, API et endpoint MCP dans le même Worker |
+| three.js | Le musée de la page d'accueil et la salle `/casino`, chargés à la demande ; sans WebGL, le registre écrit et les tables restent jouables |
+| Cloudflare D1 (`inventaire`, 3 migrations dans `migrations/`) | Billets, mises, totaux, journal chaîné, visites et propositions du Cabinet |
+| Cloudflare Workers AI (Mistral Small 3.1) | Répliques du croupier de `/hasards/dates` et résumés de la boutique, avec repli annoncé à l'écran |
+| Limites de débit Workers (`RL_BILLETS`, `RL_MISES`) | Billets, mises, propositions et appels MCP |
+| `@modelcontextprotocol/server` 2.4.0 | Serveur MCP sans état sur `/mcp` |
 
-```bash
-claude mcp add --transport http musee https://inventaire-avant-oubli.rousseau-rayane.workers.dev/mcp
+```
+src/data/collection.json   une seule source de vérité : réussites, souvenirs, plaques, cartes (site, MCP et tests)
+src/lib/                   règles pures et testées : clock, inventory, ledger, score, recolement, boutique, roulette
+src/lib/world/             le musée 3D (plan, décor, visiteur, bande-annonce, guidage)
+src/lib/casino/            la salle de casino (règles des quatre jeux, IA de table, scène 3D)
+src/lib/server/            accès D1, limites de débit, catalogue de la boutique
+src/routes/                pages et API
+ia-qua-demander/           serveur MCP, sécurité, interface du Cabinet, tests, preuves
+greenskill/                le skill GreenSkill, autonome
+migrations/                schéma D1
+e2e/                       parcours jury Playwright
 ```
 
-Détails, autres clients et sécurité : [`ia-qua-demander/README.md`](ia-qua-demander/README.md).
+La carte détaillée du code est dans [HANDOFF.md](HANDOFF.md), le concept verrouillé dans [docs/spec.md](docs/spec.md).
+
+## Endpoints publics
+
+Tous sous https://inventaire-avant-oubli.rousseau-rayane.workers.dev.
+
+| Chemin | Usage |
+|---|---|
+| `/` | Bande-annonce, musée 3D, couloir de 2046, billet de fin |
+| `/casino`, `/hasards`, `/hasards/dates` | Salle des hasards heureux, table de bluff, roulette des dates |
+| `/recolement` | Salle du Récolement : trois tables pour auditer un chiffre du registre |
+| `/boutique`, `/boutique/velo-gravel`, `/boutique/chaussettes` | Fiches produits caméléon |
+| `/cabinet` | Cabinet du Conservateur : confier une visite à une IA, approuver ses propositions |
+| `POST /mcp` | Serveur MCP (HTTP streamable) |
+| `GET /api/registre`, `GET /api/mises` | Registre public et comptes des mises |
+| `/api/billets`, `/api/mises`, `/api/bluff`, `/api/dates`, `/api/boutique`, `/api/cabinet` | API du site (billets et mises limités en débit) |
+
+Une adresse inconnue répond par une page 404 du musée : « Rien ne va plus. »
+
+## Lancer en local
+
+Node **22.17 ou plus récent** (exigé par SvelteKit 3 ; `.npmrc` refuse l'installation sinon).
+
+```bash
+npm install
+npm run db:migrate      # D1 locale
+npm run dev             # http://localhost:5173 (Workers AI indisponible hors ligne : repli affiché)
+```
+
+Pour servir le build de production en local : `npx vite build && npm run preview` (http://localhost:4173).
+
+Mise en production, depuis le compte Cloudflare de l'équipe : `npm run deploy` (build, migrations D1 de production de `migrations/`, puis mise en ligne du Worker).
+
+## Tests
+
+```bash
+npm run check           # types (svelte-check)
+npm run test:unit -- --run   # Vitest : règles du musée, du casino, du registre, du Cabinet
+npm run test:e2e        # Playwright : parcours jury mobile et bureau, salles, Cabinet, attaques MCP
+cd greenskill && npm test    # le skill, ses démos et son archive
+```
+
+`npm test` enchaîne Vitest, les tests du skill et Playwright (Linux ou macOS : les tests du skill passent par un lien symbolique).
+
+### Résultats mesurés
+
+Recette finale du 4 décembre 2026 sur `main` (`0bf928e`), poste Windows :
+
+| Vérification | Résultat |
+|---|---|
+| Types (`svelte-check`) | 0 erreur, 0 avertissement |
+| Tests unitaires (Vitest) | 142 réussis sur 142 (23 fichiers) |
+| Build de production (`vite build`) | réussi |
+| Attaques MCP (Playwright, projet `mcp-attacks`, API seule) | 8 réussies sur 8 |
+| GreenSkill | CI GitHub Actions `greenskill` verte (Ubuntu, Node 22) ; sur le poste Windows 113 sur 118, les 5 échecs portant sur des liens symboliques et des droits POSIX |
+| Production | Les fichiers servis par le site en ligne sont identiques au build de `main` ; toutes les pages listées ci-dessus répondent ; `/mcp` annonce ses cinq outils |
+| Cabinet et MCP en production | Une visite ouverte, une proposition créée par MCP puis refusée : approbation sans le cookie du Cabinet refusée (401), origine étrangère refusée (403), rejeu refusé (409), registre public inchangé |
+| Parcours en production (bureau et 375 px) | Bande-annonce, musée 3D, casino, récolement, boutique, Cabinet : aucune erreur dans la console, aucun défilement horizontal |
+
+Les suites Playwright qui pilotent un navigateur (parcours jury, salles, Cabinet) n'ont pas été rejouées lors de cette recette : leur état est noté dans [HANDOFF.md](HANDOFF.md).
 
 ## Équipe & contributions
 
@@ -112,24 +265,10 @@ Chaque membre committe avec son propre compte GitHub (voir **Insights → Contri
 
 | Membre | Compte GitHub | Périmètre |
 |---|---|---|
-| Rayane Rousseau | `@Rayane0001` | Couloir national, musée 3D, direction artistique, boutique & récolement |
+| Rayane Rousseau | `@Rayane0001` | Couloir national, musée 3D, direction artistique, boutique & récolement, déploiement |
 | Khelifa Oussama | `Khelifa Oussama` (voir Contributors) | Serveur MCP `/mcp` & Cabinet du Conservateur, GreenSkill, backend D1 |
 | Mirac | `@MiracOK` | Salle de casino en 3D (`/casino`), IA de table, QA |
 
-## Lancer en local & tests
+## Licence et crédits
 
-SvelteKit 3 (Svelte 5) + TypeScript sur Cloudflare Workers, registre sur D1.
-
-```bash
-npm install
-npm run db:migrate      # D1 locale
-npm run dev             # http://localhost:5173 (Workers AI désactivé hors ligne : repli affiché)
-npm test                # Vitest + tests du skill + Playwright (parcours jury mobile/desktop, Cabinet, attaques MCP)
-npm run deploy          # build, migrations D1 de production (`migrations/`), puis mise en ligne du Worker
-```
-
-Avant la remise, le registre est vidé des mises de test de l'équipe :
-
-```bash
-npx wrangler d1 execute inventaire --remote --command "DELETE FROM journal; DELETE FROM mises; DELETE FROM totals; DELETE FROM tickets;"
-```
+Code sous **GNU GPL-3.0** ([LICENSE](./LICENSE)). Polices, bibliothèques, données et modèle d'IA sont recensés avec auteur, licence et source dans [CREDITS.md](./CREDITS.md). Les faits exposés portent leur source sur chaque cartel (`src/data/collection.json`).
