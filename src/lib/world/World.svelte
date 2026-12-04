@@ -231,7 +231,7 @@
 	</div>
 
 	{#if inv.pending && inv.last && !showEnding}
-		{#key inv.last.cardId}<p class="verdict stamp" class:ok={inv.last.ok} class:ko={!inv.last.ok} aria-hidden="true">{inv.last.ok ? 'Bien placé' : 'Raté'}<span class="mono">{inv.last.year}</span></p>{/key}
+		{#key inv.last.cardId}<p class="verdict stamp" class:ok={inv.last.ok} class:ko={!inv.last.ok} aria-hidden="true">{inv.last.ok ? 'Bien placé' : 'Raté'}<span class="mono">{inv.last.year}{#if inv.last.erasedTitle} · −1 souvenir de 2046{/if}</span></p>{/key}
 	{/if}
 	{#if an}<p class="saut mono" class:arrive={an === 2046} aria-hidden="true" onanimationend={() => (an = 0)}>{an}</p>{/if}
 	<p class="sr-only" aria-live="polite">
