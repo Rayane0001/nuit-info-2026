@@ -26,7 +26,9 @@
 		const t = setInterval(() => (now = Date.now()), 1000);
 		return () => clearInterval(t);
 	});
-	const remaining = (p: Proposition) => Math.max(0, Math.floor((toMs(p.expiresAt) - (now + skew)) / 1000));
+	const msLeft = (p: Proposition) => toMs(p.expiresAt) - (now + skew);
+	// Round up so « 0 s » never shows while time remains; cap at the proposal's lifetime so skew never shows 3 min 01 s.
+	const secondsShown = (p: Proposition, ms: number) => Math.min(Math.ceil(ms / 1000), Math.round((toMs(p.expiresAt) - toMs(p.createdAt)) / 1000));
 	const mmss = (s: number) => `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
 	const short = (e: string) => `${e.slice(0, 4)} ${e.slice(4, 8)} ${e.slice(8, 12)}`.toUpperCase();
 
@@ -53,7 +55,9 @@
 
 	<ul class="cards">
 		{#each pending as p (p.id)}
-			{@const s = remaining(p)}
+			{@const ms = msLeft(p)}
+			{@const open = ms > 0}
+			{@const s = open ? secondsShown(p, ms) : 0}
 			<li class="card" aria-labelledby="p-{p.id}">
 				<p class="mono muted">Proposition · jeton n° {p.jeton}</p>
 				<h3 id="p-{p.id}">
@@ -63,17 +67,17 @@
 					<div><dt class="mono">Souvenir</dt><dd>{p.souvenir.title}</dd></div>
 					<div><dt class="mono">Jeton</dt><dd>n° {p.jeton} sur 3</dd></div>
 					<div><dt class="mono">Empreinte</dt><dd class="mono" title={p.empreinte}>{short(p.empreinte)}</dd></div>
-					<div><dt class="mono">Expire dans</dt><dd class="mono" class:urgent={s <= 30}>{s ? mmss(s) : 'expirée'}</dd></div>
+					<div><dt class="mono">Expire dans</dt><dd class="mono" class:urgent={s <= 30}>{open ? mmss(s) : 'expirée'}</dd></div>
 				</dl>
 				<figure class="motif">
 					<figcaption class="mono">Message de l'IA, non vérifié</figcaption>
 					<blockquote>{p.motif || '(aucun motif)'}</blockquote>
 				</figure>
 				<div class="actions">
-					<button type="button" class="label-btn accent" disabled={busy !== null || !s} onclick={() => decide(p, 'approuver')}>
+					<button type="button" class="label-btn accent" disabled={busy !== null || !open} onclick={() => decide(p, 'approuver')}>
 						Approuver<span class="sr-only"> la mise sur {p.souvenir.title}</span>
 					</button>
-					<button type="button" class="label-btn" disabled={busy !== null || !s} onclick={() => decide(p, 'refuser')}>
+					<button type="button" class="label-btn" disabled={busy !== null || !open} onclick={() => decide(p, 'refuser')}>
 						Refuser<span class="sr-only"> la mise sur {p.souvenir.title}</span>
 					</button>
 				</div>
