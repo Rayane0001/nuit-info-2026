@@ -4,6 +4,8 @@ import { coffers, createOrnements, marble, wall } from './ornements.ts';
 import { drawDoor, drawSign } from './textures.ts';
 
 export const INK = 0x141413, PAPER = 0xf5f0e6, VERMILION = 0xc9332b, BRASS = 0xa6894a;
+/** Brass as it shines under the hall's lights: the arrows to the other rooms must read on the marble. */
+export const GOLD = 0xf2b632;
 // Taller than the camera can see over: the picture never shows the void above the walls.
 export const WALL_H = 8.5;
 
