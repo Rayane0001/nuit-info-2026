@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { plaques } from '#lib/collection.ts';
-import { BRASS, INK, PAPER, VERMILION, WALL_H, block, inked, matte } from './decor.ts';
+import { BRASS, INK, PAPER, VERMILION, WALL_H, block, inked, matte, sign } from './decor.ts';
 import { CORRIDOR_END, CORRIDOR_Z, DOORS, HALL_X, HALL_Z, OBSTACLES } from './plan.ts';
 
 const WOOD = 0x3a2a20, ROUGE = 0x7f231e;
@@ -131,6 +131,52 @@ function palm(x: number, z: number) {
 	return shade(g);
 }
 
+/** A compass rose inlaid in gold at the heart of the hall, the museum's name round it: what the eye lands on from above. */
+function medallion(x: number, z: number, r: number) {
+	const tex = canvasTexture(1024, 1024, (g) => {
+		const ray = (a: number, len: number) => [512 + Math.sin(a) * len, 512 - Math.cos(a) * len] as const;
+		g.clearRect(0, 0, 1024, 1024);
+		for (const [radius, fill] of [[508, '#c9a24b'], [492, '#1c1917'], [392, '#c9a24b'], [384, '#efe7d6']] as const) {
+			g.fillStyle = fill;
+			g.beginPath();
+			g.arc(512, 512, radius, 0, Math.PI * 2);
+			g.fill();
+		}
+		// Sixteen points, long and short, each split into a lit and a shaded half like cut metal.
+		for (let i = 0; i < 16; i++) {
+			const a = (i / 16) * Math.PI * 2, tip = ray(a, i % 4 === 0 ? 372 : i % 2 === 0 ? 290 : 200);
+			for (const [side, fill] of [[-1, '#e6c66e'], [1, '#9c7426']] as const) {
+				g.fillStyle = fill;
+				g.beginPath();
+				g.moveTo(512, 512);
+				g.lineTo(...ray(a + side * 0.2, 96));
+				g.lineTo(...tip);
+				g.fill();
+			}
+		}
+		g.fillStyle = '#c9332b';
+		g.beginPath();
+		g.arc(512, 512, 30, 0, Math.PI * 2);
+		g.fill();
+		g.fillStyle = '#e6c66e';
+		g.font = '600 50px "IBM Plex Mono", monospace';
+		g.textAlign = 'center';
+		const words = "MUSÉE DES RÉUSSITES DE L'HUMANITÉ · 2006 — 2046 · INVENTAIRE AVANT OUBLI · ";
+		[...words].forEach((c, i) => {
+			g.save();
+			g.translate(512, 512);
+			g.rotate((i / words.length) * Math.PI * 2);
+			g.fillText(c, 0, -424);
+			g.restore();
+		});
+	});
+	const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+	m.rotation.x = -Math.PI / 2;
+	m.position.set(x, 0.004, z);
+	m.raycast = () => {};
+	return m;
+}
+
 /** A coffered ceiling: square caissons edged in brass, a rosette in each. */
 export function coffers(w: number, d: number) {
 	const tex = canvasTexture(256, 256, (g) => {
@@ -223,7 +269,13 @@ export function createOrnements() {
 	for (let i = 0; i < edges.length; i += 2) root.add(panelling(-HALL_X, edges[i], -HALL_X, edges[i + 1], 1, 0, WALL_H));
 	for (const [a, b] of [[-HALL_Z, -CORRIDOR_Z], [CORRIDOR_Z, HALL_Z * 3]]) root.add(panelling(HALL_X, a, HALL_X, b, -1, 0, WALL_H));
 	for (const o of OBSTACLES) root.add(o.hx > 0.5 ? bench(o.x, o.z) : palm(o.x, o.z));
-	root.add(nuitPlaques());
+	root.add(nuitPlaques(), medallion(0, 1.3, 2.3));
+	// The way to 2046 is a gilded portal: two pilasters and a lintel over the mouth of the corridor, the year on it.
+	for (const z of [-CORRIDOR_Z - 0.45, CORRIDOR_Z + 0.45]) root.add(block(0.3, 5.9, 0.7, HALL_X - 0.15, 2.95, z, BRASS), block(0.42, 0.28, 0.9, HALL_X - 0.2, 5.76, z, BRASS), block(0.42, 0.25, 0.9, HALL_X - 0.2, 0.125, z, BRASS));
+	const year = sign('Exposition éphémère', '2046', 2.8, true);
+	year.position.set(HALL_X - 0.37, 6.25, 0);
+	year.rotation.y = -Math.PI / 2;
+	root.add(block(0.36, 0.7, CORRIDOR_Z * 2 + 1.9, HALL_X - 0.18, 6.25, 0, BRASS), year);
 	for (const [x, z] of [[-6, 0.4], [0, 0.4], [6, 0.4], [-5, 10], [5, 10]]) root.add(chandelier(x, z));
 
 	// The corridor: a vermilion runner edged in brass, and a pool of light under each lamp.

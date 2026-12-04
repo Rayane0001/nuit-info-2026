@@ -3,7 +3,7 @@ import { createCommande } from '#lib/casino/commande.ts';
 import { FRAME_UNITS, GHOST_UNITS, HAND_UNITS, drawFrame, drawGhost, drawHand } from '#lib/gallery-textures.ts';
 import { BRASS, INK, PAPER, VERMILION, block, createDecor, inked, matte } from './decor.ts';
 import { SHOTS } from './film.ts';
-import { beacon, createBurst, createGuide } from './guide.ts';
+import { beacon, createBurst, createDust, createGuide } from './guide.ts';
 import { CORRIDOR_END, CORRIDOR_Z, DOORS, GAP_Z, HALL_X, HALL_Z, SPAWN, frameX, gapX, inCorridorZone, memoryX, memoryZ, move, reach, route, standFor, zoneOf, type Layout, type Reach, type Zone } from './plan.ts';
 import { polish, pool } from './ornements.ts';
 import { MEMORY_PX, drawMemory, type MemoryCard } from './textures.ts';
@@ -127,9 +127,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		}
 	};
 
-	const guide = createGuide(), burst = createBurst(), marks: THREE.Mesh[] = [];
+	const guide = createGuide(), burst = createBurst(), dust = createDust(), marks: THREE.Mesh[] = [];
 	let shake = 0;
-	scene.add(guide.arrows, burst.bits);
+	scene.add(guide.arrows, burst.bits, dust.motes);
 	for (const d of DOORS) {
 		const mark = beacon(BRASS);
 		mark.position.set(-HALL_X + 0.6, 2.35, d.z);
@@ -427,6 +427,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 			}
 		}
 		burst.step(dt);
+		if (!opts.reduced) dust.step(now);
 		for (const mk of marks) ((mk.position.y = (mk.userData.y ??= mk.position.y) + Math.sin(now / 260) * 0.08), (mk.rotation.y = now / 700));
 		const targets: [number, number][] = state?.guide === 'gaps' ? layout.open.map((gap) => standFor({ kind: 'gap', gap }, layout)) : state?.guide === 'line' ? [[HALL_X + 2.5, 0]] : [];
 		guide.trace(who.x, who.z, targets.filter(([tx, tz]) => Math.hypot(tx - who.x, tz - who.z) > 1.2), now);
