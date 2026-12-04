@@ -90,5 +90,23 @@ test('Cabinet: the AI proposes over MCP; the human approves from the keyboard, r
 	expect(after.jetons.places.map((p) => p.souvenir)).toEqual([a.id]);
 	expect(after.souvenirs.find((s) => s.id === a.id)!.statut).toBe('mise');
 	expect(after.registre.lines[a.id].ia).toBeGreaterThanOrEqual(before.registre.lines[a.id].ia + 1);
+
+	// Polling: never closer than 2 s, silent while the tab is hidden, one refresh on return.
+	const polls: number[] = [];
+	page.on('request', (r) => r.method() === 'GET' && new URL(r.url()).pathname === '/api/cabinet' && polls.push(Date.now()));
+	await page.waitForTimeout(6500);
+	expect(polls.length).toBeGreaterThanOrEqual(2);
+	for (let i = 1; i < polls.length; i++) expect(polls[i] - polls[i - 1]).toBeGreaterThanOrEqual(1900);
+	const setVisibility = (state: 'hidden' | 'visible') =>
+		page.evaluate((v) => {
+			Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v });
+			document.dispatchEvent(new Event('visibilitychange'));
+		}, state);
+	await setVisibility('hidden');
+	const hiddenAt = polls.length;
+	await page.waitForTimeout(5000);
+	expect(polls.length).toBe(hiddenAt);
+	await setVisibility('visible');
+	await expect.poll(() => polls.length).toBe(hiddenAt + 1);
 	noErrors();
 });
