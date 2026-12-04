@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { STAMPS } from '#lib/passport.svelte.ts';
 import { CORRIDOR_END, CORRIDOR_Z, DOORS, HALL_X, HALL_Z } from './plan.ts';
 import { createOrnements, marble, wall } from './ornements.ts';
 import { drawDoor, drawSign } from './textures.ts';
@@ -86,7 +85,8 @@ export function createDecor() {
 		root.add(at(door, -HALL_X + 0.01, 1.3, d.z, Math.PI / 2));
 		for (const dz of [-0.8, 0.8]) root.add(block(0.12, 2.75, 0.12, -HALL_X + 0.05, 1.375, d.z + dz, BRASS));
 		root.add(block(0.12, 0.12, 1.72, -HALL_X + 0.05, 2.75, d.z, BRASS));
-		root.add(at(sign(d.what, STAMPS[d.id], 2.45), -HALL_X + 0.02, 3.4, d.z, Math.PI / 2));
+		// Four doors 2 m apart: the sign must stay narrower than the gap between door centres.
+		root.add(at(sign(d.what, d.title, 1.9), -HALL_X + 0.02, 3.4, d.z, Math.PI / 2));
 		// Short enough to stop before the brass plaques set in the floor.
 		const mat = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.5), matte(VERMILION));
 		mat.rotation.x = -Math.PI / 2;

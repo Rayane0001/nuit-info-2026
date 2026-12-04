@@ -4,7 +4,6 @@
 	import { memories, memoryById, plaquesSource } from '#lib/collection.ts';
 	import { IDLE_MS } from '#lib/clock.ts';
 	import { ROUND } from '#lib/inventory.ts';
-	import { STAMPS } from '#lib/passport.svelte.ts';
 	import { sound } from '#lib/sound.svelte.ts';
 	import { Visit } from '#lib/visit.svelte.ts';
 	import Cartel from '#lib/components/Cartel.svelte';
@@ -52,7 +51,8 @@
 		if (here.kind === 'frame') return `Lire le cartel · ${inv.timeline[here.index]?.year}`;
 		if (here.kind === 'door') {
 			const { id } = here;
-			return `Entrer · ${STAMPS[id]} — ${DOORS.find((d) => d.id === id)!.what}`;
+			const door = DOORS.find((d) => d.id === id)!;
+			return `Entrer · ${door.title} — ${door.what}`;
 		}
 		return corridorOpen && visit.unplaced ? `Miser un jeton · ${memoryById(here.id).title}` : null;
 	});
@@ -309,7 +309,7 @@
 	</div>
 
 	{#if world && !showEnding && !briefing && zone === 'hall'}
-		<button class="panneau gauche" onclick={() => world?.walkToPoint(-HALL_X + 2.4, 1.3)}><span class="mono">Aller voir les 3 salles</span>Casino · Enquête · Boutique</button>
+		<button class="panneau gauche" onclick={() => world?.walkToPoint(-HALL_X + 2.4, 1.3)}><span class="mono">Aller voir les 4 salles</span>Casino · Enquête · Boutique · Cabinet</button>
 		<button class="panneau droite" disabled={!visit.inventoryDone} onclick={passLine}><span class="mono">{visit.inventoryDone ? 'Aller au couloir →' : "Fermé : finissez l'inventaire"}</span>Couloir 2046</button>
 	{:else if world && !showEnding && zone === 'portes'}
 		<button class="panneau droite sortie" onclick={() => world?.walkToPoint(...SPAWN)}><span class="mono">Revenir</span>Hall de l'inventaire</button>
@@ -332,7 +332,7 @@
 			</ul>
 		{/if}
 		<nav class="portes" aria-label="Portes du musée">
-			{#each DOORS as d (d.id)}<a href={d.href}>{STAMPS[d.id]}</a>{/each}
+			{#each DOORS as d (d.id)}<a href={d.href}>{d.title}</a>{/each}
 		</nav>
 		<button class="mono replay" onclick={onreplay}>▶ Revoir la bande-annonce</button>
 	</aside>
