@@ -47,7 +47,9 @@ export function dedupe(mises: Mise[]): Mise[] {
 export const formatShare = (share: number) => `${Math.round(share * 1000) / 10} %`.replace('.', ',');
 export const formatCote = (cote: number | null) => (cote === null ? 'cote non établie' : `cote ${cote.toFixed(1).replace('.', ',')} contre 1`);
 
-export type JournalEntry = { mise_ref: string; decision: 'acceptee' | 'a_verifier'; motif: string; prev_hash: string; hash: string };
+export type Decision = 'acceptee' | 'a_verifier';
+/** `cas` (the anomaly replayed) and `avis` (what the room's AI proposed) came later: older rows have neither. */
+export type JournalEntry = { mise_ref: string; decision: Decision; motif: string; prev_hash: string; hash: string; cas?: string | null; avis?: Decision | null };
 export const GENESIS = '0'.repeat(64);
 
 export async function sha256(text: string): Promise<string> {
@@ -55,7 +57,8 @@ export async function sha256(text: string): Promise<string> {
 	return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export const entryHash = (e: Omit<JournalEntry, 'hash'>) => sha256(`${e.prev_hash}|${e.mise_ref}|${e.decision}|${e.motif}`);
+/** The AI's proposal is sealed with the decision it was made beside; a row from before it is sealed as it always was. */
+export const entryHash = (e: Omit<JournalEntry, 'hash'>) => sha256([e.prev_hash, e.mise_ref, e.decision, e.motif, ...(e.cas ? [e.cas, e.avis] : [])].join('|'));
 
 /** Index of the first row whose chain is broken, or -1 when the journal is intact. */
 export async function firstBroken(rows: JournalEntry[]): Promise<number> {

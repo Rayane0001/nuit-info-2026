@@ -23,12 +23,12 @@ const { clamp } = THREE.MathUtils;
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const turnTo = (from: number, to: number, k: number) => from + wrap(to - from) * k;
 
-export type SalleOptions = {
+export type SalleOptions<L = Lieu> = {
 	reduced: boolean;
 	/** A phone or a tablet: smaller textures, the same room. */
 	light: boolean;
 	/** Something in the room makes a noise: a jeton lands, a reel locks. */
-	onson: (kind: 'jeton' | 'arret') => void; onnear: (lieu: Lieu | null) => void;
+	onson: (kind: 'jeton' | 'arret') => void; onnear: (lieu: L | null) => void;
 };
 
 /** The room and everyone in it: the visitor's pawn, the AI and its tray of jetons, the three tables, the cameras. */

@@ -17,7 +17,7 @@ Un seul site, un seul musée, six entrées pour le jury. Chaque défi partenaire
 | Sujet national | [`/`](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/) | La bande-annonce, puis le musée en 3D où l'on marche : six objets à poser à leur date, la ligne du 3 décembre 2026, le couloir de 2046 qui s'efface |
 | CGI · All in sur l'expérience utilisateur | [`/casino?donne=3`](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/casino?donne=3) | La Salle des hasards heureux : quatre jeux de casino en 3D, une IA de table, le Gardien du musée à battre |
 | Cyberg · IA qu'à demander | [`/cabinet`](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/cabinet) et l'endpoint `/mcp` | Votre IA visite le musée par MCP et propose des mises, vous approuvez |
-| BGH · Data Detective | [`/recolement`](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/recolement) | Une enquête en trois étapes sur un chiffre du registre |
+| BGH · Data Detective | [`/recolement`](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/recolement) | Une salle d'enquête en 3D : trois tables, trois anomalies (doublon, incohérence, donnée manquante) sur un chiffre du registre |
 | Decathlon Digital · Description Produit Caméléon | [`/boutique`](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/boutique) | Deux fiches produits qui se métamorphosent depuis leur JSON, et l'import de n'importe quel JSON Decathlon |
 | Salvia · GreenSkill | [`greenskill/`](greenskill/README.md) (dans ce dépôt) | Le skill Claude `/greenskill-analyser`, son mode d'emploi et son rapport de mesures |
 
@@ -61,7 +61,7 @@ Le sujet national et cinq défis partenaires, tous dans le même site. Le tablea
 | GreenSkill | Salvia | [`greenskill/`](greenskill/README.md) (skill [`greenskill/skill/`](greenskill/skill/SKILL.md), découvert via `.claude/skills/greenskill-analyser`), mode d'emploi [`greenskill/docs/README.md`](greenskill/docs/README.md), rapport [`greenskill/docs/rapport.md`](greenskill/docs/rapport.md) | Skill Claude `/greenskill-analyser` (« réduis la consommation de … ») : 4 modes audit/fix/bench/report, 45 règles (scan hors contexte LLM, zéro dépendance) : 37 sur 8 langages vérifiés par fixtures (JS/TS/Svelte, Python, C#, Java, C, SQL — dont SQL embarqué dans JS/TS/Python) et mesurés sur 5 runtimes (Node, Python, .NET, JVM, C) ; 8 pour Go, PHP, Rust, C++ en détection statique expérimentale, tri réel/faux positif/pas rentable par Claude, correctif transactionnel gardé seulement si `gs bench` prouve un gain avec sorties identiques ; 7 démos mesurées (C#, Java, Python, JS, C) et preuve sur `/api/registre` du projet national (patch proposé, mesuré et testé isolément ; l'appliquer à `src/` est une décision de l'équipe propriétaire du code du musée, volontairement non prise dans cette branche) |
 | IA qu'à demander | Cyberg | [`ia-qua-demander/`](ia-qua-demander/README.md) : endpoint `/mcp` (HTTP streamable) + page `/cabinet` (porte « Cabinet du Conservateur » dans le hall 3D du musée et en fin de visite) ; les mises approuvées apparaissent « par une IA » dans le registre | 5 outils (`parcourir_collection`, `lire_cartel`, `etat_de_la_visite`, `consulter_registre`, `proposer_mise` qui agit), ressource `musee://collection`, prompt `visite_guidee` ; l'IA propose, le détenteur du cookie du Cabinet approuve (pas de comptes : possession, pas preuve de présence humaine ; empreinte de l'action, usage unique, expiration, revalidation) ; Origin, limites de débit, entrées strictes, cartel piégé (injection de prompt) servi comme donnée ; modèle de menaces [`docs/SECURITY.md`](ia-qua-demander/docs/SECURITY.md), clients réels testés (Claude Code, Codex) |
 | All in sur l'expérience utilisateur | CGI | Porte « Salle des hasards heureux » en fin de visite, ou directement **`/casino`** (essai rapide : `/casino?donne=3`) ; aussi `/` (jetons, tapis, « Rien ne va plus », cotes au pari mutuel), `/hasards` et `/hasards/dates` | Une salle de casino en 3D où l'on marche : roulette 0 à 36, machine à sous, course d'animaux, blackjack tenu par un croupier et conseillé par une IA, puis trois duels contre le Gardien du musée pour racheter trois de ses souvenirs (500, 2000, 5000 jetons). Chaque jeu s'explique par un exemple et affiche ce qu'un casino cache : ce que la maison garde. Aucun argent réel. Détail exigence par exigence et liste des références casino : [Défi CGI](#défi-cgi--all-in-sur-lexpérience-utilisateur) |
-| Data Detective | BGH | `/recolement` (porte « Récolement » du hall, ou lien en fin de visite ; retour au musée toujours visible en haut) | Trois étapes numérotées — le chiffre, l'enquête, la décision. Un résultat (la part du souvenir en tête) : données sources et règle de calcul, rejeu d'un double comptage sur une copie avec avant/après, décision « accepter » ou « à vérifier » avec motif, journal chaîné par hachage consultable |
+| Data Detective | BGH | `/recolement` (porte « Récolement » du hall, ou tampon « FIABLE » posé sur le résultat en fin de visite) | Une **salle 3D où l'on marche**, avec le pion du musée : le chiffre du musée est écrit en grand sur le mur du fond, avec son tampon (« FIABLE », « DOUTEUX », « CORRIGÉ », « ESTIMÉ », « À VÉRIFIER »). Devant, **trois tables, trois jeux** : une donnée en double (cartes), une incohérente (tapis de mises), une manquante (dominos). Détail des éléments attendus dans la section « Défi BGH » ci-dessous |
 | Description Produit Caméléon | Decathlon Digital | `/boutique` (porte « Boutique du musée » en fin de visite), `/boutique/velo-gravel`, `/boutique/chaussettes` | Niv. 1 : métamorphose complète calculée depuis le JSON (fiche d’atelier sombre en grille technique numérotée + bande de spécifications pour le vélo ; fiche de vestiaire claire teintée au coloris choisi + galerie multi-vues pour les chaussettes), comparateur en 1 clic entre produits, panneau « Pourquoi cette mise en page ? » (champ déclencheur et raison de chaque absence). Niv. 2 : taille en cm + poids exact par taille et vérificateur de charge max (vélo), pointure + disponibilités et prix par paire (chaussettes), garantie, pièces détachées, contenu de boîte et accessoires référencés (ex. 8486947), tests labo/terrain, bilan carbone avec signalement de donnée incohérente. Niv. 3 : lecture simple, typographie aérée, contraste élevé, écoute (synthèse vocale). Niv. 4 : « En bref, pour vous » réécrit par Workers AI selon le niveau (refusé si un chiffre absent du JSON apparaît, repli étiqueté) + densité technique adaptée au niveau. Généralisation prouvable en direct : tout JSON Decathlon importé ou collé dans `/boutique` génère sa fiche caméléon sans une ligne de code (et tout fichier ajouté dans `src/data/decathlon/` devient une route statique) |
 
 ### Salvia · GreenSkill
@@ -92,15 +92,24 @@ Sans accès à une IA, un client scripté joue le même scénario : `node ia-qua
 - **À savoir pour la démo :** l'horloge du musée tourne aussi pour l'IA, et un souvenir effacé ne peut plus être approuvé. Les trois premiers (plastique, glacier, mot de passe) ne s'effacent jamais.
 - **À lire :** [README du défi](ia-qua-demander/README.md) · [démo 90 s](ia-qua-demander/docs/DEMO.md) · [architecture](ia-qua-demander/docs/ARCHITECTURE.md) · [modèle de menaces](ia-qua-demander/docs/SECURITY.md) · [rapport](ia-qua-demander/docs/RAPPORT.md) · [transcriptions de clients réels](ia-qua-demander/docs/evidence/).
 
-### BGH · Data Detective
+### Défi BGH · Data Detective : peut-on faire confiance à ce résultat ?
 
-[`/recolement`](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/recolement), « D'où vient ce chiffre ? » : le visiteur audite un résultat du musée, la part du souvenir en tête du registre.
+**En 30 secondes :** [`/recolement`](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/recolement) → « Commencer à la table 1 ». Les cartes sont déjà données : toucher l'une des deux cartes identiques (ou « Montre-moi (IA) ») → le chiffre avant, avec l'anomalie, après correction → choisir la cause, puis « Retirer la copie » ou « Laisser à vérifier » → « Table suivante » (deux fois) → « Voir le mur du journal ». Tout se joue aussi au clavier (chiffres `1` à `8` pour les pièces, `Échap` pour reculer), au doigt, et sans 3D.
 
-1. **Le chiffre.** « Le résultat audité » et « Comment il est calculé » : les données sources et la règle, avec « Voir les jetons, un par un ».
-2. **L'enquête.** « Trouvez la mise comptée deux fois » : un double comptage est rejoué sur une copie, avec l'avant et l'après.
-3. **La décision.** « Corriger, ou laisser à vérifier ? » : retirer le doublon ou classer le résultat « à vérifier », avec le motif ; chaque décision rejoint le « Journal des décisions », chaîné par hachage.
+**Un seul résultat, trois façons de le fausser.** Le résultat : la part des jetons du souvenir en tête, affichée en fin de visite. Il y porte déjà le verdict des deux contrôles, passés sur le vrai registre (tampon « FIABLE » ou « À VÉRIFIER », `src/lib/components/Controle.svelte`), et ce tampon mène à la salle. Le défi nomme trois défauts d'une donnée, « manquante, incohérente ou dupliquée » : la salle a une table pour chacun, et les trois se jouent de la même façon (trouver, comparer, décider).
 
-Les règles sont dans `src/lib/recolement.ts` et `src/lib/ledger.ts`, testées.
+| Table | Le jeu | L'anomalie rejouée sur une copie | Ce que propose l'IA |
+|---|---|---|---|
+| 1 · Donnée en double | Une main de 8 cartes : le symbole est le billet, le chiffre le n° du jeton | La même ligne deux fois | Retirer la copie : le chiffre redevient **exact** |
+| 2 · Donnée incohérente | Un tapis de mises, un couloir par souvenir | Le même jeton posé sur deux souvenirs | **Laisser à vérifier** : rien ne dit lequel est le bon, garder le premier n'est qu'une **estimation** (les deux lectures sont affichées) |
+| 3 · Donnée manquante | Un domino par souvenir : compteur du musée \| lignes du registre | Une ligne perdue : le compteur en a vu passer une de plus | Rétablir le chiffre d'après le compteur, annoncé comme **estimation** |
+
+| Élément attendu | Où le jury le voit |
+|---|---|
+| Consulter les données sources ou la règle de calcul | Mur du fond : le chiffre, le compte qui le fonde (« N jetons sur M ») et **une pile de jetons par souvenir**, aussi haute que son compte (laiton : posés par une IA). Bouton « Registre » (mur est) : la règle avec ses nombres, les deux contrôles, et les dernières lignes du registre. Le compteur et les lignes sont lus séparément par `GET /api/registre` et rapprochés (`rapprocher`, `src/lib/recoleur.ts`) |
+| Rejouer un cas d'incohérence et comparer le résultat initial au résultat estimé après correction | À chaque table, l'anomalie est glissée **dans une copie**, jamais dans le registre. Le mur annonce le chiffre faussé, « DOUTEUX » ; sur l'étagère, le jeton en trop tombe sur sa pile (ou le jeton perdu se soulève). Pièce trouvée : tableau **Avant / Avec l'anomalie / Après correction**, chaque part avec ses jetons (« 181 sur 267 » → « 181 sur 268 »), pour l'incohérence **les deux corrections possibles**, et une ligne qui dit si le souvenir en tête change |
+| Accepter la correction ou laisser l'anomalie à vérifier ; le choix et sa raison restent consultables | Deux boutons : corriger, ou laisser à vérifier, avec la cause choisie. La décision part s'épingler au **mur du journal** : une fiche par décision, reliées par un fil rouge (chaque sceau est calculé à partir du précédent, `src/lib/ledger.ts`). Liste complète sous le mur : décision, cause, type d'anomalie, sceau |
+| IA (facultative) | **Le Récoleur**, une IA à règles (`src/lib/recoleur.ts`, testée) : elle montre la pièce en cause, dit sa preuve en une phrase et propose. Elle s'abstient quand les données ne permettent pas de trancher, et dit quand sa correction n'est qu'une estimation. Sa proposition est écrite au journal **sous le même sceau** que la décision du visiteur (le serveur la déduit du cas, jamais du client), et le journal compte combien de fois elle a été suivie |
 
 ### Decathlon Digital · Description Produit Caméléon
 
@@ -199,7 +208,7 @@ Tous sous https://inventaire-avant-oubli.nuit-info-2026.workers.dev.
 |---|---|
 | `/` | Bande-annonce, musée 3D, couloir de 2046, billet de fin |
 | `/casino`, `/hasards`, `/hasards/dates` | Salle des hasards heureux, table de bluff, roulette des dates |
-| `/recolement` | Enquête sur un chiffre du registre |
+| `/recolement` | Salle du Récolement : trois tables pour auditer un chiffre du registre |
 | `/boutique`, `/boutique/velo-gravel`, `/boutique/chaussettes` | Fiches produits caméléon |
 | `/cabinet` | Cabinet du Conservateur : confier une visite à une IA, approuver ses propositions |
 | `POST /mcp` | Serveur MCP (HTTP streamable) |
@@ -220,6 +229,8 @@ npm run dev             # http://localhost:5173 (Workers AI indisponible hors li
 
 Pour servir le build de production en local : `npx vite build && npm run preview` (http://localhost:4173).
 
+Mise en production, depuis le compte Cloudflare de l'équipe : `npm run deploy` (build, migrations D1 de production de `migrations/`, puis mise en ligne du Worker).
+
 ## Tests
 
 ```bash
@@ -233,16 +244,16 @@ cd greenskill && npm test    # le skill, ses démos et son archive
 
 ### Résultats mesurés
 
-Recette finale du 4 décembre 2026 sur `main` (`0bf928e`), poste Windows :
+Recette finale du 4 décembre 2026, poste Windows. Types, tests unitaires et build : `main` après la fusion de la salle du Récolement. Attaques MCP et production : `0bf928e`, la version en ligne à 07:20.
 
 | Vérification | Résultat |
 |---|---|
 | Types (`svelte-check`) | 0 erreur, 0 avertissement |
-| Tests unitaires (Vitest) | 142 réussis sur 142 (23 fichiers) |
+| Tests unitaires (Vitest) | 159 réussis sur 159 (25 fichiers) |
 | Build de production (`vite build`) | réussi |
 | Attaques MCP (Playwright, projet `mcp-attacks`, API seule) | 8 réussies sur 8 |
 | GreenSkill | CI GitHub Actions `greenskill` verte (Ubuntu, Node 22) ; sur le poste Windows 113 sur 118, les 5 échecs portant sur des liens symboliques et des droits POSIX |
-| Production | Les fichiers servis par le site en ligne sont identiques au build de `main` ; toutes les pages listées ci-dessus répondent ; `/mcp` annonce ses cinq outils |
+| Production | À 07:20, les fichiers servis par le site en ligne sont identiques au build de `0bf928e` ; toutes les pages listées ci-dessus répondent ; `/mcp` annonce ses cinq outils |
 | Cabinet et MCP en production | Une visite ouverte, une proposition créée par MCP puis refusée : approbation sans le cookie du Cabinet refusée (401), origine étrangère refusée (403), rejeu refusé (409), registre public inchangé |
 | Parcours en production (bureau et 375 px) | Bande-annonce, musée 3D, casino, récolement, boutique, Cabinet : aucune erreur dans la console, aucun défilement horizontal |
 

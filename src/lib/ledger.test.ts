@@ -51,6 +51,13 @@ describe('journal chain', () => {
 			prev = hash;
 		}
 		expect(await firstBroken(rows)).toBe(-1);
+		// What the AI proposed is under the seal too: rewriting it afterwards breaks the chain at that row.
+		const e = { mise_ref: 't1:1', decision: 'a_verifier' as const, motif: 'saisie', prev_hash: prev, cas: 'conflit', avis: 'a_verifier' as const };
+		rows.push({ ...e, hash: await entryHash(e) });
+		expect(await firstBroken(rows)).toBe(-1);
+		rows[2].avis = 'acceptee';
+		expect(await firstBroken(rows)).toBe(2);
+		rows[2].avis = 'a_verifier';
 		rows[0].motif = 'autre';
 		expect(await firstBroken(rows)).toBe(0);
 	});

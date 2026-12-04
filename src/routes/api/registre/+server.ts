@@ -1,11 +1,12 @@
 import { error, json } from '@sveltejs/kit';
-import { allMises, limit, platformEnv } from '#lib/server/db.ts';
+import { allMises, counts, limit, platformEnv } from '#lib/server/db.ts';
 import { appendJournal, readJournal } from '#lib/server/journal.ts';
 
 export async function GET() {
 	const { DB } = platformEnv();
-	const [mises, journal] = await Promise.all([allMises(DB), readJournal(DB)]);
-	return json({ mises, journal }, { headers: { 'cache-control': 'no-store' } });
+	// The rows and the counter kept beside them, read apart: the room checks that both say the same.
+	const [mises, compteur, journal] = await Promise.all([allMises(DB), counts(DB), readJournal(DB)]);
+	return json({ mises, compteur, journal }, { headers: { 'cache-control': 'no-store' } });
 }
 
 export async function POST(event) {

@@ -12,6 +12,7 @@
 		"dev": "vite dev",
 		"db:migrate": "wrangler d1 migrations apply inventaire --local",
 		"build": "wrangler types --check && vite build",
+		"deploy": "npm run build && wrangler d1 migrations apply inventaire --remote && wrangler deploy",
 		"preview": "wrangler d1 migrations apply inventaire --local && wrangler dev .svelte-kit/cloudflare/_worker.js --local --port 4173",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "wrangler types --check && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",

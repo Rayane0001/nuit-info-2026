@@ -51,6 +51,8 @@ test('jury path: the 3D hall → inventory of 8 objects → the pawn walks over 
 	await expect(page.locator('.sceau')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Partager mon inventaire' })).toBeVisible();
 	await expect(page.getByText(/jetons? posés? par tous les visiteurs/)).toBeVisible();
+	// The result wears the verdict of the Récolement room's controls, run on the real ledger, and leads to the proof.
+	await expect(page.getByRole('link', { name: /^Fiable Registre contrôlé : aucun jeton en double/ })).toHaveAttribute('href', '/recolement');
 	await expect(page.getByText(/^Passeport · 1 \/ 4 tampons$/)).toBeVisible();
 	for (const door of ['Salle des hasards heureux', 'Récolement', 'Boutique du musée']) await expect(page.getByRole('link', { name: door })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Salle des hasards heureux' })).toHaveAttribute('href', '/casino');
