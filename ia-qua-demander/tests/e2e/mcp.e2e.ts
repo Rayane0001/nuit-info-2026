@@ -150,6 +150,16 @@ test('rejects invalid MCP requests, origins and oversized bodies', async ({ requ
 	for (const origin of ['https://ailleurs.invalid', 'null']) {
 		expect((await request.post('/mcp', { headers: { origin }, data: {} })).status()).toBe(403);
 	}
+	const foreignHost = `ailleurs.invalid:${new URL(origin).port}`;
+	for (const path of ['/mcp', '/api/cabinet']) {
+		const response = await request.post(path, {
+			headers: { host: foreignHost, origin: `http://${foreignHost}`, accept: 'application/json' },
+			data: {}
+		});
+		expect(response.status()).toBe(403);
+		expect(await response.json()).toMatchObject({ message: 'Hôte refusé.' });
+	}
+	expect((await request.post('/api/cabinet', { headers: { accept: 'application/json' } })).status()).toBe(403);
 	expect((await request.post('/mcp', { data: { oversized: 'x'.repeat(20_000) } })).status()).toBe(413);
 	expect((await state(request)).propositions).toEqual([]);
 });

@@ -4,7 +4,16 @@ import * as z from 'zod/v4';
 export const billetSchema = z.uuid();
 export const hashSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
-export function checkOrigin(request: Request, url: URL, required = false) {
+export function checkHost(url: URL, env: object) {
+	if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return;
+	const configured = 'ALLOWED_HOSTS' in env && typeof env.ALLOWED_HOSTS === 'string' ? env.ALLOWED_HOSTS : '';
+	if (!configured.split(',').some((host) => host.trim().toLowerCase() === url.hostname)) {
+		error(403, 'Hôte refusé.');
+	}
+}
+
+export function checkOrigin(request: Request, url: URL, env: object, required = false) {
+	checkHost(url, env);
 	const origin = request.headers.get('origin');
 	if ((origin !== null || required) && origin !== url.origin) error(403, 'Origine refusée.');
 }
