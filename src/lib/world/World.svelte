@@ -21,7 +21,7 @@
 	const visit = new Visit();
 	const VISIT_KEY = 'visite';
 	const POLL_MS = 5000;
-	let reduced = false;
+	let reduced = $state(false);
 	const inv = new Inventaire(visit, () => reduced);
 	let canvas = $state<HTMLCanvasElement | null>(null);
 	let world = $state.raw<World | null>(null);
@@ -32,6 +32,7 @@
 	let coached = $state(false);
 	let showEnding = $state(false);
 	let zone = $state<Zone>('hall');
+	let lucarne = $state<{ x: number; y: number; w: number; h: number } | null>(null);
 	/** The frame on the wall whose cartel is being read. */
 	let reading = $state<number | null>(null);
 	let lastInput = Date.now();
@@ -132,6 +133,7 @@
 					reduced,
 					on: {
 						reach: (r) => (here = r),
+						glance: (b) => (lucarne = b),
 						use,
 						zone: (z) => ((zone = z), z === 'couloir' && visit.inventoryDone && (jump(), visit.crossLine()))
 					}
@@ -231,8 +233,9 @@
 	</div>
 
 	{#if inv.pending && inv.last && !showEnding}
-		{#key inv.last.cardId}<p class="verdict stamp" class:ok={inv.last.ok} class:ko={!inv.last.ok} aria-hidden="true">{inv.last.ok ? 'Bien placé' : 'Raté'}<span class="mono">{inv.last.year}{#if inv.last.erasedTitle} · −1 souvenir de 2046{/if}</span></p>{/key}
+		{#key inv.last.cardId}<p class="verdict stamp" class:ok={inv.last.ok} class:ko={!inv.last.ok} aria-hidden="true">{inv.last.ok ? 'Bien placé' : 'Raté'}<span class="mono">{inv.last.year}{inv.last.erasedTitle ? ' · −1 souvenir de 2046' : ''}</span></p>{/key}
 	{/if}
+	{#if lucarne}<p class="lucarne mono" style:left="{lucarne.x}px" style:top="{lucarne.y}px" style:width="{lucarne.w}px" style:height="{lucarne.h}px" aria-hidden="true"><span>2046 s'efface</span></p>{/if}
 	{#if an}<p class="saut mono" class:arrive={an === 2046} aria-hidden="true" onanimationend={() => (an = 0)}>{an}</p>{/if}
 	<p class="sr-only" aria-live="polite">
 		{#if inv.last}{inv.last.ok ? `Bien inventorié : ${inv.last.title}, ${inv.last.year}.` : `Mal inventorié : ${inv.last.title} — c'était en ${inv.last.year}.${inv.last.erasedTitle ? ` Un souvenir de 2046 s'efface : ${inv.last.erasedTitle}.` : ''}`}{/if}
@@ -268,7 +271,7 @@
 				<h2>Inventaire terminé&nbsp;: {score}&nbsp;/&nbsp;{ROUND} bien placés</h2>
 				<p>Souvenirs du futur encore intacts : <strong>{visit.alive.length} sur {memories.length}</strong>.</p>
 			{/if}
-			{#if visit.phase === 'expo' && inv.last && !inv.last.ok && inv.last.erasedTitle && (inv.pending || visit.inventoryDone)}
+			{#if (reduced || !world) && visit.phase === 'expo' && inv.last && !inv.last.ok && inv.last.erasedTitle && (inv.pending || visit.inventoryDone)}
 				<p class="efface">Un souvenir de 2046 s'efface : <strong>{inv.last.erasedTitle}</strong></p>
 			{/if}
 			{#if briefing}
@@ -381,6 +384,8 @@
 		display: grid; justify-items: center; padding: 0.35rem 1.4rem 0.5rem; border-width: 6px; background: var(--paper);
 		font: 600 clamp(1.8rem, 6vw, 3rem) / 1 var(--serif); text-transform: uppercase; letter-spacing: 0.04em;
 	}
+	.lucarne { position: absolute; z-index: 2; margin: 0; box-sizing: border-box; display: grid; align-items: end; justify-items: start; pointer-events: none; border: 3px solid var(--vermilion); box-shadow: 6px 6px 0 rgb(20 20 19 / 0.8); }
+	.lucarne span { background: var(--vermilion); color: var(--paper); padding: 0.2rem 0.5rem; font-size: 0.62rem; }
 	.saut {
 		position: absolute; z-index: 5; inset: 0; margin: 0; display: grid; place-items: center; pointer-events: none;
 		background: var(--ink); color: var(--paper); font-size: clamp(4rem, 22vw, 15rem); font-weight: 600; letter-spacing: -0.02em;

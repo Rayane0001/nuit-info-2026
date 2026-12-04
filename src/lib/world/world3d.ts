@@ -22,7 +22,13 @@ export type WorldState = {
 	guide: 'gaps' | 'line' | 'memories' | null;
 	memories: (MemoryCard & { id: string })[];
 };
-export type WorldEvents = { reach(r: Reach): void; use(r: NonNullable<Reach>): void; zone(zone: Zone): void };
+export type WorldEvents = {
+	reach(r: Reach): void;
+	use(r: NonNullable<Reach>): void;
+	zone(zone: Zone): void;
+	/** A window opens on 2046 (canvas pixels) while a memory is un-drawn there, then closes. */
+	glance(box: { x: number; y: number; w: number; h: number } | null): void;
+};
 
 const EASEL = 0x4a372a, SPEED = 3.6, FRAME_W = 1.4, FRAME_H = 1.87, FRAME_Y = 2.05;
 const { lerp, clamp } = THREE.MathUtils;
@@ -148,7 +154,16 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 	});
 
 	// The memories of 2046 along the corridor, each under its own lamp.
-	const memories = new Map<string, { tex: THREE.CanvasTexture; key: string; lamp: THREE.Mesh; chips: THREE.Group; plate: THREE.Mesh; glow: THREE.Mesh; mark: THREE.Mesh }>();
+	type Easel = { g: THREE.Group; tex: THREE.CanvasTexture; key: string; lamp: THREE.Mesh; chips: THREE.Group; plate: THREE.Mesh; glow: THREE.Mesh; mark: THREE.Mesh; due: number };
+	const memories = new Map<string, Easel>();
+	// The window onto 2046: a second camera in front of the memory being lost, drawn in a corner of the picture.
+	const cam2 = new THREE.PerspectiveCamera(42, 4 / 3, 0.1, 30), fade = createBurst();
+	scene.add(fade.bits);
+	let lucarne: { e: Easel; until: number } | null = null;
+	const box = () => {
+		const W = canvas.clientWidth, H = canvas.clientHeight, w = Math.min(340, W * 0.44), h = w * 0.75;
+		return { x: W - w - 16, y: W < H ? H * 0.54 : 64, w, h };
+	};
 	const chipGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.04, 20);
 	const ensureMemory = (m: WorldState['memories'][number], i: number) => {
 		let e = memories.get(m.id);
@@ -176,11 +191,22 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 			const glow = pool(1.8, 1.8, 0.5);
 			glow.position.set(memoryX(i), 0.02, z + inward * 0.9);
 			scene.add(g, glow);
-			e = { tex, key: '', lamp, chips, plate, glow, mark };
+			e = { g, tex, key: '', lamp, chips, plate, glow, mark, due: 0 };
 			memories.set(m.id, e);
 		}
 		const key = `${m.alive}|${m.jetons}|${fontsReady}`;
 		if (key === e.key) return;
+		// A memory lost to a wrong date is un-drawn under the visitor's eyes: the window opens on it, and the ink leaves a moment later.
+		if (!e.due && e.key.startsWith('true') && !m.alive && !opts.reduced && !lucarne && !inCorridorZone(who.x)) {
+			e.due = performance.now() + 650;
+			lucarne = { e, until: e.due + 1700 };
+			const a = e.g.rotation.y;
+			cam2.position.set(e.g.position.x + Math.sin(a) * 3, 1.95, e.g.position.z + Math.cos(a) * 3);
+			cam2.lookAt(e.g.position.x, 1.75, e.g.position.z);
+			return opts.on.glance(box());
+		}
+		if (e.due > 0) return;
+		e.due = 0;
 		e.key = key;
 		drawMemory(e.tex.image as HTMLCanvasElement, m);
 		e.tex.needsUpdate = true;
@@ -371,7 +397,23 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 			sl.ghost.visible = on;
 			sl.ring.scale.setScalar(on ? 1.15 + Math.sin(now / 160) * 0.05 : 1);
 		}
+		if (lucarne && lucarne.e.due > 0 && now >= lucarne.e.due) {
+			lucarne.e.due = -1;
+			fade.fire(lucarne.e.g.position.x, 1.8, lucarne.e.g.position.z, false);
+			if (state) update(state);
+		}
+		fade.step(dt);
 		renderer.render(scene, camera);
+		if (lucarne) {
+			const b = box(), H = canvas.clientHeight;
+			renderer.setScissorTest(true);
+			renderer.setViewport(b.x, H - b.y - b.h, b.w, b.h);
+			renderer.setScissor(b.x, H - b.y - b.h, b.w, b.h);
+			renderer.render(scene, cam2);
+			renderer.setScissorTest(false);
+			renderer.setViewport(0, 0, canvas.clientWidth, H);
+			if (now > lucarne.until) ((lucarne = null), opts.on.glance(null));
+		}
 	}
 	camPos.set(who.x, 5, who.z + 6.6);
 	camLook.set(who.x, 1.3, who.z - 2.2);
