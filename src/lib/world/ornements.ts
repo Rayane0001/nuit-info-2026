@@ -31,6 +31,18 @@ export function marble(w: number, d: number) {
 		g.lineWidth = 3;
 		g.strokeRect(0, 0, 128, 128);
 		g.strokeRect(128, 128, 128, 128);
+		// Veins: gold in the black marble, grey in the white.
+		g.lineWidth = 0.9;
+		for (const [ox, oy, style] of [[0, 0, 'rgba(226,190,100,0.5)'], [128, 128, 'rgba(226,190,100,0.5)'], [128, 0, 'rgba(110,100,88,0.3)'], [0, 128, 'rgba(110,100,88,0.3)']] as const) {
+			g.strokeStyle = style;
+			for (let v = 0; v < 2; v++) {
+				g.beginPath();
+				let x = ox + 8 + Math.random() * 30, y = oy + 8 + Math.random() * 112;
+				g.moveTo(x, y);
+				while (x < ox + 118) g.lineTo((x += 10 + Math.random() * 18), (y = Math.max(oy + 6, Math.min(oy + 122, y + (Math.random() - 0.5) * 12))));
+				g.stroke();
+			}
+		}
 	}, [w / (tile * 2), d / (tile * 2)]);
 	tex.rotation = Math.PI / 4;
 	const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({ map: tex }));
@@ -49,6 +61,20 @@ const plaster = (panelled: boolean, rich: boolean) => canvasTexture(256, 512, (g
 	g.fillRect(0, 0, 256, 512);
 	g.fillStyle = rich ? 'rgba(20,20,19,0.08)' : 'rgba(20,20,19,0.03)';
 	for (let i = 0; i < 900; i++) g.fillRect(Math.random() * 256, Math.random() * 512, 2, 2);
+	if (rich) {
+		// Damask: a lattice of gold lozenges stencilled on the red, as palace silk is woven.
+		g.fillStyle = 'rgba(214,176,88,0.3)';
+		for (let row = 0; row < 26; row++)
+			for (let col = 0; col < 8; col++) {
+				const x = col * 32 + (row % 2) * 16 + 8, y = row * 20 + 8;
+				g.beginPath();
+				g.moveTo(x, y - 8);
+				g.lineTo(x + 6, y);
+				g.lineTo(x, y + 8);
+				g.lineTo(x - 6, y);
+				g.fill();
+			}
+	}
 	if (!panelled) return;
 	// One tall panel between the dado and the crown: a shadow line, a highlight beside it, a fine inner fillet.
 	const top = (1 - 4.7 / WALL_H) * 512, bottom = (1 - 1.45 / WALL_H) * 512;
@@ -92,11 +118,11 @@ const shade = <T extends THREE.Object3D>(o: T): T => (o.traverse((c) => c instan
 function panelling(x0: number, z0: number, x1: number, z1: number, nx: number, nz: number, top: number) {
 	const g = new THREE.Group(), len = Math.hypot(x1 - x0, z1 - z0), cx = (x0 + x1) / 2 + nx * 0.06, cz = (z0 + z1) / 2 + nz * 0.06, along = x0 === x1;
 	const box = (h: number, y: number, depth: number, hex: number) => block(along ? depth : len, h, along ? len : depth, cx + nx * depth * 0.3, y, cz + nz * depth * 0.3, hex);
-	g.add(box(1, 0.5, 0.08, WOOD), box(0.07, 1.02, 0.14, BRASS), box(0.12, 0.08, 0.1, INK));
+	g.add(box(1, 0.5, 0.08, WOOD), box(0.09, 1.02, 0.16, BRASS), box(0.14, 0.08, 0.12, BRASS));
 	// Raised panels in the dado, every 1.2 m.
 	for (let t = 0.6; t < len - 0.3; t += 1.2) {
 		const px = along ? cx + nx * 0.06 : Math.min(x0, x1) + t, pz = along ? Math.min(z0, z1) + t : cz + nz * 0.06;
-		g.add(block(along ? 0.02 : 0.9, 0.6, along ? 0.9 : 0.02, px, 0.5, pz, 0x4a372a));
+		g.add(block(along ? 0.02 : 0.9, 0.6, along ? 0.9 : 0.02, px, 0.5, pz, 0x4a372a), block(along ? 0.03 : 0.6, 0.32, along ? 0.6 : 0.03, px, 0.5, pz, BRASS));
 	}
 	shade(g);
 	// Added after the shading: from up there the crown would throw a stray stripe of shadow across the hall.
@@ -106,7 +132,8 @@ function panelling(x0: number, z0: number, x1: number, z1: number, nx: number, n
 
 function bench(x: number, z: number) {
 	const g = new THREE.Group();
-	g.add(block(2.2, 0.16, 0.6, 0, 0.5, 0, 0x2b2622));
+	// Red velvet on a gilt frame.
+	g.add(block(2.2, 0.16, 0.6, 0, 0.52, 0, ROUGE), block(2.26, 0.07, 0.66, 0, 0.41, 0, BRASS));
 	for (const sx of [-0.95, 0.95]) for (const sz of [-0.22, 0.22]) g.add(block(0.06, 0.42, 0.06, sx, 0.21, sz, BRASS));
 	g.position.set(x, 0, z);
 	return shade(g);
@@ -114,7 +141,7 @@ function bench(x: number, z: number) {
 
 function palm(x: number, z: number) {
 	const g = new THREE.Group();
-	const pot = inked(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.6, 16), matte(VERMILION)));
+	const pot = inked(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.6, 16), matte(BRASS)));
 	pot.position.y = 0.3;
 	const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.3, 8), matte(WOOD));
 	trunk.position.y = 1.2;
@@ -177,23 +204,46 @@ function medallion(x: number, z: number, r: number) {
 	return m;
 }
 
-/** A coffered ceiling: square caissons edged in brass, a rosette in each. */
+/** The Sun King's emblem behind the timeline: a gold sun whose rays fan out over the wall of years. */
+function sunburst() {
+	const tex = canvasTexture(1024, 1024, (g) => {
+		g.clearRect(0, 0, 1024, 1024);
+		for (let i = 0; i < 64; i++) {
+			const a = (i / 64) * Math.PI * 2, len = i % 4 === 0 ? 505 : i % 2 === 0 ? 420 : 330, w = i % 2 === 0 ? 0.035 : 0.022;
+			g.fillStyle = i % 2 === 0 ? 'rgba(232,200,112,0.95)' : 'rgba(180,138,50,0.9)';
+			g.beginPath();
+			g.moveTo(512 + Math.cos(a - w) * 150, 512 + Math.sin(a - w) * 150);
+			g.lineTo(512 + Math.cos(a) * len, 512 + Math.sin(a) * len);
+			g.lineTo(512 + Math.cos(a + w) * 150, 512 + Math.sin(a + w) * 150);
+			g.fill();
+		}
+	});
+	const m = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 9.6), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+	m.position.set(0, 4.15, -HALL_Z + 0.005);
+	m.raycast = () => {};
+	return m;
+}
+
+/** A coffered ceiling: gold beams, red caissons, a gold rosette in each. */
 export function coffers(w: number, d: number) {
 	const tex = canvasTexture(256, 256, (g) => {
-		g.fillStyle = '#e6dcc8';
-		g.fillRect(0, 0, 256, 256);
-		g.fillStyle = '#cdbfa5';
-		g.fillRect(30, 30, 196, 196);
-		g.strokeStyle = '#c9a24b';
-		g.lineWidth = 9;
-		g.strokeRect(30, 30, 196, 196);
-		g.strokeStyle = 'rgba(20,20,19,0.4)';
-		g.lineWidth = 2;
-		g.strokeRect(48, 48, 160, 160);
 		g.fillStyle = '#c9a24b';
-		g.beginPath();
-		g.arc(128, 128, 16, 0, Math.PI * 2);
-		g.fill();
+		g.fillRect(0, 0, 256, 256);
+		g.fillStyle = '#7f231e';
+		g.fillRect(30, 30, 196, 196);
+		g.strokeStyle = '#f0d688';
+		g.lineWidth = 5;
+		g.strokeRect(30, 30, 196, 196);
+		g.strokeStyle = '#c9a24b';
+		g.lineWidth = 4;
+		g.strokeRect(50, 50, 156, 156);
+		// A gold rosette of eight petals in each caisson.
+		g.fillStyle = '#e6c66e';
+		for (let i = 0; i < 8; i++) {
+			g.beginPath();
+			g.ellipse(128 + Math.cos((i / 8) * Math.PI * 2) * 30, 128 + Math.sin((i / 8) * Math.PI * 2) * 30, 30, 11, (i / 8) * Math.PI * 2, 0, Math.PI * 2);
+			g.fill();
+		}
 	}, [w / 2.5, d / 2.5]);
 	const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: tex }));
 	m.rotation.x = Math.PI / 2;
@@ -214,19 +264,24 @@ export function polish(w: number, d: number, side: number) {
 }
 
 const GLOW = new THREE.MeshBasicMaterial({ color: 0xfff1cf }), bulbGeo = new THREE.SphereGeometry(0.085, 10, 8);
-/** A brass chandelier, two rings of lamps hung from the ceiling over a pool of their light. */
+/** A gilt chandelier: three rings of lamps, a crystal drop under each, hung from the ceiling over a pool of their light. */
 function chandelier(x: number, z: number) {
 	const g = new THREE.Group(), light = pool(5, 5, 0.3);
 	light.position.y = 0.02;
-	g.add(light, block(0.05, WALL_H - 6.45, 0.05, 0, (WALL_H + 6.45) / 2, 0, BRASS));
-	for (const [r, y, n] of [[1.1, 6, 10], [0.62, 6.45, 6]] as const) {
+	g.add(light, block(0.06, WALL_H - 5.7, 0.06, 0, (WALL_H + 5.7) / 2, 0, BRASS));
+	const drop = new THREE.ConeGeometry(0.045, 0.26, 4).rotateX(Math.PI);
+	g.add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10).translate(0, 5.72, 0), matte(BRASS)));
+	for (const [r, y, n] of [[1.5, 5.9, 14], [1, 6.35, 10], [0.5, 6.8, 6]] as const) {
 		const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 6, 36).rotateX(Math.PI / 2), matte(BRASS));
 		ring.position.y = y;
 		g.add(ring, block(r * 2, 0.03, 0.03, 0, y, 0, BRASS), block(0.03, 0.03, r * 2, 0, y, 0, BRASS));
 		for (let i = 0; i < n; i++) {
 			const bx = Math.cos((i / n) * Math.PI * 2) * r, bz = Math.sin((i / n) * Math.PI * 2) * r, bulb = new THREE.Mesh(bulbGeo, GLOW);
 			bulb.position.set(bx, y + 0.2, bz);
-			g.add(bulb, block(0.035, 0.16, 0.035, bx, y + 0.08, bz, PAPER));
+			// Under each lamp a crystal drop that catches its light.
+			const crystal = new THREE.Mesh(drop, GLOW);
+			crystal.position.set(bx, y - 0.2, bz);
+			g.add(bulb, crystal, block(0.035, 0.16, 0.035, bx, y + 0.08, bz, PAPER));
 		}
 	}
 	g.position.set(x, 0, z);
@@ -276,7 +331,13 @@ export function createOrnements() {
 	year.position.set(HALL_X - 0.37, 6.25, 0);
 	year.rotation.y = -Math.PI / 2;
 	root.add(block(0.36, 0.7, CORRIDOR_Z * 2 + 1.9, HALL_X - 0.18, 6.25, 0, BRASS), year);
-	for (const [x, z] of [[-6, 0.4], [0, 0.4], [6, 0.4], [-5, 10], [5, 10]]) root.add(chandelier(x, z));
+	for (const [x, z] of [[-6.5, 0.4], [0, 0.4], [6.5, 0.4], [-6.5, 9.5], [0, 9.5], [6.5, 9.5]]) root.add(chandelier(x, z));
+	root.add(sunburst());
+	// Gilt pilasters beat time along the red walls: clear of the frames, the doors and their signs.
+	const pilaster = (x: number, z: number, along: boolean) => root.add(block(along ? 0.24 : 0.55, 6.9, along ? 0.55 : 0.24, x, 4.55, z, BRASS), block(along ? 0.34 : 0.75, 0.3, along ? 0.75 : 0.34, x, 7.95, z, BRASS), block(along ? 0.34 : 0.75, 0.22, along ? 0.75 : 0.34, x, 1.2, z, BRASS));
+	for (const x of [-8.7, 8.7]) pilaster(x, -HALL_Z + 0.12, false);
+	for (const x of [-8, -4.4, 4.4, 8]) pilaster(x, HALL_Z * 3 - 0.12, false);
+	for (const z of [-4.45, 4.45, 6.6, 9, 11.4, 13.8]) (pilaster(-HALL_X + 0.12, z, true), z > 4 && pilaster(HALL_X - 0.12, z, true));
 
 	// The corridor: a vermilion runner edged in brass, and a pool of light under each lamp.
 	const len = CORRIDOR_END - HALL_X;

@@ -48,7 +48,7 @@ export function createGuide() {
 
 /** Gold dust hanging in the light of the hall: a few hundred motes that drift and never land. */
 export function createDust() {
-	const n = 240, at = new Float32Array(n * 3);
+	const n = 420, at = new Float32Array(n * 3);
 	for (let i = 0; i < n; i++) at.set([(Math.random() - 0.5) * 19, 0.6 + Math.random() * 6, -4.5 + Math.random() * 18], i * 3);
 	const motes = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(at, 3)), new THREE.PointsMaterial({ color: 0xf0cf73, size: 0.04, transparent: true, opacity: 0.75, depthWrite: false }));
 	motes.raycast = () => {};

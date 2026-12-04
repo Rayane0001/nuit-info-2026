@@ -91,14 +91,14 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 	// The timeline: one frame per item, sliding along the north wall as the frise grows.
 	type Frame = { group: THREE.Group; plate: THREE.Mesh; tex: THREE.CanvasTexture; key: string; x: number; flying: number; ok?: boolean };
 	const frames = new Map<string, Frame>();
-	const frameGeo = new THREE.PlaneGeometry(FRAME_W, FRAME_H), boxGeo = new THREE.BoxGeometry(FRAME_W + 0.12, FRAME_H + 0.12, 0.08);
+	const frameGeo = new THREE.PlaneGeometry(FRAME_W, FRAME_H), boxGeo = new THREE.BoxGeometry(FRAME_W + 0.28, FRAME_H + 0.28, 0.1);
 	const frameAt = (item: Item, x: number, index: number) => {
 		let f = frames.get(item.id);
 		if (!f) {
 			const tex = canvasTex(FRAME_UNITS[0] * 0.75, FRAME_UNITS[1] * 0.75);
 			const group = new THREE.Group();
 			const plate = new THREE.Mesh(frameGeo, new THREE.MeshBasicMaterial({ map: tex }));
-			plate.position.z = 0.045;
+			plate.position.z = 0.055;
 			// Its picture light washes the wall round it and pools on the marble below.
 			const wash = pool(2.3, 2.7, 0.3);
 			wash.rotation.x = 0;
@@ -106,7 +106,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 			const floorPool = pool(1.9, 1.5, 0.45);
 			floorPool.position.set(0, -FRAME_Y + 0.02, 0.9);
 			// Gilt frames, as a red room hangs them.
-			group.add(wash, floorPool, inked(new THREE.Mesh(boxGeo, matte(BRASS))), plate, block(0.7, 0.05, 0.12, 0, FRAME_H / 2 + 0.16, 0.08, BRASS));
+			group.add(wash, floorPool, inked(new THREE.Mesh(boxGeo, matte(BRASS))), plate, block(0.7, 0.05, 0.12, 0, FRAME_H / 2 + 0.24, 0.08, BRASS));
 			scene.add(group);
 			f = { group, plate, tex, key: '', x, flying: frames.size >= 2 && !opts.reduced ? 1 : 0 };
 			if (f.flying) group.position.set(who.x, 2.2, who.z);
