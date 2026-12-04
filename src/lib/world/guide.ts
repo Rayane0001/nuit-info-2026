@@ -11,10 +11,10 @@ export function beacon(hex = VERMILION) {
 	return m;
 }
 
-/** Arrows painted on the marble, flowing from the visitor to where they should go next. */
-export function createGuide() {
+/** Arrows painted on the marble, flowing from the visitor to where they should go next: vermilion for what the visit asks, another colour for what it offers. */
+export function createGuide(hex = VERMILION) {
 	const chevron = new THREE.Shape([[-0.3, -0.3], [0, 0], [0.3, -0.3], [0.3, -0.09], [0, 0.21], [-0.3, -0.09]].map(([x, y]) => new THREE.Vector2(x, y)));
-	const arrows = new THREE.InstancedMesh(new THREE.ShapeGeometry(chevron).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: VERMILION, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }), MAX);
+	const arrows = new THREE.InstancedMesh(new THREE.ShapeGeometry(chevron).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: hex, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }), MAX);
 	arrows.frustumCulled = false;
 	arrows.raycast = () => {};
 	arrows.count = 0;

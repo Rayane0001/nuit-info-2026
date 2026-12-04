@@ -4,7 +4,17 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('./decor.ts', () => ({ BRASS: 0xa6894a, INK: 0x141413, VERMILION: 0xc9332b }));
 
 import { BRASS, VERMILION } from './decor.ts';
-import { createBurst } from './guide.ts';
+import { createBurst, createGuide } from './guide.ts';
+
+describe('createGuide', () => {
+	it('paints the arrows vermilion for what the visit asks, another colour for the doors it only offers', () => {
+		const guide = createGuide(), portes = createGuide(BRASS);
+		guide.trace(0, 0, [[-6, 0]], 0);
+		expect(guide.arrows.count).toBeGreaterThan(3);
+		expect(guide.arrows.material.color.getHex()).toBe(VERMILION);
+		expect(portes.arrows.material.color.getHex()).toBe(BRASS);
+	});
+});
 
 describe('createBurst', () => {
 	it('throws brass/vermilion confetti upward on a right placement, and dark falling flakes when ink fades', () => {

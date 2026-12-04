@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createCommande } from '#lib/casino/commande.ts';
 import { FRAME_UNITS, GHOST_UNITS, HAND_UNITS, drawFrame, drawGhost, drawHand } from '#lib/gallery-textures.ts';
-import { BRASS, INK, PAPER, VERMILION, block, createDecor, inked, matte } from './decor.ts';
+import { BRASS, GOLD, INK, PAPER, VERMILION, block, createDecor, inked, matte } from './decor.ts';
 import { SHOTS } from './film.ts';
 import { beacon, createBurst, createDust, createGuide } from './guide.ts';
 import { CORRIDOR_END, CORRIDOR_Z, DOORS, GAP_Z, HALL_X, HALL_Z, SPAWN, frameX, gapX, inCorridorZone, memoryX, memoryZ, move, reach, route, standFor, zoneOf, type Layout, type Reach, type Zone } from './plan.ts';
@@ -128,9 +128,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		}
 	};
 
-	const guide = createGuide(), burst = createBurst(), dust = createDust(), marks: THREE.Mesh[] = [];
+	const guide = createGuide(), portes = createGuide(GOLD), burst = createBurst(), dust = createDust(), marks: THREE.Mesh[] = [];
 	let shake = 0;
-	scene.add(guide.arrows, burst.bits, dust.motes);
+	scene.add(guide.arrows, portes.arrows, burst.bits, dust.motes);
 	for (const d of DOORS) {
 		const mark = beacon(BRASS);
 		mark.position.set(-HALL_X + 0.6, 2.35, d.z);
@@ -432,6 +432,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		for (const mk of marks) ((mk.position.y = (mk.userData.y ??= mk.position.y) + Math.sin(now / 260) * 0.08), (mk.rotation.y = now / 700));
 		const targets: [number, number][] = state?.guide === 'gaps' ? layout.open.map((gap) => standFor({ kind: 'gap', gap }, layout)) : state?.guide === 'line' ? [[HALL_X + 2.5, 0]] : [];
 		guide.trace(who.x, who.z, targets.filter(([tx, tz]) => Math.hypot(tx - who.x, tz - who.z) > 1.2), now);
+		// The other rooms are offered from the first step, in gold beside the vermilion of what the visit asks. Not in the trailer's shots.
+		portes.trace(who.x, who.z, shot || Math.hypot(2.4 - HALL_X - who.x, who.z) < 1.2 ? [] : [[2.4 - HALL_X, 0]], now);
 		for (const sl of slots) {
 			const on = sl.group.visible && here?.kind === 'gap' && here.gap === sl.gap;
 			sl.ghost.visible = on;
