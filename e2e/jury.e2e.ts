@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { failOnConsoleErrors } from './console.ts';
 
 test.beforeEach(async ({ page }) => {
-	await page.addInitScript(() => localStorage.setItem('bande-annonce', '1'));
+	await page.addInitScript(() => sessionStorage.setItem('bande-annonce', '1'));
 });
 
 /** Opens the written registre beside the 3D world, with the mouse or the keyboard. */
@@ -58,6 +58,7 @@ test('jury path: the 3D hall → inventory of 8 objects → the pawn walks over 
 	// The ticket is handed over inside the museum: the visit goes on behind it, and the ticket stays one button away.
 	await page.getByRole('button', { name: /Continuer la visite/ }).click();
 	await expect(page.getByText(/Visite libre/)).toBeVisible();
+	await expect(page.getByRole('button', { name: "Rejouer l'inventaire" })).toBeVisible();
 	await page.getByRole('button', { name: 'Billet', exact: true }).click();
 	await expect(page.locator('.sceau')).toBeVisible();
 	noErrors();
@@ -66,7 +67,7 @@ test('jury path: the 3D hall → inventory of 8 objects → the pawn walks over 
 test('back from the casino, the visitor finds their ticket and the memory bought back at the tables', async ({ page }) => {
 	const noErrors = failOnConsoleErrors(page);
 	await page.addInitScript(() => {
-		localStorage.setItem('bande-annonce', '1');
+		sessionStorage.setItem('bande-annonce', '1');
 		localStorage.setItem('pastille-hasards', '1');
 		localStorage.setItem('souvenir-rachete', 'toit');
 		sessionStorage.setItem('visite', JSON.stringify({ alive: ['toit'], jetons: { toit: 3 }, results: [true, true, false, true, true, true, false, true], ticket: null }));

@@ -13,10 +13,11 @@ export const SPACING = 1.9;
 // Off the hall's axis, so the arrows to the first gap are not hidden behind the visitor's own back.
 export const SPAWN: [number, number] = [-2.6, 3.2];
 
-export const DOORS: { id: Exclude<StampId, 'couloir'>; href: string; z: number }[] = [
-	{ id: 'hasards', href: '/casino', z: -2.6 },
-	{ id: 'recolement', href: '/recolement', z: 0 },
-	{ id: 'boutique', href: '/boutique', z: 2.6 }
+/** The casino comes first: nearest the entrance, and on the left once the camera faces the doors. `what` says in plain words what is behind each. */
+export const DOORS: { id: Exclude<StampId, 'couloir'>; href: string; z: number; what: string }[] = [
+	{ id: 'hasards', href: '/casino', z: 2.6, what: 'Casino · 4 jeux en 3D' },
+	{ id: 'recolement', href: '/recolement', z: 0, what: "Enquête · trouvez l'erreur" },
+	{ id: 'boutique', href: '/boutique', z: -2.6, what: "Boutique · s'équiper pour 2046" }
 ];
 
 /** Where a timeline item hangs, and where the pawn stands to use gap g (between items g − 1 and g). */
@@ -43,6 +44,9 @@ const inHall = (x: number, z: number) => Math.abs(x) <= HALL_X - BODY && Math.ab
 const inCorridor = (x: number, z: number) => x >= HALL_X - BODY - 0.01 && x <= CORRIDOR_END - BODY && Math.abs(z) <= CORRIDOR_Z - BODY;
 export const free = (x: number, z: number, lineOpen: boolean) => inHall(x, z) || (lineOpen && inCorridor(x, z));
 export const inCorridorZone = (x: number) => x > HALL_X + 0.3;
+export type Zone = 'portes' | 'hall' | 'couloir';
+/** Near the west wall the camera turns to face the three doors, as it turns east in the corridor. */
+export const zoneOf = (x: number): Zone => (inCorridorZone(x) ? 'couloir' : x < -HALL_X + 4.5 ? 'portes' : 'hall');
 
 /** One step from (x, z) towards (x + dx, z + dz), sliding along a wall rather than stopping dead on it. */
 export function move(x: number, z: number, dx: number, dz: number, lineOpen: boolean): [number, number] {

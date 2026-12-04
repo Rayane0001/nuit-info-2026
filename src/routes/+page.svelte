@@ -7,7 +7,7 @@
 	let showTrailer = $state(false);
 
 	function endTrailer() {
-		localStorage.setItem(TRAILER_KEY, '1');
+		sessionStorage.setItem(TRAILER_KEY, '1');
 		// The trailer dissolves into the museum rather than cutting to it; focus only once the world is no longer inert.
 		const close = async () => {
 			showTrailer = false;
@@ -18,7 +18,8 @@
 		else close();
 	}
 
-	onMount(() => (showTrailer = localStorage.getItem(TRAILER_KEY) !== '1'));
+	// Every new visit opens on the trailer; a reload or a return from a side room in the same tab does not replay it.
+	onMount(() => (showTrailer = sessionStorage.getItem(TRAILER_KEY) !== '1'));
 </script>
 
 {#if showTrailer}<Trailer onend={endTrailer} />{/if}

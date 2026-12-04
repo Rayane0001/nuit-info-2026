@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api.ts';
 	import { memoryById, memoryIds } from '#lib/collection.ts';
-	import { COTE_MIN, countsOf, firstBroken, formatCote, formatShare, tally, type JournalEntry, type Mise } from '#lib/ledger.ts';
+	import { countsOf, firstBroken, formatShare, tally, type JournalEntry, type Mise } from '#lib/ledger.ts';
 	import { passport } from '#lib/passport.svelte.ts';
 	import {
 		DECISION_LABELS,
@@ -132,10 +132,18 @@
 </svelte:head>
 
 <main class="recolement">
+	<nav class="top" aria-label="Navigation musée">
+		<a class="label-btn" href="/">← Retour au musée</a>
+		<span class="mono muted">Récolement · la salle d'enquête</span>
+	</nav>
 	<header class="hero">
-		<p class="mono muted">Récolement · l'audit du musée par lui-même</p>
 		<h1>D'où vient ce chiffre ?</h1>
-		<p class="lead">Ici, rien ne s'efface : une correction est une contre-écriture, jamais une suppression.</p>
+		<p class="lead">Le musée affiche un pourcentage. Une mise a été comptée deux fois : retrouvez-la, puis décidez quoi en faire.</p>
+		<ol class="mono steps">
+			<li class:on={!replay}>1 · Le chiffre</li>
+			<li class:on={replay && !solved}>2 · L'enquête</li>
+			<li class:on={solved}>3 · Votre décision</li>
+		</ol>
 	</header>
 
 	{#if loadError}
@@ -143,13 +151,13 @@
 	{/if}
 
 	<section class="block result" aria-labelledby="res-title" aria-live="polite">
-		<p class="mono muted">Résultat audité · souvenir en tête du registre brut</p>
+		<p class="mono step">Étape 1 · le chiffre affiché par le musée</p>
 		<h2 id="res-title" class="sr-only">Le résultat audité</h2>
 		{#if loading}
 			<p class="mono">Lecture du registre…</p>
 		{:else if leader && leaderLine}
 			<p class="big-figure">{formatShare(leaderLine.share)}</p>
-			<p class="leader-title"><span class="mono">{leader.inv} ·</span> {leader.title}</p>
+			<p class="leader-title">des jetons misés par les visiteurs vont au souvenir « {leader.title} » <span class="mono muted">({leader.inv})</span></p>
 			<p class="mono muted">
 				{leaderLine.count} mise{leaderLine.count > 1 ? 's' : ''} sur {rawTally.total} · dont {toVerify} mise{toVerify > 1 ? 's' : ''} à vérifier
 			</p>
@@ -160,27 +168,18 @@
 	</section>
 
 	<section class="block" aria-labelledby="regle-title">
-		<h2 id="regle-title">La règle de calcul</h2>
+		<h2 id="regle-title">Comment il est calculé</h2>
 		{#if leader && leaderLine}
 			<p class="prose">
 				part = mises sur ce souvenir ÷ total des mises = <span class="mono">{leaderLine.count} ÷ {rawTally.total} = {formatShare(leaderLine.share)}</span>
 			</p>
-			<p class="prose">
-				cote (pari mutuel, sans prélèvement) = total des mises ÷ mises sur ce souvenir{#if rawTally.established}
-					= <span class="mono">{rawTally.total} ÷ {leaderLine.count}</span>{/if}, établie à partir de <span class="mono">{COTE_MIN}</span> mises au registre :
-				<strong class="mono">{formatCote(leaderLine.cote)}</strong>.
-			</p>
 		{:else}
 			<p class="prose">part = mises sur ce souvenir ÷ total des mises (division établie dès la première mise enregistrée).</p>
-			<p class="prose">
-				cote (pari mutuel, sans prélèvement) = total des mises ÷ mises sur ce souvenir, établie à partir de <span class="mono">{COTE_MIN}</span> mises au registre :
-				<strong class="mono">{formatCote(null)}</strong>.
-			</p>
 		{/if}
 	</section>
 
-	<section class="block" aria-labelledby="sources-title">
-		<h2 id="sources-title">Les données sources</h2>
+	<details class="block">
+		<summary><h2 id="sources-title">Voir les données sources</h2></summary>
 		<p class="mono muted">
 			{#if mises.length > SOURCE_LIMIT}
 				{latestMises.length} dernières mises affichées sur {mises.length} au total.
@@ -216,14 +215,13 @@
 				</tbody>
 			</table>
 		</div>
-	</section>
+	</details>
 
 	<section class="block" aria-labelledby="rejouer-title">
-		<h2 id="rejouer-title">Rejouer une incohérence</h2>
-		<p class="prose">
-			Simule sur une copie locale du registre — sans jamais l'envoyer au serveur — un renvoi ayant compté deux fois la première mise du souvenir en tête, puis la correction par dédoublonnage (une seule mise par couple billet et jeton).
-		</p>
-		<button type="button" class="label-btn" disabled={!leader} onclick={runReplay}>Rejouer un double comptage</button>
+		<p class="mono step">Étape 2 · l'enquête</p>
+		<h2 id="rejouer-title">Trouvez la mise comptée deux fois</h2>
+		<p class="prose">Nous glissons un doublon dans une copie du registre : le vrai n'est jamais touché. Cliquez la ligne en trop.</p>
+		<button type="button" class="label-btn accent" disabled={!leader} onclick={runReplay}>{replay ? "Rejouer l'enquête" : "Lancer l'enquête"}</button>
 		{#if !loading && !leader}
 			<p class="mono muted">Aucune mise à dupliquer tant que le registre est vide.</p>
 		{/if}
@@ -308,7 +306,8 @@
 	</section>
 
 	<section class="block" aria-labelledby="decision-title">
-		<h2 id="decision-title">Votre décision</h2>
+		<p class="mono step">Étape 3 · votre décision</p>
+		<h2 id="decision-title">Corriger, ou laisser à vérifier ?</h2>
 		{#if replay && solved}
 			<fieldset class="decision-box appear" disabled={submitting}>
 				<legend class="mono">Consigner le contrôle de la mise {shortMiseRef(replay.miseRef)}</legend>
@@ -324,9 +323,9 @@
 				</div>
 			</fieldset>
 		{:else if replay}
-			<p class="mono muted">Trouvez d'abord la mise comptée deux fois pour déverrouiller la consignation au journal.</p>
+			<p class="mono muted">Trouvez d'abord la mise comptée deux fois.</p>
 		{:else}
-			<p class="mono muted">Lancez d'abord « Rejouer un double comptage » pour activer la consignation au journal.</p>
+			<p class="mono muted">Lancez d'abord l'enquête, à l'étape 2.</p>
 		{/if}
 
 		{#if submitError}<p class="alert" role="alert">{submitError}</p>{/if}
@@ -336,7 +335,8 @@
 	</section>
 
 	<section class="block" aria-labelledby="journal-title">
-		<h2 id="journal-title">Journal</h2>
+		<h2 id="journal-title">Journal des décisions</h2>
+		<p class="prose">Ici, rien ne s'efface : chaque décision s'ajoute à la suite, scellée par l'empreinte de la précédente.</p>
 		<p class="mono integrity" class:broken={broken !== null && broken >= 0} aria-live="polite">
 			{#if broken === null}
 				Vérification de l'intégrité du journal…
@@ -369,31 +369,25 @@
 	</section>
 
 	<nav class="back" aria-label="Navigation musée">
-		<a href="/">← Retour au couloir</a>
+		<a href="/">← Retour au musée</a>
 	</nav>
 </main>
 
 <style>
-	.recolement {
-		max-width: 58rem;
-		margin: 0 auto;
-		padding: 3rem clamp(1rem, 4vw, 3rem) 4rem;
-		display: flex;
-		flex-direction: column;
-		gap: 2.5rem;
-	}
+	.recolement { max-width: 58rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem) 4rem; display: flex; flex-direction: column; gap: 2.5rem; }
+	/* Always in view: the way back to the museum is never below the fold. */
+	.top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; background: var(--paper); border-bottom: var(--rule); }
 	.hero { border-bottom: 3px solid var(--ink); padding-bottom: 1.4rem; }
+	.steps { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 1rem 0 0; padding: 0; }
+	.steps li { border: var(--rule); padding: 0.3rem 0.65rem; color: var(--ink-soft); }
+	.steps li.on { background: var(--ink); color: var(--paper); }
+	.step { color: var(--vermilion); }
+	summary { cursor: pointer; }
+	summary h2 { display: inline; }
 	.muted { color: var(--ink-soft); }
 	h1 { font-size: clamp(2.2rem, 6vw, 3.8rem); font-weight: 400; margin: 0.35rem 0 0.6rem; }
 	.lead, .empty { font-style: italic; max-width: var(--measure); }
-	.block {
-		border-top: var(--rule);
-		padding-top: 1rem;
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
-		align-items: flex-start;
-	}
+	.block { border-top: var(--rule); padding-top: 1rem; display: flex; flex-direction: column; gap: 0.75rem; align-items: flex-start; }
 	.block > * { max-width: 100%; }
 	.result { border-top: 3px solid var(--vermilion); }
 	h2 { font-size: clamp(1.4rem, 3.5vw, 2rem); font-weight: 500; }
@@ -403,12 +397,7 @@
 	.table-wrap { width: 100%; overflow-x: auto; border-block: var(--rule); }
 	table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
 	caption { text-align: left; padding: 0.45rem 0.25rem; font-style: italic; color: var(--ink-soft); }
-	th, td {
-		text-align: left;
-		padding: 0.5rem 0.7rem;
-		border-top: 1px solid color-mix(in srgb, var(--brass) 50%, transparent);
-		vertical-align: top;
-	}
+	th, td { text-align: left; padding: 0.5rem 0.7rem; border-top: 1px solid color-mix(in srgb, var(--brass) 50%, transparent); vertical-align: top; }
 	thead th {
 		font-family: var(--mono);
 		font-size: 0.72rem;
@@ -452,16 +441,7 @@
 	.suspect-btn.circled { border: 4px double var(--vermilion); background: color-mix(in srgb, var(--vermilion) 7%, var(--paper)); }
 	.solved-msg { border-left: 3px solid var(--vermilion); padding-left: 0.75rem; font-weight: 500; }
 	.replay-box { width: 100%; margin-top: 0.4rem; display: flex; flex-direction: column; gap: 0.6rem; }
-	.decision-box {
-		width: 100%;
-		min-width: 0;
-		margin: 0;
-		padding: 1.1rem;
-		border: var(--rule);
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-	}
+	.decision-box { width: 100%; min-width: 0; margin: 0; padding: 1.1rem; border: var(--rule); display: flex; flex-direction: column; gap: 1rem; }
 	.decision-box legend { padding: 0 0.4rem; max-width: 100%; }
 	.field { display: flex; flex-direction: column; gap: 0.35rem; max-width: 28rem; }
 	select {

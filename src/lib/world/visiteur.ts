@@ -4,9 +4,7 @@ import { INK, VERMILION, inked, matte } from './decor.ts';
 const COAT = 0x23201d, TROUSERS = 0x3b3632, SKIN = 0xe3bf9c, HAIR = 0x3a2a20;
 
 const limb = (top: number, bottom: number, length: number, hex: number) => {
-	const m = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, length, 10).translate(0, -length / 2, 0), matte(hex));
-	m.castShadow = true;
-	return m;
+	return new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, length, 10).translate(0, -length / 2, 0), matte(hex));
 };
 
 /** The visitor: a person in a long ink coat, vermilion scarf and beret, 1.78 m tall, who really walks (hips, knees, arms) and lifts the object over their head. */
@@ -67,7 +65,6 @@ export function createVisiteur() {
 	const neck = limb(0.045, 0.05, 0.1, SKIN);
 	neck.position.y = 1.55;
 	body.add(neck, head);
-	for (const m of [coat, shoulders, face, beret]) m.castShadow = true;
 
 	let phase = 0, stride = 0, lift = 0;
 	return {

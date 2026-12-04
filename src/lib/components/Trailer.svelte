@@ -6,7 +6,7 @@
 
 	const INTRO = "Un soir, vous avez tapé n'importe quoi dans une IA obscure.";
 	/** The first cut ran 15.5 s and visitors found it long: every time below is that cut, scaled by K. */
-	const K = 0.6;
+	const K = 0.48;
 	const TOTAL_MS = 15_500 * K;
 	const BEATS = [
 		{ at: 0 * K, caption: INTRO },
@@ -124,7 +124,7 @@
 		</div>
 
 		{#if beat >= 1 && beat <= 3}
-			<p class="caption" class:vermilion={beat === 2} aria-hidden="true">{BEATS[beat].caption}</p>
+			{#key beat}<p class="caption" class:vermilion={beat === 2} aria-hidden="true">{BEATS[beat].caption}</p>{/key}
 		{/if}
 	{/if}
 
@@ -160,7 +160,7 @@
 	}
 	.skip { position: fixed; top: 1rem; right: 1rem; z-index: 10; background: var(--paper); }
 	.intro { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; padding: 2rem; animation: intro-vis var(--total) linear forwards; }
-	.typewriter { max-width: 28ch; font-size: clamp(1.35rem, 3.2vw, 2.3rem); line-height: 1.3; min-height: 3.9em; }
+	.typewriter { max-width: 24ch; font-size: clamp(1.7rem, 4.4vw, 3.2rem); line-height: 1.2; min-height: 3.6em; }
 	.chevron { color: var(--vermilion); font-size: 1.15em; margin-right: 0.35em; }
 	.cursor { display: inline-block; width: 2px; height: 1em; margin-left: 0.12em; background: var(--vermilion); vertical-align: -0.1em; animation: blink 0.65s steps(2) infinite; }
 	.stage { position: fixed; inset: 0; perspective: var(--persp); perspective-origin: 50% 48%; animation: scene-vis var(--total) linear forwards; }
@@ -168,9 +168,9 @@
 	.floor, .ceiling, .arch, .threshold, .frame { position: absolute; left: 50%; top: 50%; }
 	.floor, .ceiling {
 		width: calc(var(--hw) * 2); height: 8400px; transform-origin: 50% 0%; backface-visibility: hidden;
-		border-inline: 1px solid color-mix(in srgb, var(--ink) 26%, var(--paper));
+		border-inline: 2px solid color-mix(in srgb, var(--ink) 55%, var(--paper));
 	}
-	.floor { transform: translate(-50%, var(--hh)) rotateX(-90deg); background: color-mix(in srgb, var(--ink) 3%, var(--paper)); }
+	.floor { transform: translate(-50%, var(--hh)) rotateX(-90deg); background: color-mix(in srgb, var(--ink) 9%, var(--paper)); }
 	.ceiling { transform: translate(-50%, calc(-1 * var(--hh))) rotateX(-90deg); border-color: color-mix(in srgb, var(--brass) 55%, var(--paper)); }
 	.spine { position: absolute; inset: 0 36%; border-inline: 1px solid color-mix(in srgb, var(--brass) 50%, var(--paper)); }
 	.floor-line { position: absolute; inset-inline: 0; height: 22px; background: var(--vermilion); }
@@ -179,12 +179,12 @@
 		transform: translate(-50%, -50%) translateZ(var(--z));
 		opacity: 0; animation: pass calc(var(--k) * 3700ms) linear var(--delay) forwards;
 	}
-	.arch { border: 1px solid color-mix(in srgb, var(--ink) 18%, var(--paper)); border-top-color: color-mix(in srgb, var(--brass) 60%, var(--paper)); }
-	.threshold { border: 3px solid var(--vermilion); border-bottom: 0; display: flex; justify-content: center; align-items: flex-start; animation-duration: calc(var(--k) * 3200ms); }
+	.arch { border: 2px solid color-mix(in srgb, var(--ink) 50%, var(--paper)); border-top-color: var(--brass); }
+	.threshold { border: 6px solid var(--vermilion); border-bottom: 0; display: flex; justify-content: center; align-items: flex-start; animation-duration: calc(var(--k) * 3200ms); }
 	.lintel { background: var(--vermilion); color: var(--paper); padding: 0.4em 1em; transform: translateY(-50%); font-size: 0.85rem; }
 	.frame {
 		top: 49%; width: clamp(195px, 24vw, 310px); padding: 0.9rem 1.05rem;
-		background: var(--paper); border: 2px solid var(--ink);
+		background: var(--paper); border: 3px solid var(--ink); box-shadow: 0 0.5rem 1.6rem rgb(20 20 19 / 0.28);
 		outline: 1px solid var(--brass); outline-offset: -6px; opacity: 0;
 		transform: translate(-50%, -50%) translateX(calc(var(--s) * var(--fx))) translateZ(var(--z)) rotateY(calc(-1 * var(--s) * var(--angle)));
 	}
@@ -194,13 +194,14 @@
 	.meta .v { color: var(--vermilion); }
 	.frame h3 { font-size: clamp(0.95rem, 1.55vw, 1.25rem); line-height: 1.2; margin-bottom: 0.55rem; }
 	.tag { color: var(--ink-soft); border-top: 1px solid color-mix(in srgb, var(--ink) 25%, var(--paper)); padding-top: 0.35rem; }
-	.fog { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 48%, var(--paper) 0%, color-mix(in srgb, var(--paper) 75%, transparent) 12%, transparent 32%); }
+	.fog { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 48%, var(--paper) 0%, color-mix(in srgb, var(--paper) 60%, transparent) 7%, transparent 20%); }
 	.caption {
-		position: fixed; bottom: clamp(1.2rem, 4vh, 2.4rem); left: 50%; transform: translateX(-50%); z-index: 6;
-		background: var(--paper); border: var(--rule); padding: 0.5rem 1.1rem;
-		font-size: clamp(1rem, 2.2vw, 1.35rem); max-width: calc(100vw - 2rem); text-align: center;
+		position: fixed; bottom: clamp(2rem, 11vh, 6rem); left: 50%; translate: -50% 0; z-index: 6;
+		background: var(--ink); color: var(--paper); padding: 0.35em 0.7em;
+		font-size: clamp(1.5rem, 4.4vw, 3.4rem); line-height: 1.1; width: max-content; max-width: calc(100vw - 2rem); text-align: center;
+		animation: slam 220ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 	}
-	.caption.vermilion { border-color: var(--vermilion); color: var(--vermilion); font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+	.caption.vermilion { background: var(--vermilion); font-family: var(--mono); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 	.card { position: relative; z-index: 6; max-width: 34rem; padding: 2rem 1.5rem; text-align: center; display: grid; justify-items: center; gap: 0.9rem; animation: card-in 450ms ease-out forwards; }
 	.kicker { color: var(--ink-soft); border-bottom: 1px solid var(--brass); padding-bottom: 0.45rem; }
 	.card h2 { font-size: clamp(2.4rem, 6vw, 4.2rem); font-weight: 450; letter-spacing: -0.01em; }
@@ -227,6 +228,7 @@
 		85% { opacity: 0.14; filter: blur(4px); }
 		100% { opacity: 0; filter: blur(6px); }
 	}
+	@keyframes slam { from { opacity: 0; scale: 1.25; } to { opacity: 1; scale: 1; } }
 	@keyframes card-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 	@media (max-width: 640px) {
 		.trailer { --angle: 26deg; --fx: 98px; }

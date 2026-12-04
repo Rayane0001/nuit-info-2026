@@ -3,7 +3,7 @@ import { createCommande } from '#lib/casino/commande.ts';
 import { FRAME_UNITS, GHOST_UNITS, HAND_UNITS, drawFrame, drawGhost, drawHand } from '#lib/gallery-textures.ts';
 import { BRASS, INK, VERMILION, block, createDecor, inked, matte } from './decor.ts';
 import { beacon, createGuide } from './guide.ts';
-import { DOORS, GAP_Z, HALL_X, HALL_Z, SPAWN, frameX, gapX, inCorridorZone, memoryX, memoryZ, move, reach, route, standFor, type Layout, type Reach } from './plan.ts';
+import { DOORS, GAP_Z, HALL_X, HALL_Z, SPAWN, frameX, gapX, inCorridorZone, memoryX, memoryZ, move, reach, route, standFor, zoneOf, type Layout, type Reach, type Zone } from './plan.ts';
 import { pool } from './ornements.ts';
 import { MEMORY_PX, drawMemory, type MemoryCard } from './textures.ts';
 import { createVisiteur } from './visiteur.ts';
@@ -21,7 +21,7 @@ export type WorldState = {
 	guide: 'gaps' | 'line' | 'memories' | null;
 	memories: (MemoryCard & { id: string })[];
 };
-export type WorldEvents = { reach(r: Reach): void; use(r: NonNullable<Reach>): void; zone(corridor: boolean): void };
+export type WorldEvents = { reach(r: Reach): void; use(r: NonNullable<Reach>): void; zone(zone: Zone): void };
 
 const EASEL = 0x4a372a, SPEED = 3.6, FRAME_W = 1.4, FRAME_H = 1.87, FRAME_Y = 2.05;
 const lerp = THREE.MathUtils.lerp;
@@ -113,7 +113,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 	scene.add(guide.arrows);
 	for (const d of DOORS) {
 		const mark = beacon(BRASS);
-		mark.position.set(-HALL_X + 0.7, 3.2, d.z);
+		mark.position.set(-HALL_X + 0.6, 2.35, d.z);
 		marks.push(mark);
 		scene.add(mark);
 	}
@@ -221,7 +221,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 	// Walking: keys and the thumb stick push the pawn relative to the screen; a tap walks it there by itself.
 	const stick = { x: 0, y: 0 };
 	let legs: [number, number][] = [], useOnArrival: NonNullable<Reach> | null = null;
-	let here: Reach = null, corridor = false;
+	let here: Reach = null, zone: Zone = 'hall';
 	const commande = createCommande(canvas, { use: () => here && opts.on.use(here), view() {}, leave() {}, lock() {}, gesture() {} });
 	const walkTo = (x: number, z: number, then: NonNullable<Reach> | null = null) => ((legs = route(who.x, who.z, x, z)), (useOnArrival = then));
 	const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -255,7 +255,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 
 	// The opening shot: the whole hall from high above the entrance, then down behind the visitor.
 	let intro = opts.reduced ? 0 : 1;
-	let heading = 0, raf = 0, paused = false, warm = false, last = performance.now();
+	let heading = 0, steer = 0, raf = 0, paused = false, warm = false, last = performance.now();
 	const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
 	function frame(now: number) {
 		raf = requestAnimationFrame(frame);
@@ -265,12 +265,15 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		if (paused && warm) return;
 		warm = true;
 		const o = commande.read();
-		// The camera looks north in the hall and east down the corridor; « forward » is always up the screen.
-		const wantHeading = layout.lineOpen && who.x > HALL_X - 1.5 && Math.abs(who.z) < 3 ? -Math.PI / 2 : 0;
+		// The camera looks north in the hall, east down the corridor and west at the three doors.
+		const wantHeading = layout.lineOpen && who.x > HALL_X - 1.5 && Math.abs(who.z) < 3 ? -Math.PI / 2 : zoneOf(who.x) === 'portes' ? Math.PI / 2 : 0;
 		heading = opts.reduced ? wantHeading : lerp(heading, wantHeading, Math.min(1, dt * 3));
-		const fx = -Math.sin(heading), fz = -Math.cos(heading), rx = -fz, rz = fx;
-		let up = o.forward + stick.y, side = o.strafe + o.turn + stick.x;
+		const up = o.forward + stick.y, side = o.strafe + o.turn + stick.x;
 		const push = Math.hypot(up, side);
+		// « Forward » is up the screen, but a key held while the camera turns keeps its direction: the visitor never veers off mid-stride.
+		if (push <= 0.05) steer = wantHeading;
+		const fx = -Math.sin(steer), fz = -Math.cos(steer), rx = -fz, rz = fx;
+		const cx = -Math.sin(heading), cz = -Math.cos(heading);
 		let dx = 0, dz = 0, moved = 0;
 		if (push > 0.05) {
 			intro = 0;
@@ -302,15 +305,17 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 			useOnArrival = null;
 			if (same(r, target)) opts.on.use(target);
 		}
-		if (inCorridorZone(who.x) !== corridor) ((corridor = !corridor), opts.on.zone(corridor));
+		if (zoneOf(who.x) !== zone) opts.on.zone((zone = zoneOf(who.x)));
 
 		// Between the corridor's tall walls the camera comes down and closer, to walk among the easels, and keeps to the middle so the easels already passed do not stand in front of the visitor.
-		const tall = camera.aspect < 1, inside = heading / (-Math.PI / 2), back = lerp(tall ? 6.4 : 6.6, 5.6, inside), high = lerp(tall ? 5.4 : 5, 3.9, inside);
-		tmp.set(who.x - fx * back, high, (who.z - fz * back) * lerp(1, 0.35, inside));
+		const tall = camera.aspect < 1, inside = Math.max(0, heading / (-Math.PI / 2)), west = Math.max(0, heading / (Math.PI / 2)), back = lerp(tall ? 6.4 : 6.6, 5.6, inside) + west, high = lerp(tall ? 5.4 : 5, 3.9, inside);
+		// Facing the doors, a wide screen frames all three; a phone stays on the one in front of the visitor.
+		const mid = lerp(1, 0.35, tall ? inside : inside + west);
+		tmp.set(who.x - cx * back, high, (who.z - cz * back) * mid);
 		const ease = opts.reduced ? 1 : Math.min(1, dt * (intro > 0 ? 1.4 : 4));
 		intro = Math.max(0, intro - dt / 2.5);
 		camPos.lerp(tmp, ease);
-		camLook.lerp(tmp.set(who.x + fx * 2.2, 1.3, who.z + fz * 2.2), ease);
+		camLook.lerp(tmp.set(who.x + cx * 2.2, 1.3, (who.z + cz * 2.2) * lerp(1, mid, west)), ease);
 		camera.position.copy(camPos);
 		camera.lookAt(camLook);
 

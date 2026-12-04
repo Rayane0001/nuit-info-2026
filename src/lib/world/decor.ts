@@ -5,7 +5,8 @@ import { createOrnements, marble, wall } from './ornements.ts';
 import { drawSign } from './textures.ts';
 
 export const INK = 0x141413, PAPER = 0xf5f0e6, VERMILION = 0xc9332b, BRASS = 0xa6894a;
-export const WALL_H = 5.4;
+// Taller than the camera can see over: the picture never shows the void above the walls.
+export const WALL_H = 8.5;
 
 const mats = new Map<number, THREE.MeshLambertMaterial>();
 export const matte = (hex: number) => mats.get(hex) ?? mats.set(hex, new THREE.MeshLambertMaterial({ color: hex })).get(hex)!;
@@ -76,12 +77,10 @@ export function createDecor() {
 		root.add(at(door, -HALL_X + 0.01, 1.3, d.z, Math.PI / 2));
 		for (const dz of [-0.8, 0.8]) root.add(block(0.12, 2.75, 0.12, -HALL_X + 0.05, 1.375, d.z + dz, BRASS));
 		root.add(block(0.12, 0.12, 1.72, -HALL_X + 0.05, 2.75, d.z, BRASS));
-		root.add(at(sign('Porte', STAMPS[d.id], 2.2), -HALL_X + 0.02, 3.35, d.z, Math.PI / 2));
+		root.add(at(sign(d.what, STAMPS[d.id], 2.45), -HALL_X + 0.02, 3.4, d.z, Math.PI / 2));
 		const mat = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.5), matte(VERMILION));
 		mat.rotation.x = -Math.PI / 2;
 		root.add(at(mat, -HALL_X + 0.7, 0.01, d.z));
-		// The wall sign is seen edge-on from the hall: the same name is painted on the floor, facing the visitor.
-		root.add(floorSign('← Porte · E pour entrer', STAMPS[d.id], 2.6, -HALL_X + 2.7, d.z));
 	}
 
 	// The line of 3 December 2026, and over the doorway the year it leads to.

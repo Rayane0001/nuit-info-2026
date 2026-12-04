@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GAP_Z, HALL_X, frameX, gapX, memoryX, move, reach, route, standFor, type Layout } from './plan.ts';
+import { DOORS, GAP_Z, HALL_X, SPAWN, frameX, gapX, memoryX, move, reach, route, standFor, zoneOf, type Layout } from './plan.ts';
 
 const layout = (over: Partial<Layout> = {}): Layout => ({
 	count: 4,
@@ -53,5 +53,11 @@ describe('the museum floor plan', () => {
 		expect(legs[0][0]).toBe(HALL_X);
 		expect(Math.abs(legs[0][1])).toBeLessThanOrEqual(1.2);
 		expect(route(0, 4, 3, -3)).toEqual([[3, -3]]);
+	});
+
+	it('turns the camera to the doors near the west wall, and puts the casino door first, nearest the entrance', () => {
+		expect([zoneOf(-HALL_X + 2), zoneOf(SPAWN[0]), zoneOf(HALL_X + 2)]).toEqual(['portes', 'hall', 'couloir']);
+		expect(DOORS[0].id).toBe('hasards');
+		expect(Math.abs(DOORS[0].z - SPAWN[1])).toBe(Math.min(...DOORS.map((d) => Math.abs(d.z - SPAWN[1]))));
 	});
 });

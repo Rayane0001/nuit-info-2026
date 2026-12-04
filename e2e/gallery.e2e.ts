@@ -50,7 +50,7 @@ function pngColors(buf: Buffer): Set<string> {
 
 test('the 3D museum renders non-blank, and the written registre places objects alongside it', async ({ page }) => {
 	const noErrors = failOnConsoleErrors(page);
-	await page.addInitScript(() => localStorage.setItem('bande-annonce', '1'));
+	await page.addInitScript(() => sessionStorage.setItem('bande-annonce', '1'));
 	await page.goto('/', { waitUntil: 'networkidle' });
 	const canvas = page.locator('canvas#commencer');
 	await expect(canvas).toBeVisible();

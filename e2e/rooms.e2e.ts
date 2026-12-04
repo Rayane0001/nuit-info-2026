@@ -21,7 +21,8 @@ test('Récolement: result, rule, replay on a copy, decision written to an intact
 	await expect(page.getByText(/à vérifier$/).first()).toBeVisible();
 	await expect(page.getByText(/^part = mises sur ce souvenir ÷ total des mises = \d+ ÷ \d+ =/)).toBeVisible();
 
-	await page.getByRole('button', { name: 'Rejouer un double comptage' }).click();
+	await expect(page.getByRole('link', { name: '← Retour au musée' }).first()).toBeInViewport();
+	await page.getByRole('button', { name: "Lancer l'enquête" }).click();
 	await expect(page.getByText('Enquête : une mise a été comptée deux fois. Trouvez-la.')).toBeVisible();
 
 	const suspectButtons = page.getByRole('button', { name: /^Ligne \d+ :/ });
