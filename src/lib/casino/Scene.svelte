@@ -1,16 +1,25 @@
 <script lang="ts" module>
+	import type { Camera, Object3D } from 'three';
+	import type { Ordre } from './commande.ts';
 	import type { Hit, Lieu } from './plan.ts';
-	import type { Salle } from './salle.ts';
+	import type { Salle, SalleOptions } from './salle.ts';
 
-	export type SceneProps = {
+	/** What the picture needs from a room, whichever room it draws. */
+	export type Piece = { root: Object3D; camera: Camera; resize(width: number, height: number): void; update(dt: number, ordre?: Ordre): void; economy(): void; hover(x: number, y: number): boolean; pick(x: number, y: number): unknown; dispose(): void };
+
+	export type SceneProps<P extends Piece = Salle, H = Hit, L = Lieu> = {
+		/** Another room than the casino, walked and drawn the same way. */
+		fabrique?(options: SalleOptions<L>): P;
+		/** What a screen reader is told the picture is. */
+		label?: string;
 		reduced: boolean;
 		/** The visitor walks the room in first or third person: the mouse is theirs to look around with. */
 		libre: boolean;
 		onson: (kind: 'jeton' | 'arret') => void;
-		onready: (salle: Salle) => void;
+		onready(salle: P): void;
 		/** A click or tap on something in the room; `aimed` when it was looked at, the mouse being taken. */
-		onpick: (hit: Hit | null, aimed: boolean) => void;
-		onnear: (lieu: Lieu | null) => void;
+		onpick(hit: H | null, aimed: boolean): void;
+		onnear(lieu: L | null): void;
 		onuse: () => void;
 		onview: () => void;
 		onleave: () => void;
@@ -29,7 +38,7 @@
 	import { createCommande } from './commande.ts';
 	import { createSalle } from './salle.ts';
 
-	const props: SceneProps = $props();
+	const props: SceneProps<Piece, unknown, unknown> = $props();
 	let canvas: HTMLCanvasElement;
 	let retake = () => {};
 	// Walking resumes (a table is left, a card is closed, the overview is left): the mouse is taken back without a click.
@@ -47,7 +56,7 @@
 		renderer.setPixelRatio(ratio);
 		const scene = new Scene();
 		scene.background = new Color(0x141413);
-		const salle = createSalle({ reduced: props.reduced, light: !fine, onson: (kind) => props.onson(kind), onnear: (lieu) => props.onnear(lieu) });
+		const salle = (props.fabrique ?? createSalle)({ reduced: props.reduced, light: !fine, onson: (kind) => props.onson(kind), onnear: (lieu: unknown) => props.onnear(lieu) });
 		scene.add(salle.root);
 
 		// A key pressed for the room while walking takes the mouse back.
@@ -146,7 +155,7 @@
 	bind:this={canvas}
 	tabindex="0"
 	role="application"
-	aria-label="Salle en 3D. Z, Q, S, D ou les flèches pour marcher, E pour jouer, V pour changer de vue, R pour les règles, Échap pour quitter une table. Tout se joue aussi avec les boutons de la page."
+	aria-label={props.label ?? 'Salle en 3D. Z, Q, S, D ou les flèches pour marcher, E pour jouer, V pour changer de vue, R pour les règles, Échap pour quitter une table. Tout se joue aussi avec les boutons de la page.'}
 ></canvas>
 
 <style>

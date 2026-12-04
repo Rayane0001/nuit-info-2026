@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HALF, SPOTS, type Spot, type Vue } from './plan.ts';
+import { HALF, SPOTS, type Place, type Spot, type Vue } from './plan.ts';
 
 /** Where the visitor is and where they look. `bob` is the little lift of each step. */
 export type Regard = { x: number; z: number; yaw: number; pitch: number; bob: number };
@@ -12,17 +12,21 @@ const SHOULDER = 0.7;
 const smooth = (k: number) => k * k * (3 - 2 * k);
 const { clamp, lerp, degToRad, radToDeg } = THREE.MathUtils;
 
-/** Three ways to see the room: through the pawn's eyes, over its shoulder, or the whole room from above. */
-export function createVues(reduced: boolean) {
+/**
+ * Three ways to see the room: through the pawn's eyes, over its shoulder, or the whole room from above.
+ * `spots`, `wall`: another room built on the same square plan, with its own places; this one unless told.
+ */
+export function createVues<S extends string = Spot>(reduced: boolean, spots: Record<S | 'entree', Place> = SPOTS as never, wall = HALF) {
+	const lieux: Record<string, Place> = spots;
 	const iso = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
 	const persp = new THREE.PerspectiveCamera(70, 1, 0.05, 80);
 	let vue: Vue = 'ensemble';
 	let aspect = 1;
-	const focus = new THREE.Vector3(...SPOTS.entree.focus);
+	const focus = new THREE.Vector3(...lieux.entree.focus);
 	let zoom = 1;
 	/** 0 walking, 1 settled in front of a table. The last table is kept while the camera pulls back. */
 	let settled = 0;
-	const first = SPOTS.roulette.seat!;
+	const first = Object.values(lieux).find((place) => place.seat)!.seat!;
 	const seatEye = new THREE.Vector3(...first.eye);
 	const seatLook = new THREE.Vector3(...first.look);
 	let seatSpan = first.span;
@@ -34,10 +38,10 @@ export function createVues(reduced: boolean) {
 	let hidden = 0;
 	/** Where the over-the-shoulder camera believes the pawn is: a fraction of a second behind it. */
 	let trail: [number, number] | null = null;
-	function update(dt: number, who: Regard, spot: Spot, seated: boolean, shake: number, close: boolean, cover: number) {
+	function update(dt: number, who: Regard, spot: S | 'entree', seated: boolean, shake: number, close: boolean, cover: number) {
 		const glide = reduced ? 1 : 1 - Math.exp(-dt * 3);
-		focus.lerp(new THREE.Vector3(...SPOTS[spot].focus), glide);
-		zoom += (SPOTS[spot].zoom - zoom) * glide;
+		focus.lerp(new THREE.Vector3(...lieux[spot].focus), glide);
+		zoom += (lieux[spot].zoom - zoom) * glide;
 		const half = Math.max(13.5, 17.6 / aspect) / 2 / zoom;
 		iso.left = -half * aspect;
 		iso.right = half * aspect;
@@ -47,7 +51,7 @@ export function createVues(reduced: boolean) {
 		iso.lookAt(focus);
 		iso.updateProjectionMatrix();
 
-		const seat = SPOTS[spot].seat;
+		const seat = lieux[spot].seat;
 		if (seated && seat) {
 			const shot = (close && seat.proche) || seat;
 			// Settled at the table, the camera glides between its wide shot and its close one; arriving, it takes the shot as it is.
@@ -68,7 +72,7 @@ export function createVues(reduced: boolean) {
 		} else {
 			// Over the shoulder: looking up swings the camera down behind the pawn, and it never leaves the room.
 			const rise = clamp(0.35 - who.pitch, 0.05, 1.25);
-			const inside = HALF - 0.3;
+			const inside = wall - 0.3;
 			// Over the right shoulder: the pawn stands left of centre, and what is aimed at stays in sight.
 			const [sx, sz] = [trail[0] - fz * SHOULDER, trail[1] + fx * SHOULDER];
 			look.set(sx + fx * 1.2, 1.3, sz + fz * 1.2);

@@ -8,7 +8,7 @@ export type Vec3 = [number, number, number];
 export type Part = { kind: 'lancer' | 'levier' | 'depart' | 'sabot' } | { kind: 'case' | 'coureur'; n: number };
 export type Hit = { lieu: Lieu; part: Part | null };
 
-type Place = {
+export type Place = {
 	/** Where the visitor stands. */
 	stand: [number, number];
 	/** Overview camera: what it frames, and how close. */
@@ -90,8 +90,8 @@ const TURN = 2.4;
 /** In the overview the camera never turns: « forward » is up the screen, toward −x −z. */
 const UP_SCREEN = (-3 * Math.PI) / 4;
 
-/** One frame of walking. Yaw 0 faces +z; forward is (sin yaw, cos yaw), right is (−cos yaw, sin yaw). */
-export function step(w: Walker, intent: Intent, dt: number, vue: Vue): Walker & { moved: boolean } {
+/** One frame of walking. Yaw 0 faces +z; forward is (sin yaw, cos yaw), right is (−cos yaw, sin yaw). `wall`: the room walked in, this one unless told. */
+export function step(w: Walker, intent: Intent, dt: number, vue: Vue, wall = collide): Walker & { moved: boolean } {
 	const overview = vue === 'ensemble';
 	const yaw = overview ? w.yaw : w.yaw - intent.turn * TURN * dt;
 	const side = intent.strafe + (overview ? intent.turn : 0);
@@ -101,7 +101,7 @@ export function step(w: Walker, intent: Intent, dt: number, vue: Vue): Walker & 
 	const k = (SPEED * (intent.run ? RUN : 1) * dt) / Math.max(1, push);
 	const vx = (Math.sin(basis) * intent.forward - Math.cos(basis) * side) * k;
 	const vz = (Math.cos(basis) * intent.forward + Math.sin(basis) * side) * k;
-	const [x, z] = collide(w.x + vx, w.z + vz);
+	const [x, z] = wall(w.x + vx, w.z + vz);
 	return { x, z, yaw: overview ? Math.atan2(vx, vz) : yaw, moved: true };
 }
 

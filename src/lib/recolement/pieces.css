@@ -1,0 +1,115 @@
+/* The pieces of the three games: paper on the baize, picked with a finger. A card, a jeton and a domino answer the same way. */
+.salle {
+	.piece {
+		position: relative;
+		border: 0;
+		background: #f5f0e6;
+		color: #141413;
+		font: inherit;
+		line-height: 1.15;
+		cursor: pointer;
+		box-shadow: 0 0.4rem 1rem rgb(0 0 0 / 0.55);
+		transition: transform 0.15s;
+		/* Laid from the Récoleur's hands, one after the other. */
+		animation: piece-donne 0.5s calc(var(--i, 0) * 60ms) backwards cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+	.piece:not(:disabled):is(:hover, :focus-visible) {
+		transform: translateY(-0.4rem) rotate(-1.5deg);
+	}
+	.piece:focus-visible {
+		outline: 3px solid var(--brass);
+		outline-offset: 2px;
+	}
+	.piece:disabled {
+		cursor: default;
+	}
+	.piece .mono {
+		letter-spacing: 0;
+	}
+	.piece .petit {
+		font-size: 0.6rem;
+		text-transform: uppercase;
+		color: #5c574d;
+	}
+	.piece .rouge {
+		color: #c9332b;
+	}
+	/* Not by colour alone: a wrong piece is struck through by its ribbon, the pieces in cause are ringed and stamped. */
+	.piece.fausse {
+		opacity: 0.45;
+		animation: piece-non 0.3s;
+	}
+	.piece.cause {
+		opacity: 1;
+		outline: 3px solid var(--vermilion);
+		outline-offset: 2px;
+		/* Found: the pieces in cause come forward. */
+		animation: piece-pop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1);
+	}
+	/* What two pieces have to do with each other, written between them: « = » for a copy, « ≠ » for a disagreement. */
+	.signe {
+		display: grid;
+		place-items: center;
+		color: var(--vermilion);
+		font-size: 2.2rem;
+		font-weight: 600;
+		line-height: 1;
+	}
+	.piece .ruban,
+	.piece .tampon {
+		position: absolute;
+		inset: 40% -0.2rem auto;
+		padding: 0.15rem 0;
+		background: #141413;
+		color: #f5f0e6;
+		font-size: 0.6rem;
+		text-align: center;
+		text-transform: uppercase;
+		transform: rotate(-8deg);
+	}
+	.piece .tampon {
+		inset: 46% 0.2rem auto;
+		background: rgb(245 240 230 / 0.92);
+		color: #c9332b;
+		border: 2px solid currentColor;
+		font-size: 0.68rem;
+		font-weight: 600;
+		animation: piece-frappe 0.35s 0.25s backwards cubic-bezier(0.3, 1.6, 0.5, 1);
+	}
+	.piece .tampon.laiton {
+		color: #7d6223;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.piece,
+		.piece.cause,
+		.piece .tampon {
+			animation: none;
+			transition: none;
+		}
+	}
+}
+@keyframes piece-donne {
+	from {
+		transform: translateY(-50svh) rotate(14deg) scale(0.4);
+		opacity: 0;
+	}
+}
+@keyframes piece-pop {
+	from {
+		transform: scale(0.6);
+	}
+}
+@keyframes piece-non {
+	30% {
+		transform: translateX(-0.3rem);
+	}
+	70% {
+		transform: translateX(0.3rem);
+	}
+}
+@keyframes piece-frappe {
+	from {
+		transform: rotate(-8deg) scale(3);
+		opacity: 0;
+	}
+}

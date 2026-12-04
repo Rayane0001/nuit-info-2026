@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Mise } from '#lib/ledger.ts';
-import { MOTIFS, MOTIF_LABELS, countAVerifier, replayDoubleCount, shortMiseRef, suspects } from '#lib/recolement.ts';
+import { MOTIFS, MOTIF_LABELS, countAVerifier, replayAnomaly, shortMiseRef, suspects } from '#lib/recolement.ts';
 
 const ids = ['glacier', 'plastique', 'toit'];
 const t1 = '11111111-1111-1111-1111-111111111111';
@@ -24,15 +24,15 @@ describe('countAVerifier', () => {
 	});
 });
 
-describe('replayDoubleCount', () => {
+describe('replayAnomaly', () => {
 	it('returns null on an empty ledger', () => {
-		expect(replayDoubleCount([], ids)).toBeNull();
+		expect(replayAnomaly([], ids)).toBeNull();
 	});
 
 	it('duplicates the first mise of the leading memory on a copy and lists only moved memories', () => {
 		const mises = [mise(t1, 1, 'plastique'), mise(t1, 2, 'glacier'), mise(t2, 1, 'glacier', 'ia')];
 		const copy = structuredClone(mises);
-		const res = replayDoubleCount(mises, ids);
+		const res = replayAnomaly(mises, ids);
 		expect(mises).toEqual(copy);
 		expect(res).not.toBeNull();
 		expect(res!.miseRef).toBe(`${t1}:2`);
@@ -46,7 +46,7 @@ describe('replayDoubleCount', () => {
 	});
 
 	it('still reports the leading memory when it holds 100% of mises (count moved even if share stayed 1)', () => {
-		const res = replayDoubleCount([mise(t1, 1, 'glacier')], ids);
+		const res = replayAnomaly([mise(t1, 1, 'glacier')], ids);
 		expect(res!.moved.map((r) => r.memory)).toEqual(['glacier']);
 		expect(res!.moved[0].double.count).toBe(2);
 		expect(res!.moved[0].corrige.count).toBe(1);

@@ -1,463 +1,456 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { api } from '#lib/api.ts';
+	import { onMount, type Component } from 'svelte';
+	import { goto } from '$app/navigation';
+	import Manette from '#lib/casino/Manette.svelte';
+	import type { Vue } from '#lib/casino/plan.ts';
+	import type { SceneProps } from '#lib/casino/Scene.svelte';
+	import { relache } from '#lib/casino/touches.ts';
 	import { memoryById, memoryIds } from '#lib/collection.ts';
-	import { countsOf, firstBroken, formatShare, tally, type JournalEntry, type Mise } from '#lib/ledger.ts';
-	import { passport } from '#lib/passport.svelte.ts';
-	import {
-		DECISION_LABELS,
-		MOTIFS,
-		MOTIF_LABELS,
-		countAVerifier,
-		replayDoubleCount,
-		shortMiseRef,
-		suspects,
-		type Motif,
-		type ReplayResult,
-		type StoredJournalEntry
-	} from '#lib/recolement.ts';
+	import { firstBroken } from '#lib/ledger.ts';
+	import { CAS, CAS_LABELS, type Cas } from '#lib/recoleur.ts';
+	import { actuel, countAVerifier } from '#lib/recolement.ts';
+	import type { Chambre, createChambre } from '#lib/recolement/chambre.ts';
+	import { Enquete } from '#lib/recolement/enquete.svelte.ts';
+	import Journal from '#lib/recolement/Journal.svelte';
+	import type { Endroit, Poste, Touche } from '#lib/recolement/plan.ts';
+	import Registre from '#lib/recolement/Registre.svelte';
+	import Table from '#lib/recolement/Table.svelte';
+	import { sound } from '#lib/sound.svelte.ts';
+	import '#lib/casino/salle.css';
+	import Accueil from '#lib/recolement/Accueil.svelte';
 
-	const SOURCE_LIMIT = 10;
-	const fmtDate = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'medium' });
-	const formatTimer = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+	type Lieu = Exclude<Poste, 'entree'>;
+	const table = (cas: Cas) => `Table ${CAS.indexOf(cas) + 1} · ${CAS_LABELS[cas]}`;
+	const LIEUX: Record<Endroit, string> = { doublon: table('doublon'), conflit: table('conflit'), manquant: table('manquant'), journal: 'Le mur du journal', registre: 'Le registre', porte: 'Retour au musée' };
+	/** The same five places, always in the same order: the three tables, then what keeps the decision and what the figure comes from. */
+	const POSTES: { lieu: Lieu; mot: string }[] = [
+		{ lieu: 'doublon', mot: 'En double' },
+		{ lieu: 'conflit', mot: 'Incohérente' },
+		{ lieu: 'manquant', mot: 'Manquante' },
+		{ lieu: 'journal', mot: 'Journal' },
+		{ lieu: 'registre', mot: 'Registre' }
+	];
+	const ALLER: Record<Endroit, string> = { doublon: `S'asseoir : ${table('doublon')}`, conflit: `S'asseoir : ${table('conflit')}`, manquant: `S'asseoir : ${table('manquant')}`, journal: 'Lire le mur du journal', registre: 'Ouvrir le registre', porte: 'Retour au musée' };
+	const estTable = (lieu: Poste): lieu is Cas => (CAS as readonly string[]).includes(lieu);
+	const VUES: Record<Vue, string> = { premiere: '1re personne', troisieme: '3e personne', ensemble: "Vue d'ensemble" };
+	const LABEL = 'Salle du Récolement en 3D. Z, Q, S, D ou les flèches pour marcher, E pour agir, V pour changer de vue, Échap pour reculer. Tout se fait aussi avec les boutons de la page.';
+	const enquete = new Enquete();
 
-	let loading = $state(true);
-	let loadError = $state<string | null>(null);
-	let mises = $state<Mise[]>([]);
-	let journal = $state<StoredJournalEntry[]>([]);
+	let Scene = $state.raw<Component<SceneProps<Chambre, Touche, Endroit>> | null>(null);
+	let fabrique = $state.raw<typeof createChambre | null>(null);
+	let chambre = $state.raw<Chambre | null>(null);
+	let webgl = $state<'attente' | 'ok' | 'absent'>('attente');
+	let reduced = $state(false);
+	let tactile = $state(false);
+	let spot = $state<Poste>('entree');
+	let entered = $state(false);
+	let near = $state<Endroit | null>(null);
+	let vue = $state<Vue>('troisieme');
+	let locked = $state(false);
+	let said = $state('');
+	/** Heights of the picture and of what covers its foot. */
+	let haut = $state(0);
+	let large = $state(0);
+	let pied = $state(0);
+	let keys = $state('ZQSD / WASD');
+	const roaming = $derived(spot === 'entree');
+	const carton = $derived(roaming && !entered);
+	/** Walking in first or third person: the room takes the mouse, so looking around needs no click. */
+	const libre = $derived(roaming && !carton && webgl === 'ok' && vue !== 'ensemble');
+	const chiffre = $derived(actuel(enquete.affiche, enquete.decision));
 
-	let replay = $state<ReplayResult | null>(null);
-	let replayCount = $state(0);
-	let suspectRows = $state<Mise[]>([]);
-	let wrongIndices = $state<number[]>([]);
-	let solved = $state(false);
-	let startedAt = $state(0);
-	let elapsedSec = $state(0);
-	let motif = $state<Motif>(MOTIFS[0]);
-	let submitting = $state(false);
-	let submitError = $state<string | null>(null);
-	let recordedDecision = $state<JournalEntry['decision'] | null>(null);
-	let broken = $state<number | null>(null);
-
-	const rawTally = $derived(tally(countsOf(mises), memoryIds));
-	const leader = $derived(rawTally.leading ? memoryById(rawTally.leading) : null);
-	const leaderLine = $derived(rawTally.leading ? rawTally.lines[rawTally.leading] : null);
-	const toVerify = $derived(countAVerifier(journal));
-	const latestMises = $derived(mises.slice(-SOURCE_LIMIT).reverse());
-	const showHint = $derived(replay !== null && !solved && wrongIndices.length >= 2);
-	const isCopy = (m: Mise) => replay !== null && `${m.ticket}:${m.jeton}` === replay.miseRef;
-
-	function suspectLabel(m: Mise, i: number, wrong: boolean, found: boolean): string {
-		const base = `Ligne ${i + 1} : billet ${m.ticket.slice(0, 8)}, jeton ${m.jeton}, ${memoryById(m.memory).title}, ${m.source === 'ia' ? 'IA' : 'Humain'}`;
-		if (wrong) return `${base} — fausse piste`;
-		if (found) return `${base} — doublon`;
-		return base;
-	}
-
-	onMount(async () => {
-		try {
-			const data = await api<{ mises: Mise[]; journal: StoredJournalEntry[] }>('/api/registre');
-			mises = data.mises;
-			journal = data.journal;
-		} catch (e) {
-			loadError = (e as Error).message;
-		} finally {
-			loading = false;
-		}
-	});
-
-	$effect(() => {
-		const snap = journal;
-		let cancelled = false;
-		firstBroken(snap).then((idx) => {
-			if (!cancelled) broken = idx;
+	onMount(() => {
+		reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		tactile = matchMedia('(pointer: coarse)').matches;
+		// Nothing moves by itself in the overview: the calm way to see the room.
+		if (reduced) vue = 'ensemble';
+		enquete.charger();
+		(navigator as Navigator & { keyboard?: { getLayoutMap(): Promise<Map<string, string>> } }).keyboard
+			?.getLayoutMap()
+			.then((map) => (keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map((code) => map.get(code) ?? '').join('').toUpperCase() || keys))
+			.catch(() => {});
+		if (!document.createElement('canvas').getContext('webgl2')) return void (webgl = 'absent');
+		// The 3D engine is its own chunk: the inquiry, its cards and its buttons never wait for it.
+		Promise.all([import('#lib/casino/Scene.svelte'), import('#lib/recolement/chambre.ts')]).then(([scene, room]) => {
+			fabrique = room.createChambre;
+			Scene = scene.default;
+			webgl = 'ok';
 		});
-		return () => {
-			cancelled = true;
-		};
 	});
 
 	$effect(() => {
-		if (!replay || solved) return;
-		const start = startedAt;
-		const id = setInterval(() => {
-			elapsedSec = Math.floor((Date.now() - start) / 1000);
-		}, 250);
-		return () => clearInterval(id);
+		const snap = enquete.journal;
+		let off = false;
+		firstBroken(snap).then((index) => off || (enquete.broken = index));
+		return () => void (off = true);
 	});
 
-	function runReplay() {
-		const next = replayDoubleCount(mises, memoryIds);
-		if (!next) return;
-		replay = next;
-		replayCount++;
-		suspectRows = suspects(mises, next.miseRef);
-		wrongIndices = [];
-		solved = false;
-		startedAt = Date.now();
-		elapsedSec = 0;
-		submitError = null;
-		recordedDecision = null;
+	// The room shows what the inquiry knows: the figure and its verdict on the north wall, the ledger as piles under it, the journal on the west wall.
+	$effect(() => chambre?.afficher(enquete.affiche, enquete.tete ? `Souvenir en tête · ${enquete.tete.inv} · ${enquete.tete.title}` : 'Le chiffre du musée'));
+	$effect(() => {
+		const at = enquete.replay ? memoryIds.indexOf(enquete.replay.intrus.memory) : -1;
+		chambre?.piles(
+			memoryIds.map((id) => ({ count: enquete.base.lines[id].count, ia: enquete.base.lines[id].ia, inv: memoryById(id).inv.slice(-3) })),
+			at < 0 ? null : at,
+			enquete.decision === 'acceptee' ? 'corrige' : enquete.decision === 'a_verifier' ? 'averifier' : 'pose',
+			enquete.replay?.cas === 'manquant'
+		);
+	});
+	$effect(() => {
+		const fiches = enquete.journal.map((row, i) => ({ n: i + 1, cas: row.cas ? CAS_LABELS[row.cas as Cas] : 'Décision', decision: row.decision, sceau: row.hash.slice(0, 10), suivie: row.avis ? row.decision === row.avis : null }));
+		chambre?.journal(fiches, fiches.length, enquete.broken);
+	});
+	$effect(() => chambre?.donner(enquete.replay && !enquete.decision ? (enquete.trouve ? (enquete.replay.cas === 'manquant' ? 1 : 2) : enquete.pieces) : 0));
+	$effect(() => {
+		if (enquete.decision) chambre?.tamponner(enquete.decision);
+	});
+	// The camera is told how much of the picture the cards cover, and keeps the table above them.
+	// Held upright, a phone gives the pieces most of the picture: the figure on the wall is slid further up to stay in sight.
+	$effect(() => chambre?.covered(roaming || !haut ? 0 : Math.min(large < haut ? 0.65 : 0.5, pied / haut)));
+
+	function enter() {
+		entered = true;
+		// Arrows walk only from the room itself, so they keep scrolling the page everywhere else.
+		document.querySelector<HTMLCanvasElement>('.scene canvas')?.focus();
 	}
 
-	function inspectRow(i: number, copy: boolean) {
-		if (!replay || solved || wrongIndices.includes(i)) return;
-		if (copy) {
-			elapsedSec = Math.floor((Date.now() - startedAt) / 1000);
-			solved = true;
-			return;
-		}
-		wrongIndices = [...wrongIndices, i];
+	function go(next: Lieu) {
+		entered = true;
+		spot = next;
+		chambre?.goTo(next);
+		said = `Vous êtes devant : ${LIEUX[next]}.`;
 	}
 
-	async function recordDecision(decision: JournalEntry['decision']) {
-		if (!replay || !solved || submitting) return;
-		submitting = true;
-		submitError = null;
-		recordedDecision = null;
-		try {
-			journal = await api<StoredJournalEntry[]>('/api/registre', 'POST', { mise_ref: replay.miseRef, decision, motif });
-			recordedDecision = decision;
-			passport.stamp('recolement');
-		} catch (e) {
-			submitError = (e as Error).message;
-		} finally {
-			submitting = false;
-		}
+	function leave() {
+		if (roaming) return;
+		spot = 'entree';
+		chambre?.leave();
+		said = 'Vous reculez.';
+	}
+
+	function use() {
+		if (!roaming || carton || !near) return;
+		if (near === 'porte') goto('/');
+		else go(near);
+	}
+
+	function cycle() {
+		const all = Object.keys(VUES) as Vue[];
+		vue = all[(all.indexOf(vue) + 1) % all.length];
+		chambre?.setVue(vue);
+		said = `Vue : ${VUES[vue]}.`;
+	}
+
+	/** A click in the room walks to what was clicked. */
+	function picked(hit: Touche | null, aimed: boolean) {
+		// Mouse taken, something within reach: the click is the « E » key.
+		if (aimed && near) return use();
+		if (!hit || hit.lieu === spot) return;
+		if (hit.lieu === 'porte') return void (near === 'porte' && use());
+		go(hit.lieu);
+	}
+
+	function ready(room: Chambre) {
+		chambre = room;
+		room.setVue(vue);
+		if (spot !== 'entree') room.goTo(spot);
+	}
+
+	function lost() {
+		webgl = 'absent';
+		Scene = chambre = null;
 	}
 </script>
 
-<svelte:head>
-	<title>Récolement — Inventaire avant oubli</title>
-</svelte:head>
+<svelte:head><title>Récolement — Inventaire avant oubli</title></svelte:head>
+<svelte:window onclick={relache} />
 
-<main class="recolement">
-	<nav class="top" aria-label="Navigation musée">
-		<a class="label-btn" href="/">← Retour au musée</a>
-		<span class="mono muted">Récolement · la salle d'enquête</span>
-	</nav>
-	<header class="hero">
-		<h1>D'où vient ce chiffre ?</h1>
-		<p class="lead">Le musée affiche un pourcentage. Une mise a été comptée deux fois : retrouvez-la, puis décidez quoi en faire.</p>
-		<ol class="mono steps">
-			<li class:on={!replay}>1 · Le chiffre</li>
-			<li class:on={replay && !solved}>2 · L'enquête</li>
-			<li class:on={solved}>3 · Votre décision</li>
-		</ol>
-	</header>
-
-	{#if loadError}
-		<p class="alert" role="alert">Registre injoignable : {loadError}</p>
-	{/if}
-
-	<section class="block result" aria-labelledby="res-title" aria-live="polite">
-		<p class="mono step">Étape 1 · le chiffre affiché par le musée</p>
-		<h2 id="res-title" class="sr-only">Le résultat audité</h2>
-		{#if loading}
-			<p class="mono">Lecture du registre…</p>
-		{:else if leader && leaderLine}
-			<p class="big-figure">{formatShare(leaderLine.share)}</p>
-			<p class="leader-title">des jetons misés par les visiteurs vont au souvenir « {leader.title} » <span class="mono muted">({leader.inv})</span></p>
-			<p class="mono muted">{leaderLine.count} jeton{leaderLine.count > 1 ? 's' : ''} sur les {rawTally.total} posés dans le couloir 2046</p>
-		{:else}
-			<p class="empty">Personne n'a encore misé : aucun chiffre à vérifier pour l'instant.</p>
-		{/if}
-	</section>
-
-	<section class="block" aria-labelledby="regle-title">
-		<h2 id="regle-title">Comment il est calculé</h2>
-		{#if leader && leaderLine}
-			<p class="prose">
-				jetons posés sur ce souvenir ÷ jetons posés en tout = <span class="mono">{leaderLine.count} ÷ {rawTally.total} = {formatShare(leaderLine.share)}</span>
-			</p>
-		{:else}
-			<p class="prose">jetons posés sur ce souvenir ÷ jetons posés en tout.</p>
-		{/if}
-	</section>
-
-	<details class="block">
-		<summary><h2 id="sources-title">Voir les jetons, un par un</h2></summary>
-		<p class="prose">Chaque ligne est un jeton posé par un visiteur. {mises.length > SOURCE_LIMIT ? `Voici les ${latestMises.length} derniers sur ${mises.length}.` : ''}</p>
-		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-		<div class="table-wrap" tabindex="0" role="region" aria-label="Données sources des mises enregistrées">
-			<table>
-				<caption class="sr-only">Les derniers jetons posés ({latestMises.length} sur {mises.length})</caption>
-				<thead>
-					<tr>
-						<th scope="col">Billet du visiteur</th>
-						<th scope="col">Jeton n°</th>
-						<th scope="col">Souvenir choisi</th>
-						<th scope="col">Posé par</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#if latestMises.length}
-						{#each latestMises as m, i (`${m.ticket}:${m.jeton}:${i}`)}
-							<tr>
-								<td class="mono">{m.ticket.slice(0, 8)}</td>
-								<td class="mono">{m.jeton}</td>
-								<td>{memoryById(m.memory).title}</td>
-								<td class="mono">{m.source === 'ia' ? 'IA' : 'Humain'}</td>
-							</tr>
-						{/each}
-					{:else}
-						<tr><td colspan="4" class="muted">Aucun jeton posé pour l'instant.</td></tr>
-					{/if}
-				</tbody>
-			</table>
+<main class="salle">
+	<div class="plateau" bind:clientHeight={haut} bind:clientWidth={large}>
+		<div class="scene">
+			{#if Scene && fabrique}
+				<Scene {fabrique} label={LABEL} {reduced} {libre} onson={(kind) => sound.play(kind)} onready={ready} onpick={picked} onnear={(lieu) => (near = lieu)} onuse={use} onview={cycle} onleave={leave} onlock={(on) => (locked = on)} onlost={lost} />
+			{:else if entered}
+				<p class="veille">{webgl === 'absent' ? "Votre appareil n'affiche pas la salle en 3D : l'enquête se joue quand même, avec les boutons ci-dessous." : 'On allume la salle…'}</p>
+			{/if}
 		</div>
-	</details>
 
-	<section class="block" aria-labelledby="rejouer-title">
-		<p class="mono step">Étape 2 · l'enquête</p>
-		<h2 id="rejouer-title">Trouvez la mise comptée deux fois</h2>
-		<p class="prose">Chaque visiteur a trois jetons, numérotés 1, 2 et 3 : le même billet ne peut pas poser deux fois le même jeton. Nous en glissons un en double dans une copie des données (les vraies ne sont jamais touchées). Cliquez la ligne en trop.</p>
-		<button type="button" class="label-btn accent" disabled={!leader} onclick={runReplay}>{replay ? "Rejouer l'enquête" : "Lancer l'enquête"}</button>
-		{#if !loading && !leader}
-			<p class="mono muted">L'enquête s'ouvrira dès qu'un visiteur aura posé un jeton.</p>
-		{/if}
-
-		{#if replay}
-			<div class="enquete" class:solved>
-				<div class="enquete-head">
-					<p class="enquete-prompt">Un jeton a été compté deux fois. Lequel ?</p>
-					<p class="mono timer" aria-label="Temps écoulé">{formatTimer(elapsedSec)}</p>
-				</div>
-				{#if showHint}
-					<p class="mono alert" aria-live="polite">Indice : cherchez deux lignes avec le même billet et le même jeton</p>
+		<div class="hud">
+			<!-- The one thing to read at a glance: the figure, and whether it can be trusted. The same is written on the north wall. -->
+			<p class="chiffre" aria-live="polite">
+				<strong>{chiffre}</strong>
+				<span class="mono verdict" class:sur={enquete.affiche.sur}>{enquete.affiche.verdict}</span>
+				{#if enquete.tete}<span class="mono quoi">des jetons pour « {enquete.tete.title} »</span>{/if}
+			</p>
+			<p class="mono outils" class:assis={!roaming}>
+				{#if !roaming}
+					<button class="label-btn" onclick={leave}>{#if !tactile}<kbd>Échap</kbd>{/if} Reculer</button>
 				{/if}
-				<ul class="suspect-list" aria-label="Lignes suspectes de la copie du registre">
-					{#each suspectRows as m, i (`${replayCount}:${i}`)}
-						{@const copy = isCopy(m)}
-						{@const wrong = wrongIndices.includes(i)}
-						{@const hinted = showHint && !wrong && m.ticket === replay.mise.ticket}
-						<li>
-							<button
-								type="button"
-								class="suspect-btn"
-								class:wrong
-								class:hint={hinted}
-								class:circled={solved && copy}
-								disabled={wrong}
-								aria-label={suspectLabel(m, i, wrong, solved && copy)}
-								onclick={() => inspectRow(i, copy)}
-							>
-								<span class="mono suspect-meta">
-									Ligne {i + 1} : billet {m.ticket.slice(0, 8)} · jeton {m.jeton} · {m.source === 'ia' ? 'IA' : 'Humain'}
-								</span>
-								<span class="suspect-title">{memoryById(m.memory).title}</span>
-								{#if wrong}
-									<span class="mono suspect-flag">fausse piste</span>
-								{:else if solved && copy}
-									<span class="mono suspect-flag">doublon</span>
-								{/if}
-							</button>
-						</li>
-					{/each}
-				</ul>
-				<p class="solved-msg" class:sr-only={!solved} aria-live="polite">
-					{#if solved}
-						Doublon trouvé en {elapsedSec} s, {wrongIndices.length} fausse{wrongIndices.length > 1 ? 's' : ''} piste{wrongIndices.length > 1 ? 's' : ''}.
-					{/if}
-				</p>
-			</div>
+				<a class="label-btn marche" href="/">← Musée</a>
+				<button class="label-btn" aria-pressed={sound.on} onclick={() => sound.toggle()}>Son</button>
+				{#if webgl === 'ok'}
+					<button class="label-btn marche" onclick={cycle} aria-label="Changer de vue, touche V. Vue actuelle : {VUES[vue]}">{#if !tactile}<kbd>V</kbd>{/if} {VUES[vue]}</button>
+				{/if}
+			</p>
+		</div>
 
-			{#if solved}
-				<div class="replay-box appear" aria-live="polite">
-					<p class="prose">Avec ce doublon, le total passe de {replay.avant.total} à {replay.double.total} jetons et le pourcentage est faussé. Une fois le doublon retiré, il revient à {replay.corrige.total} :</p>
-					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-					<div class="table-wrap" tabindex="0" role="region" aria-label="Comparaison avant et après correction du double comptage">
-						<table>
-							<caption class="sr-only">Ce que le doublon change, et ce que la correction rétablit</caption>
-							<thead>
-								<tr>
-									<th scope="col">Souvenir</th>
-									<th scope="col">Avant</th>
-									<th scope="col">Avec le doublon</th>
-									<th scope="col">Après correction</th>
-								</tr>
-							</thead>
-							<tbody>
-								{#each replay.moved as row (row.memory)}
-									<tr>
-										<th scope="row">{memoryById(row.memory).title}</th>
-										<td class="mono">{row.avant.count} · {formatShare(row.avant.share)}</td>
-										<td class="mono">{row.double.count} · {formatShare(row.double.share)}</td>
-										<td class="mono">{row.corrige.count} · {formatShare(row.corrige.share)}</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
+		<div class="calque" class:voile={carton}>
+			{#if carton}
+				<Accueil {chiffre} titre={enquete.tete?.title ?? null} {webgl} {tactile} {keys} oncommencer={() => go('doublon')} onvisiter={enter} />
+			{:else if roaming}
+				<h1 class="sr-only">Récolement : la salle d'enquête</h1>
+				{#if locked}<span class="viseur" class:cible={near} aria-hidden="true"></span>{/if}
+				<div class="bas">
+					{#if tactile && webgl === 'ok'}<Manette onsteer={(strafe, forward) => chambre?.steer(strafe, forward)} />{/if}
+					<div class="centre">
+						{#if near}
+							<button class="label-btn accent invite" onclick={use}>{#if !tactile}<kbd>E</kbd>{/if} {ALLER[near]}</button>
+						{:else if webgl === 'ok' && !tactile && !locked && vue !== 'ensemble'}
+							<p class="mono aide">Cliquez dans la salle pour reprendre la souris. Sans elle : glissez pour regarder.</p>
+						{:else if webgl === 'ok'}
+							<p class="mono aide">{tactile ? 'Marchez vers une table, ou touchez-la.' : `Marchez vers une table : ${keys} ou flèches.`}</p>
+						{/if}
+						{@render parcours()}
 					</div>
 				</div>
-			{/if}
-		{/if}
-	</section>
-
-	<section class="block" aria-labelledby="decision-title">
-		<p class="mono step">Étape 3 · votre décision</p>
-		<h2 id="decision-title">Corriger, ou laisser à vérifier ?</h2>
-		{#if replay && solved}
-			<fieldset class="decision-box appear" disabled={submitting}>
-				<legend class="mono">Que faire de ce doublon ?</legend>
-				<div class="field">
-					<label for="motif-select">D'où vient-il, selon vous ?</label>
-					<select id="motif-select" bind:value={motif}>
-						{#each MOTIFS as m (m)}<option value={m}>{MOTIF_LABELS[m]}</option>{/each}
-					</select>
-				</div>
-				<div class="actions">
-					<button type="button" class="label-btn accent" onclick={() => recordDecision('acceptee')}>Retirer le doublon</button>
-					<button type="button" class="label-btn" onclick={() => recordDecision('a_verifier')}>Je ne suis pas sûr : à revérifier</button>
-				</div>
-			</fieldset>
-		{:else if replay}
-			<p class="mono muted">Trouvez d'abord la mise comptée deux fois.</p>
-		{:else}
-			<p class="mono muted">Lancez d'abord l'enquête, à l'étape 2.</p>
-		{/if}
-
-		{#if submitError}<p class="alert" role="alert">{submitError}</p>{/if}
-		{#if recordedDecision}
-			<p class="mono recorded" role="status">Décision notée au journal ci-dessous : {DECISION_LABELS[recordedDecision]} ({MOTIF_LABELS[motif]}).</p>
-		{/if}
-	</section>
-
-	<section class="block" aria-labelledby="journal-title">
-		<h2 id="journal-title">Journal des décisions</h2>
-		<p class="prose">Rien ne s'efface ici. Chaque décision s'ajoute à la suite et porte un sceau calculé à partir de la précédente : si quelqu'un en modifie une après coup, le sceau ne correspond plus et le journal le signale.{#if toVerify} {toVerify} décision{toVerify > 1 ? 's' : ''} « à revérifier » attend{toVerify > 1 ? 'ent' : ''} encore.{/if}</p>
-		<p class="mono integrity" class:broken={broken !== null && broken >= 0} aria-live="polite">
-			{#if broken === null}
-				Vérification des sceaux…
-			{:else if broken === -1}
-				Journal intact : {journal.length} décision{journal.length > 1 ? 's' : ''}, aucune modifiée après coup
 			{:else}
-				Journal altéré : la décision n° {broken + 1} a été modifiée après coup
+				<section class="jeu" class:lecture={!estTable(spot)} class:registre={spot === 'registre'} aria-label={LIEUX[spot as Lieu]} bind:clientHeight={pied}>
+					<!-- From one place to another without letting go of the inquiry: the pawn walks there by itself. -->
+					{@render parcours()}
+					{#if estTable(spot)}
+						<Table {enquete} cas={spot} ontable={go} onjournal={() => go('journal')} />
+					{:else if spot === 'journal'}
+						<Journal journal={enquete.journal} broken={enquete.broken} toVerify={countAVerifier(enquete.journal)} billet={enquete.numero} />
+					{:else if spot === 'registre'}
+						<Registre {enquete} />
+					{/if}
+				</section>
 			{/if}
-		</p>
-
-		{#if journal.length}
-			<ol class="journal-list">
-				{#each journal as entry, i (entry.id)}
-					<li class:flagged={entry.decision === 'a_verifier'}>
-						<p class="journal-row">
-							<span class="mono">#{i + 1} · {fmtDate.format(entry.created_at)}</span>
-							<span class="mono">jeton {shortMiseRef(entry.mise_ref)}</span>
-							<strong>{DECISION_LABELS[entry.decision]}</strong>
-						</p>
-						<p class="journal-row sub">
-							<span>Cause : {MOTIF_LABELS[entry.motif as Motif]}</span>
-							<span class="mono">sceau {entry.hash.slice(0, 10)}</span>
-						</p>
-					</li>
-				{/each}
-			</ol>
-		{:else}
-			<p class="mono muted">Aucune décision pour l'instant : la vôtre sera la première.</p>
-		{/if}
-	</section>
-
-	<nav class="back" aria-label="Navigation musée">
-		<a href="/">← Retour au musée</a>
-	</nav>
+		</div>
+	</div>
+	<p class="sr-only" aria-live="polite">{said}</p>
 </main>
 
+{#snippet parcours()}
+	<nav class="tables parcours" aria-label="Aller à">
+		{#each POSTES as { lieu, mot }, i (lieu)}
+			{@const fait = estTable(lieu) && enquete.faits.includes(lieu)}
+			<button class="label-btn" class:fait aria-current={spot === lieu ? 'step' : undefined} aria-label="{LIEUX[lieu]}{fait ? ' (décidé)' : ''}" onclick={() => go(lieu)}>
+				{#if estTable(lieu)}{i + 1}<span class="mot">{' '}· {mot}</span>{fait ? ' ✓' : ''}{:else}{mot}{/if}
+			</button>
+		{/each}
+	</nav>
+{/snippet}
+
 <style>
-	.recolement { max-width: 58rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem) 4rem; display: flex; flex-direction: column; gap: 2.5rem; }
-	/* Always in view: the way back to the museum is never below the fold. */
-	.top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; background: var(--paper); border-bottom: var(--rule); }
-	.hero { border-bottom: 3px solid var(--ink); padding-bottom: 1.4rem; }
-	.steps { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 1rem 0 0; padding: 0; }
-	.steps li { border: var(--rule); padding: 0.3rem 0.65rem; color: var(--ink-soft); }
-	.steps li.on { background: var(--ink); color: var(--paper); }
-	.step { color: var(--vermilion); }
-	summary { cursor: pointer; }
-	summary h2 { display: inline; }
-	.muted { color: var(--ink-soft); }
-	h1 { font-size: clamp(2.2rem, 6vw, 3.8rem); font-weight: 400; margin: 0.35rem 0 0.6rem; }
-	.lead, .empty { font-style: italic; max-width: var(--measure); }
-	.block { border-top: var(--rule); padding-top: 1rem; display: flex; flex-direction: column; gap: 0.75rem; align-items: flex-start; }
-	.block > * { max-width: 100%; }
-	.result { border-top: 3px solid var(--vermilion); }
-	h2 { font-size: clamp(1.4rem, 3.5vw, 2rem); font-weight: 500; }
-	.big-figure { font-size: clamp(3rem, 9vw, 5.2rem); line-height: 1; color: var(--vermilion); }
-	.leader-title { font-size: 1.35rem; }
-	.prose { max-width: 44rem; }
-	.table-wrap { width: 100%; overflow-x: auto; border-block: var(--rule); }
-	table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
-	caption { text-align: left; padding: 0.45rem 0.25rem; font-style: italic; color: var(--ink-soft); }
-	th, td { text-align: left; padding: 0.5rem 0.7rem; border-top: 1px solid color-mix(in srgb, var(--brass) 50%, transparent); vertical-align: top; }
-	thead th {
-		font-family: var(--mono);
-		font-size: 0.72rem;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		border-block: var(--rule);
-		white-space: nowrap;
-	}
-	tbody th { font-weight: 500; }
-	.enquete { width: 100%; margin-top: 0.4rem; display: flex; flex-direction: column; gap: 0.65rem; }
-	.enquete-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.4rem 1rem; }
-	.enquete-prompt { font-style: italic; }
-	.timer { padding: 0.25rem 0.55rem; border: var(--rule); font-variant-numeric: tabular-nums; }
-	.suspect-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
-	.suspect-btn {
-		appearance: none;
-		width: 100%;
-		min-height: 44px;
-		padding: 0.55rem 0.7rem;
+	/* « Nuit d'encre », as in the casino: the corridor's tokens, inverted for everything inside the room. */
+	.salle {
+		--paper: #141413;
+		--ink: #f5f0e6;
+		--ink-soft: #b9b4a8;
+		--vermilion: #f0564a;
+		--brass: #c9a85a;
+		--rule: 1px solid var(--ink);
 		background: var(--paper);
 		color: var(--ink);
-		border: var(--rule);
-		border-radius: 0;
-		font: inherit;
-		text-align: left;
-		cursor: pointer;
+	}
+	.plateau {
+		position: relative;
+		height: 100svh;
+		overflow: hidden;
+		background: var(--paper);
+	}
+	.scene {
+		position: absolute;
+		inset: 0;
+	}
+	.scene :global(canvas) {
+		cursor: grab;
+		/* A finger dragged across the room turns the head, it does not scroll the page. */
+		touch-action: none;
+	}
+	.scene :global(canvas:focus-visible) {
+		outline: 2px solid var(--ink);
+		outline-offset: -2px;
+	}
+	.veille {
+		height: 100%;
+		display: grid;
+		place-items: center;
+		padding: 1rem;
+		text-align: center;
+		color: var(--ink-soft);
+	}
+	.hud {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		z-index: 3;
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 1rem;
+		padding: 0.6rem clamp(0.75rem, 3vw, 1.5rem) 2.2rem;
+		background: linear-gradient(rgb(20 20 19 / 0.96) 55%, transparent);
+		pointer-events: none;
+	}
+	.hud :is(a, button),
+	.calque :global(:is(a, button, input, label, [tabindex])),
+	.calque :global(.carton) {
+		pointer-events: auto;
+	}
+	.chiffre {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
-		gap: 0.2rem 0.75rem;
+		gap: 0.1rem 0.7rem;
+		min-width: 0;
 	}
-	.suspect-meta { width: 100%; color: var(--ink-soft); }
-	.suspect-flag { margin-left: auto; color: var(--vermilion); }
-	.enquete:not(.solved) .suspect-btn:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
-	.enquete:not(.solved) .suspect-btn:hover:not(:disabled) .suspect-meta { color: var(--paper); }
-	.enquete.solved .suspect-btn { cursor: default; }
-	.suspect-btn.wrong { opacity: 0.55; cursor: not-allowed; border-style: dashed; }
-	.suspect-btn.wrong .suspect-meta, .suspect-btn.wrong .suspect-title { text-decoration: line-through; }
-	.suspect-btn.wrong .suspect-flag { color: var(--ink-soft); }
-	.suspect-btn.hint { border-color: var(--vermilion); border-left-width: 4px; background: color-mix(in srgb, var(--vermilion) 8%, var(--paper)); }
-	.suspect-btn.circled { border: 4px double var(--vermilion); background: color-mix(in srgb, var(--vermilion) 7%, var(--paper)); }
-	.solved-msg { border-left: 3px solid var(--vermilion); padding-left: 0.75rem; font-weight: 500; }
-	.replay-box { width: 100%; margin-top: 0.4rem; display: flex; flex-direction: column; gap: 0.6rem; }
-	.decision-box { width: 100%; min-width: 0; margin: 0; padding: 1.1rem; border: var(--rule); display: flex; flex-direction: column; gap: 1rem; }
-	.decision-box legend { padding: 0 0.4rem; max-width: 100%; }
-	.field { display: flex; flex-direction: column; gap: 0.35rem; max-width: 28rem; }
-	select {
+	.chiffre strong {
+		font-size: clamp(1.5rem, 5vw, 2.1rem);
+		font-weight: 500;
+		line-height: 1;
+	}
+	/* A stamp, in words and in its frame: brass when the figure holds, vermilion with a dashed frame when it does not. */
+	.verdict {
+		padding: 0.1rem 0.5rem;
+		border: 2px dashed var(--vermilion);
+		color: var(--vermilion);
+		font-weight: 600;
+		transform: rotate(-2deg);
+	}
+	.verdict.sur {
+		border: 2px solid var(--brass);
+		color: var(--brass);
+	}
+	.quoi {
+		flex-basis: 100%;
+		max-width: 26rem;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		color: var(--ink-soft);
+		text-transform: none;
+	}
+	.outils {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+	}
+	/* Opaque over the room, without taking the hover and pressed colours away. */
+	:is(.outils, .bas, .jeu) :global(.label-btn:not(:hover, .accent, [aria-pressed='true'])) {
 		background: var(--paper);
-		color: var(--ink);
-		border: var(--rule);
-		border-radius: 0;
-		padding: 0.5em 0.75em;
-		font: inherit;
-		min-height: 44px;
-		width: 100%;
 	}
-	.actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-	.alert { border-left: 3px solid var(--vermilion); padding-left: 0.75rem; color: var(--vermilion); }
-	.recorded { border-left: 3px solid var(--ink); padding-left: 0.75rem; }
-	.integrity { padding: 0.4rem 0.7rem; border: var(--rule); }
-	.integrity.broken { border-color: var(--vermilion); color: var(--vermilion); }
-	.journal-list { list-style: none; padding: 0; margin: 0; width: 100%; border-top: var(--rule); }
-	.journal-list li {
-		padding: 0.65rem 0;
-		border-bottom: 1px solid color-mix(in srgb, var(--brass) 55%, transparent);
+	.calque {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		display: grid;
+		pointer-events: none;
+	}
+	.calque.voile {
+		place-items: center;
+		padding: 5.5rem clamp(0.75rem, 3vw, 1.5rem) 1rem;
+		background: rgb(20 20 19 / 0.45);
+		pointer-events: auto;
+		overflow-y: auto;
+	}
+	/* Where the visitor is among the five places, and which tables are behind them: said by a frame and a tick, not by colour alone. */
+	.parcours {
+		gap: 0.35rem;
+	}
+	.parcours .label-btn {
+		padding: 0.4em 0.7em;
+		font-size: 0.7rem;
+	}
+	.parcours [aria-current] {
+		outline: 2px solid var(--brass);
+		outline-offset: 1px;
+		color: var(--brass);
+	}
+	.parcours .fait {
+		border-style: dashed;
+	}
+	/* On a phone the three tables are their numbers: the five places stay on one line. */
+	@media (max-width: 44rem) {
+		.parcours .mot {
+			display: none;
+		}
+	}
+	.viseur {
+		grid-area: 1 / 1;
+		place-self: center;
+		width: 0.35rem;
+		height: 0.35rem;
+		border-radius: 50%;
+		background: var(--ink);
+		outline: 1px solid rgb(20 20 19 / 0.6);
+		transition: transform 0.15s;
+	}
+	/* Something is within reach: the dot opens into a ring, a change of shape and not only of colour. */
+	.viseur.cible {
+		background: none;
+		border: 2px solid var(--vermilion);
+		transform: scale(3);
+	}
+	.plateau::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		background: radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 0.5));
+		pointer-events: none;
+	}
+	.bas {
+		grid-area: 1 / 1;
+		align-self: end;
+		display: flex;
+		align-items: flex-end;
+		gap: 1rem;
+		padding: 1rem clamp(0.75rem, 3vw, 1.5rem);
+	}
+	.centre {
+		flex: 1;
 		display: flex;
 		flex-direction: column;
-		gap: 0.25rem;
+		align-items: center;
+		gap: 0.6rem;
+		min-width: 0;
 	}
-	.journal-list li.flagged { border-left: 3px solid var(--vermilion); padding-left: 0.65rem; }
-	.journal-row { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; align-items: baseline; }
-	.journal-row.sub { font-size: 0.9rem; color: var(--ink-soft); }
-	.back { border-top: var(--rule); padding-top: 1.2rem; font-size: 1.1rem; }
+	.invite {
+		font-size: clamp(0.85rem, 3.4vw, 1.05rem);
+		padding: 0.7rem 1.1rem;
+	}
+	.aide {
+		padding: 0.3rem 0.7rem;
+		background: rgb(20 20 19 / 0.8);
+		color: var(--ink-soft);
+		text-transform: none;
+		text-align: center;
+	}
+	/* What the visitor stands in front of: its few lines and buttons over the foot of the picture, never more than the picture can spare. */
+	.jeu {
+		grid-area: 1 / 1;
+		align-self: end;
+		max-height: 74svh;
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		padding: 2rem clamp(0.75rem, 3vw, 1.5rem) 0.9rem;
+		background: linear-gradient(transparent, rgb(20 20 19 / 0.92) 2rem);
+		pointer-events: auto;
+	}
+	/* The journal and the ledger are on the walls: the page only gives them to read, under the picture. */
+	.jeu.lecture {
+		max-height: 46svh;
+	}
+	/* The ledger is read at length: it takes the height of a table, and its rows scroll inside it. */
+	.jeu.registre {
+		max-height: none;
+		height: 74svh;
+	}
 </style>

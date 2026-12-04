@@ -6,7 +6,8 @@ import { blackjack, course, machine, roulette } from './meubles.ts';
 export * from './matiere.ts';
 export { pocketAngle } from './meubles.ts';
 
-function room() {
+/** The square room itself, empty: floor, four walls, ceiling and lamps, the lit door to the museum. */
+export function room() {
 	const g = new THREE.Group();
 	const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), matte(FLOOR));
 	floor.rotation.x = -Math.PI / 2;

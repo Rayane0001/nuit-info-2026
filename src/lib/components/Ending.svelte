@@ -9,6 +9,7 @@
 	import { shareText } from '#lib/inventory.ts';
 	import { passport, STAMPS, type StampId } from '#lib/passport.svelte.ts';
 	import { onMount } from 'svelte';
+	import Controle from './Controle.svelte';
 	import Plaques3D from './Plaques3D.svelte';
 
 	let { visit, onrestart }: { visit: Visit; onrestart: () => void } = $props();
@@ -110,6 +111,7 @@
 			{#if visit.tally}
 				{@const t = visit.tally}
 				<p class="mono total">{t.total} jeton{t.total > 1 ? 's' : ''} posé{t.total > 1 ? 's' : ''} par tous les visiteurs</p>
+				<Controle total={t.total} />
 				<ul>
 					{#each memories as m (m.id)}
 						{@const l = t.lines[m.id]}
@@ -120,7 +122,6 @@
 						</li>
 					{/each}
 				</ul>
-				<a href="/recolement">Vérifier ces chiffres dans la salle d'enquête →</a>
 			{:else if visit.ledgerError}
 				<p class="err">Le serveur n'a pas répondu ({visit.ledgerError}). Votre visite est complète, mais vos jetons n'ont pas été comptés avec ceux des autres.</p>
 			{:else}
@@ -274,10 +275,6 @@
 		height: 100%;
 		width: var(--w);
 		background: var(--vermilion);
-	}
-	.registre > a {
-		display: inline-block;
-		margin-top: 1rem;
 	}
 	.err {
 		color: var(--vermilion);
