@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { plaques } from '#lib/collection.ts';
 import { BRASS, INK, PAPER, VERMILION, WALL_H, block, inked, matte } from './decor.ts';
 import { CORRIDOR_END, CORRIDOR_Z, DOORS, HALL_X, HALL_Z, OBSTACLES } from './plan.ts';
 
-const WOOD = 0x3a2a20;
+const WOOD = 0x3a2a20, ROUGE = 0x7f231e;
 
 function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat?: [number, number]) {
 	const cv = Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -17,17 +18,17 @@ function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D)
 	return tex;
 }
 
-/** Cream and sand marble laid on the diagonal, with an ink joint: the floor of an old museum. */
+/** Black and white marble laid on the diagonal, with a gilt joint: the floor of a palace gallery. */
 export function marble(w: number, d: number) {
 	const tile = 1.2;
 	const tex = canvasTexture(256, 256, (g) => {
-		g.fillStyle = '#ece3d1';
+		g.fillStyle = '#efe7d6';
 		g.fillRect(0, 0, 256, 256);
-		g.fillStyle = '#c9bda7';
+		g.fillStyle = '#2b2623';
 		g.fillRect(0, 0, 128, 128);
 		g.fillRect(128, 128, 128, 128);
-		g.strokeStyle = 'rgba(20,20,19,0.35)';
-		g.lineWidth = 2;
+		g.strokeStyle = '#c9a24b';
+		g.lineWidth = 3;
 		g.strokeRect(0, 0, 128, 128);
 		g.strokeRect(128, 128, 128, 128);
 	}, [w / (tile * 2), d / (tile * 2)]);
@@ -38,30 +39,34 @@ export function marble(w: number, d: number) {
 	return m;
 }
 
-/** Plaster the colour of old paper, plain or with moulded panels every PERIOD metres: one drawing, repeated along each wall. */
+/**
+ * Plaster, plain or with moulded panels every PERIOD metres: one drawing, repeated along each wall.
+ * `rich`: the hall's deep red with gilded mouldings, after the red rooms of the Louvre; the corridor of 2046 keeps the colour of bare paper.
+ */
 const PERIOD = 2.4;
-const plaster = (panelled: boolean) => canvasTexture(256, 512, (g) => {
-	g.fillStyle = '#efe7d6';
+const plaster = (panelled: boolean, rich: boolean) => canvasTexture(256, 512, (g) => {
+	g.fillStyle = rich ? '#7f231e' : '#efe7d6';
 	g.fillRect(0, 0, 256, 512);
-	g.fillStyle = 'rgba(20,20,19,0.03)';
+	g.fillStyle = rich ? 'rgba(20,20,19,0.08)' : 'rgba(20,20,19,0.03)';
 	for (let i = 0; i < 900; i++) g.fillRect(Math.random() * 256, Math.random() * 512, 2, 2);
 	if (!panelled) return;
 	// One tall panel between the dado and the crown: a shadow line, a highlight beside it, a fine inner fillet.
 	const top = (1 - 4.7 / WALL_H) * 512, bottom = (1 - 1.45 / WALL_H) * 512;
-	for (const [inset, style, width] of [[26, 'rgba(20,20,19,0.3)', 3], [29, 'rgba(255,255,255,0.7)', 2], [40, 'rgba(20,20,19,0.16)', 1.5]] as const) {
+	const gilt = [[26, '#c9a24b', 5], [30, 'rgba(255,236,170,0.85)', 1.5], [42, 'rgba(201,162,75,0.8)', 2]] as const;
+	for (const [inset, style, width] of rich ? gilt : ([[26, 'rgba(20,20,19,0.3)', 3], [29, 'rgba(255,255,255,0.7)', 2], [40, 'rgba(20,20,19,0.16)', 1.5]] as const)) {
 		g.strokeStyle = style;
 		g.lineWidth = width;
 		g.strokeRect(inset, top + inset - 26, 256 - inset * 2, bottom - top - (inset - 26) * 2);
 	}
 });
 // Drawn on first use: this module and decor.ts import each other, and WALL_H is not set yet while it loads.
-const plasters: { plain?: THREE.CanvasTexture; panels?: THREE.CanvasTexture } = {};
-export function wall(w: number, h: number, d: number, x: number, y: number, z: number, panelled = true) {
-	const tex = (plasters[panelled ? 'panels' : 'plain'] ??= plaster(panelled)).clone();
+const plasters: Record<string, THREE.CanvasTexture> = {};
+export function wall(w: number, h: number, d: number, x: number, y: number, z: number, panelled = true, rich = false) {
+	const tex = (plasters[`${panelled}${rich}`] ??= plaster(panelled, rich)).clone();
 	tex.wrapS = THREE.RepeatWrapping;
 	tex.repeat.set(Math.max(w, d) / PERIOD, 1);
 	tex.needsUpdate = true;
-	const face = new THREE.MeshLambertMaterial({ map: tex }), side = matte(0xefe7d6);
+	const face = new THREE.MeshLambertMaterial({ map: tex }), side = matte(rich ? ROUGE : 0xefe7d6);
 	const m = inked(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), w > d ? [side, side, side, side, face, face] : [face, face, side, side, side, side]));
 	m.position.set(x, y, z);
 	return m;
@@ -95,7 +100,7 @@ function panelling(x0: number, z0: number, x1: number, z1: number, nx: number, n
 	}
 	shade(g);
 	// Added after the shading: from up there the crown would throw a stray stripe of shadow across the hall.
-	g.add(box(0.3, top - 0.15, 0.12, PAPER), box(0.06, top - 0.32, 0.14, INK));
+	g.add(box(0.3, top - 0.15, 0.12, BRASS), box(0.06, top - 0.32, 0.14, INK));
 	return g;
 }
 
@@ -124,6 +129,62 @@ function palm(x: number, z: number) {
 	}
 	g.position.set(x, 0, z);
 	return shade(g);
+}
+
+/** A coffered ceiling: square caissons edged in brass, a rosette in each. */
+export function coffers(w: number, d: number) {
+	const tex = canvasTexture(256, 256, (g) => {
+		g.fillStyle = '#e6dcc8';
+		g.fillRect(0, 0, 256, 256);
+		g.fillStyle = '#cdbfa5';
+		g.fillRect(30, 30, 196, 196);
+		g.strokeStyle = '#c9a24b';
+		g.lineWidth = 9;
+		g.strokeRect(30, 30, 196, 196);
+		g.strokeStyle = 'rgba(20,20,19,0.4)';
+		g.lineWidth = 2;
+		g.strokeRect(48, 48, 160, 160);
+		g.fillStyle = '#c9a24b';
+		g.beginPath();
+		g.arc(128, 128, 16, 0, Math.PI * 2);
+		g.fill();
+	}, [w / 2.5, d / 2.5]);
+	const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: tex }));
+	m.rotation.x = Math.PI / 2;
+	m.raycast = () => {};
+	return m;
+}
+
+/** The marble is polished: a faint mirror of the hall laid over it, so the frames, the lamps and the visitor run across the floor. The hall is drawn twice for it. */
+export function polish(w: number, d: number, side: number) {
+	const mirror = new Reflector(new THREE.PlaneGeometry(w, d), { textureWidth: side, textureHeight: side, clipBias: 0.003 });
+	const m = mirror.material as THREE.ShaderMaterial;
+	m.fragmentShader = 'uniform sampler2D tDiffuse; varying vec4 vUv;\nvoid main() {\n\tgl_FragColor = vec4(texture2DProj(tDiffuse, vUv).rgb, 0.24);\n\t#include <colorspace_fragment>\n}';
+	Object.assign(m, { transparent: true, depthWrite: false });
+	mirror.rotation.x = -Math.PI / 2;
+	mirror.renderOrder = 1;
+	mirror.raycast = () => {};
+	return mirror;
+}
+
+const GLOW = new THREE.MeshBasicMaterial({ color: 0xfff1cf }), bulbGeo = new THREE.SphereGeometry(0.085, 10, 8);
+/** A brass chandelier, two rings of lamps hung from the ceiling over a pool of their light. */
+function chandelier(x: number, z: number) {
+	const g = new THREE.Group(), light = pool(5, 5, 0.3);
+	light.position.y = 0.02;
+	g.add(light, block(0.05, WALL_H - 6.45, 0.05, 0, (WALL_H + 6.45) / 2, 0, BRASS));
+	for (const [r, y, n] of [[1.1, 6, 10], [0.62, 6.45, 6]] as const) {
+		const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 6, 36).rotateX(Math.PI / 2), matte(BRASS));
+		ring.position.y = y;
+		g.add(ring, block(r * 2, 0.03, 0.03, 0, y, 0, BRASS), block(0.03, 0.03, r * 2, 0, y, 0, BRASS));
+		for (let i = 0; i < n; i++) {
+			const bx = Math.cos((i / n) * Math.PI * 2) * r, bz = Math.sin((i / n) * Math.PI * 2) * r, bulb = new THREE.Mesh(bulbGeo, GLOW);
+			bulb.position.set(bx, y + 0.2, bz);
+			g.add(bulb, block(0.035, 0.16, 0.035, bx, y + 0.08, bz, PAPER));
+		}
+	}
+	g.position.set(x, 0, z);
+	return g;
 }
 
 /** The Nuit's twenty editions set in the floor as brass plaques, 2007 → 2026: the museum stands on them. */
@@ -163,6 +224,7 @@ export function createOrnements() {
 	for (const [a, b] of [[-HALL_Z, -CORRIDOR_Z], [CORRIDOR_Z, HALL_Z * 3]]) root.add(panelling(HALL_X, a, HALL_X, b, -1, 0, WALL_H));
 	for (const o of OBSTACLES) root.add(o.hx > 0.5 ? bench(o.x, o.z) : palm(o.x, o.z));
 	root.add(nuitPlaques());
+	for (const [x, z] of [[-6, 0.4], [0, 0.4], [6, 0.4], [-5, 10], [5, 10]]) root.add(chandelier(x, z));
 
 	// The corridor: a vermilion runner edged in brass, and a pool of light under each lamp.
 	const len = CORRIDOR_END - HALL_X;

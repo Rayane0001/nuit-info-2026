@@ -5,7 +5,7 @@ import { BRASS, INK, PAPER, VERMILION, block, createDecor, inked, matte } from '
 import { SHOTS } from './film.ts';
 import { beacon, createBurst, createGuide } from './guide.ts';
 import { CORRIDOR_END, CORRIDOR_Z, DOORS, GAP_Z, HALL_X, HALL_Z, SPAWN, frameX, gapX, inCorridorZone, memoryX, memoryZ, move, reach, route, standFor, zoneOf, type Layout, type Reach, type Zone } from './plan.ts';
-import { pool } from './ornements.ts';
+import { polish, pool } from './ornements.ts';
 import { MEMORY_PX, drawMemory, type MemoryCard } from './textures.ts';
 import { createVisiteur } from './visiteur.ts';
 import { weld } from './weld.ts';
@@ -68,6 +68,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		if (o instanceof THREE.DirectionalLight) o.shadow.mapSize.setScalar(coarse ? 1024 : 2048);
 	});
 	scene.add(root);
+	const mirror = polish(CORRIDOR_END + HALL_X, HALL_Z * 4, coarse ? 512 : 1024);
+	mirror.position.set((CORRIDOR_END - HALL_X) / 2, 0.009, HALL_Z);
+	scene.add(mirror);
 
 	const visiteur = createVisiteur(), pawn = visiteur.group;
 	const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.38, 20), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: 0.18, depthWrite: false }));
@@ -102,7 +105,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 			wash.position.set(0, 0.15, -0.04);
 			const floorPool = pool(1.9, 1.5, 0.45);
 			floorPool.position.set(0, -FRAME_Y + 0.02, 0.9);
-			group.add(wash, floorPool, inked(new THREE.Mesh(boxGeo, matte(INK))), plate, block(0.7, 0.05, 0.12, 0, FRAME_H / 2 + 0.16, 0.08, BRASS));
+			// Gilt frames, as a red room hangs them.
+			group.add(wash, floorPool, inked(new THREE.Mesh(boxGeo, matte(BRASS))), plate, block(0.7, 0.05, 0.12, 0, FRAME_H / 2 + 0.16, 0.08, BRASS));
 			scene.add(group);
 			f = { group, plate, tex, key: '', x, flying: frames.size >= 2 && !opts.reduced ? 1 : 0 };
 			if (f.flying) group.position.set(who.x, 2.2, who.z);
@@ -136,7 +140,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 	const ghostTex = canvasTex(GHOST_UNITS[0] / 2, GHOST_UNITS[1] / 2);
 	const slots = Array.from({ length: 3 }, () => {
 		const group = new THREE.Group();
-		const dash = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(0.8, FRAME_H)), new THREE.LineDashedMaterial({ color: VERMILION, dashSize: 0.08, gapSize: 0.05 }));
+		const dash = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(0.8, FRAME_H)), new THREE.LineDashedMaterial({ color: PAPER, dashSize: 0.08, gapSize: 0.05 }));
 		dash.computeLineDistances();
 		const ghost = new THREE.Mesh(new THREE.PlaneGeometry(0.78, FRAME_H - 0.04), new THREE.MeshBasicMaterial({ map: ghostTex, transparent: true }));
 		ghost.position.z = 0.01;
@@ -303,9 +307,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		last = now;
 		// One frame is drawn even while paused, so the shaders compile behind the trailer.
 		if (paused && warm) return;
-		// A machine that cannot hold 45 frames a second gets fewer pixels rather than a stutter.
+		// A machine that cannot hold 45 frames a second gives up the polished floor, then pixels, rather than stutter.
 		slow = warm && dt > 1 / 45 ? slow + 1 : Math.max(0, slow - 1);
-		if (slow > 40 && ratio > 0.75) (renderer.setPixelRatio((ratio -= 0.25)), resize(), (slow = 0));
+		if (slow > 40 && (mirror.visible || ratio > 0.75)) (mirror.visible ? (mirror.visible = false) : (renderer.setPixelRatio((ratio -= 0.25)), resize()), (slow = 0));
 		warm = true;
 		const o = commande.read();
 		// While the trailer is being filmed nobody walks or turns the view.
@@ -484,6 +488,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 					for (const m of [o.material].flat()) ((m as THREE.MeshBasicMaterial).map?.dispose(), m.dispose());
 				}
 			});
+			mirror.dispose();
 			renderer.dispose();
 		}
 	};

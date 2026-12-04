@@ -1,15 +1,24 @@
 import * as THREE from 'three';
 import { STAMPS } from '#lib/passport.svelte.ts';
 import { CORRIDOR_END, CORRIDOR_Z, DOORS, HALL_X, HALL_Z } from './plan.ts';
-import { createOrnements, marble, wall } from './ornements.ts';
+import { coffers, createOrnements, marble, wall } from './ornements.ts';
 import { drawDoor, drawSign } from './textures.ts';
 
 export const INK = 0x141413, PAPER = 0xf5f0e6, VERMILION = 0xc9332b, BRASS = 0xa6894a;
 // Taller than the camera can see over: the picture never shows the void above the walls.
 export const WALL_H = 8.5;
 
-const mats = new Map<number, THREE.MeshLambertMaterial>();
-export const matte = (hex: number) => mats.get(hex) ?? mats.set(hex, new THREE.MeshLambertMaterial({ color: hex })).get(hex)!;
+/** Gilt that gleams: lit by a drawn ball of gold instead of the lamps, so every brass piece catches a highlight as the view turns. */
+function gilt() {
+	const cv = Object.assign(document.createElement('canvas'), { width: 128, height: 128 }), g = cv.getContext('2d')!;
+	const ball = g.createRadialGradient(46, 40, 2, 64, 64, 66);
+	for (const [stop, colour] of [[0, '#fff7d6'], [0.22, '#f0cf73'], [0.55, '#c0912f'], [0.85, '#7a551a'], [1, '#4a3210']] as const) ball.addColorStop(stop, colour);
+	g.fillStyle = ball;
+	g.fillRect(0, 0, 128, 128);
+	return new THREE.MeshMatcapMaterial({ matcap: Object.assign(new THREE.CanvasTexture(cv), { colorSpace: THREE.SRGBColorSpace }) });
+}
+const mats = new Map<number, THREE.Material>();
+export const matte = (hex: number) => mats.get(hex) ?? mats.set(hex, hex === BRASS ? gilt() : new THREE.MeshLambertMaterial({ color: hex })).get(hex)!;
 const edge = new THREE.LineBasicMaterial({ color: INK });
 /** The museum is drawn, not modelled: every volume carries a clean ink line on its edges. */
 export function inked<T extends THREE.Mesh>(mesh: T): T {
@@ -59,23 +68,20 @@ export function createDecor() {
 
 	// North wall carries the timeline; west wall the three doors; the east wall opens onto the corridor. No south wall: the camera stands there.
 	root.add(
-		// The timeline wall stays plain behind its frames; the others carry moulded panels.
-		wall(HALL_X * 2 + 0.4, WALL_H, 0.2, 0, WALL_H / 2, -HALL_Z - 0.1, false),
+		// The hall is a red room hung with gilt, the past in its riches. The timeline wall stays plain behind its frames; the others carry moulded panels.
+		wall(HALL_X * 2 + 0.4, WALL_H, 0.2, 0, WALL_H / 2, -HALL_Z - 0.1, false, true),
 		// The side walls run on south past the camera, like the floor: it never sees outside the building.
-		wall(0.2, WALL_H, HALL_Z * 4, -HALL_X - 0.1, WALL_H / 2, HALL_Z),
-		wall(0.2, WALL_H, HALL_Z - CORRIDOR_Z, HALL_X + 0.1, WALL_H / 2, -(HALL_Z + CORRIDOR_Z) / 2),
-		wall(0.2, WALL_H, HALL_Z * 3 - CORRIDOR_Z, HALL_X + 0.1, WALL_H / 2, (HALL_Z * 3 + CORRIDOR_Z) / 2),
+		wall(0.2, WALL_H, HALL_Z * 4, -HALL_X - 0.1, WALL_H / 2, HALL_Z, true, true),
+		wall(0.2, WALL_H, HALL_Z - CORRIDOR_Z, HALL_X + 0.1, WALL_H / 2, -(HALL_Z + CORRIDOR_Z) / 2, true, true),
+		wall(0.2, WALL_H, HALL_Z * 3 - CORRIDOR_Z, HALL_X + 0.1, WALL_H / 2, (HALL_Z * 3 + CORRIDOR_Z) / 2, true, true),
 		// A south wall far behind the entrance and a ceiling: the visitor may turn the view any way and never see outside.
-		wall(HALL_X * 2 + 0.4, WALL_H, 0.2, 0, WALL_H / 2, HALL_Z * 3 + 0.1),
+		wall(HALL_X * 2 + 0.4, WALL_H, 0.2, 0, WALL_H / 2, HALL_Z * 3 + 0.1, true, true),
 		// Skirting in ink, so the walls sit on the floor.
 		block(HALL_X * 2, 0.18, 0.04, 0, 0.09, -HALL_Z + 0.02, INK)
 	);
 	root.add(at(sign("Nuit de l'Info · 20ᵉ édition · 2006 — 2046", 'Inventaire avant oubli', 4.8), 0, 4.15, -HALL_Z + 0.01));
 	root.add(at(sign('Musée des réussites de l\'Humanité', '2006 — 2046', 7), 0, 3.6, HALL_Z * 3 - 0.01, Math.PI));
-	const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(floorLen, HALL_Z * 4), new THREE.MeshBasicMaterial({ color: 0xd8cdb8 }));
-	ceiling.rotation.x = Math.PI / 2;
-	ceiling.raycast = () => {};
-	root.add(at(ceiling, (CORRIDOR_END - HALL_X) / 2, WALL_H, HALL_Z));
+	root.add(at(coffers(floorLen, HALL_Z * 4), (CORRIDOR_END - HALL_X) / 2, WALL_H, HALL_Z));
 
 	const leaves = Object.assign(document.createElement('canvas'), { width: 256, height: 448 });
 	drawDoor(leaves);
