@@ -12,6 +12,7 @@ import { testDatabase } from './d1.ts';
 
 const { env } = vi.hoisted(() => ({ env: {
 	DB: undefined as D1Database | undefined,
+	ALLOWED_HOSTS: 'musee.example',
 	RL_MISES: { limit: async () => ({ success: true }) }
 } }));
 vi.mock('#lib/server/db.ts', async (importOriginal) => ({

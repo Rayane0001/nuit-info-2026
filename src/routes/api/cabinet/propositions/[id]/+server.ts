@@ -5,11 +5,11 @@ import { billetSchema, boundedRequest, checkOrigin } from '#mcp/security/http.ts
 import { decide, decisionSchema } from '#mcp/security/proposals.ts';
 
 export async function POST(event) {
-	checkOrigin(event.request, event.url, true);
+	const env = platformEnv();
+	checkOrigin(event.request, event.url, env, true);
 	if (event.request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
 		error(403, 'Une décision doit être envoyée en JSON.');
 	}
-	const env = platformEnv();
 	await limit(env.RL_MISES, event);
 	const visit = await ownerVisit(env.DB, event.cookies.get(COOKIE));
 	if (!billetSchema.safeParse(event.params.id).success) error(404, 'Proposition inconnue.');
