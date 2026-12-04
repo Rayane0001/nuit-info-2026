@@ -68,12 +68,17 @@ export function drawSign(cv: HTMLCanvasElement, kicker: string, title: string, a
 	const g = cv.getContext('2d')!, { width: w, height: h } = cv;
 	g.fillStyle = accent ? VERMILION : INK;
 	g.fillRect(0, 0, w, h);
+	// A gilt fillet inside the edge, and the name in gold leaf on the ink boards.
+	g.strokeStyle = '#c9a24b';
+	g.lineWidth = h * 0.025;
+	g.strokeRect(h * 0.05, h * 0.05, w - h * 0.1, h * 0.9);
 	g.fillStyle = PAPER;
 	g.textAlign = 'center';
 	g.font = `500 ${Math.round(h * 0.17)}px ${MONO}`;
-	g.fillText(kicker.toUpperCase(), w / 2, h * 0.34, w * 0.92);
+	g.fillText(kicker.toUpperCase(), w / 2, h * 0.34, w * 0.9);
 	let size = Math.round(h * 0.4);
 	do g.font = `500 ${size}px ${SERIF}`;
-	while (g.measureText(title).width > w * 0.92 && (size -= 2) > 10);
+	while (g.measureText(title).width > w * 0.9 && (size -= 2) > 10);
+	if (!accent) g.fillStyle = '#ecd08a';
 	g.fillText(title, w / 2, h * 0.8);
 }

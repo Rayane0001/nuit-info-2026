@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const port = Number(process.env.PLAYWRIGHT_PORT ?? 4173);
+// Agents' worktrees under .claude/ hold old copies of the tests: never part of the suite.
+const copies = '**/.claude/**';
 
 export default defineConfig({
 	testDir: '.',
@@ -16,9 +18,9 @@ export default defineConfig({
 	// The 3D rooms on the real GPU: software WebGL draws them at 8 frames a second and the suite takes five times longer.
 	use: { baseURL: `http://localhost:${port}`, launchOptions: { args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=gl'] } },
 	projects: [
-		{ name: 'mobile', testIgnore: '**/mcp.e2e.ts', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
-		{ name: 'desktop', testIgnore: '**/mcp.e2e.ts', use: { ...devices['Desktop Chrome'] } },
+		{ name: 'mobile', testIgnore: ['**/mcp.e2e.ts', copies], use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
+		{ name: 'desktop', testIgnore: ['**/mcp.e2e.ts', copies], use: { ...devices['Desktop Chrome'] } },
 		// After the visitors: the flood test exhausts the shared localhost rate limit.
-		{ name: 'mcp-attacks', testMatch: 'ia-qua-demander/tests/e2e/mcp.e2e.ts', dependencies: ['mobile', 'desktop'], fullyParallel: false }
+		{ name: 'mcp-attacks', testMatch: 'ia-qua-demander/tests/e2e/mcp.e2e.ts', testIgnore: copies, dependencies: ['mobile', 'desktop'], fullyParallel: false }
 	]
 });

@@ -2,7 +2,8 @@
 	import { onMount, tick } from 'svelte';
 	import { exhibits, memories } from '#lib/collection.ts';
 
-	let { onend }: { onend: () => void } = $props();
+	/** `live`: the real hall is drawn behind and plays each line's shot, so the paper and its drawn corridor step aside. */
+	let { onend, onbeat, live }: { onend: () => void; onbeat: (beat: number) => void; live: boolean } = $props();
 
 	const INTRO = "Un soir, vous avez tapé n'importe quoi dans une IA obscure.";
 	/** The first cut ran 15.5 s and visitors found it long: every time below is that cut, scaled by K. */
@@ -36,6 +37,7 @@
 	let skipBtn = $state<HTMLButtonElement | null>(null);
 	let enterBtn = $state<HTMLButtonElement | null>(null);
 	let done = false;
+	$effect(() => onbeat(beat));
 
 	function finish() {
 		if (done) return;
@@ -74,7 +76,7 @@
 	});
 </script>
 
-<div class="trailer" class:seuil={beat === 4} role="dialog" aria-modal="true" aria-label="Bande-annonce" style:--total="{TOTAL_MS}ms" style:--k={K}>
+<div class="trailer" class:seuil={beat === 4} class:live role="dialog" aria-modal="true" aria-label="Bande-annonce" style:--total="{TOTAL_MS}ms" style:--k={K}>
 	{#if !reduced}<div class="progress" aria-hidden="true"></div>{/if}
 	<button type="button" class="label-btn skip" bind:this={skipBtn} onclick={finish}>Passer</button>
 	<p class="sr-only" aria-live="polite" aria-atomic="true">{announced}</p>
@@ -206,13 +208,22 @@
 	/* On the title card the paper thins out: the real hall, already drawn behind, is the cover picture. */
 	.trailer { transition: background-color 700ms ease-out; }
 	.trailer.seuil { background: rgb(245 240 230 / 0.35); }
-	.card { position: relative; z-index: 6; max-width: min(34rem, calc(100% - 2.2rem)); padding: 2rem clamp(1rem, 5vw, 2.2rem); background: var(--paper); border: 2px solid var(--ink); box-shadow: 10px 10px 0 rgb(20 20 19 / 0.85); text-align: center; display: grid; justify-items: center; gap: 0.9rem; animation: card-in 450ms ease-out forwards; }
+	/* Filmed in the hall: no paper, no drawn corridor, the lines become subtitles between two black bars. */
+	.trailer.live { background: transparent; }
+	.live .stage { display: none; }
+	.live::before, .live::after { content: ''; position: fixed; inset-inline: 0; height: 9vh; background: var(--ink); animation: bars 500ms ease-out both; }
+	.live::before { top: 0; border-bottom: 2px solid #c9a24b; }
+	.live::after { bottom: 0; border-top: 2px solid #c9a24b; }
+	.live .intro { place-items: end center; padding: 0 1rem clamp(2rem, 11vh, 6rem); }
+	.live .typewriter { max-width: none; min-height: 0; background: var(--ink); color: var(--paper); padding: 0.35em 0.7em; font-size: clamp(1.2rem, 3.2vw, 2.4rem); }
+	.card { position: relative; z-index: 6; max-width: min(34rem, calc(100% - 2.2rem)); padding: 2rem clamp(1rem, 5vw, 2.2rem); background: var(--paper); border: 2px solid var(--ink); box-shadow: 10px 10px 0 rgb(20 20 19 / 0.85); outline: 2px solid #c9a24b; outline-offset: -9px; text-align: center; display: grid; justify-items: center; gap: 0.9rem; animation: card-in 450ms ease-out forwards; }
 	.kicker { color: var(--ink-soft); border-bottom: 1px solid var(--brass); padding-bottom: 0.45rem; }
 	.card h2 { font-size: clamp(2.4rem, 6vw, 4.2rem); font-weight: 450; letter-spacing: -0.01em; }
 	.story { font-size: 1.12rem; color: var(--ink-soft); max-width: 38ch; }
 	.jetons { display: flex; gap: 0.55rem; font-size: 1.15rem; }
 	.sub { font-size: clamp(1.15rem, 2.5vw, 1.5rem); }
 
+	@keyframes bars { from { height: 0; } }
 	@keyframes progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 	@keyframes blink { to { opacity: 0; } }
 	@keyframes intro-vis { 0%, 16% { opacity: 1; } 20%, 100% { opacity: 0; pointer-events: none; } }

@@ -2,8 +2,8 @@
 	"extends": "$app/tsconfig",
 	"compilerOptions": {
 		"strict": true,
-		"paths": { "#lib/*": ["./src/lib/*"], "#mcp/*": ["./ia-qua-demander/src/*"] },
 		"checkJs": false,
+		"paths": { "#lib/*": ["./src/lib/*"], "#mcp/*": ["./ia-qua-demander/src/*"] },
 		"types": [
 			"$app/types",
 			"./worker-configuration.d.ts"

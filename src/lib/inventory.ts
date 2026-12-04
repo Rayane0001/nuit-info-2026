@@ -3,7 +3,7 @@ import { exhibits, plaques, type Exhibit, type Plaque } from '#lib/collection.ts
 /** One object of the scattered collection: a real achievement (with its cartel) or a past Nuit de l'Info (with its plaque). */
 export type Card = { id: string; year: number; title: string } & ({ kind: 'reussite'; exhibit: Exhibit } | { kind: 'nuit'; plaque: Plaque });
 
-export const ROUND = 8;
+export const ROUND = 6;
 /** Time for the ink of one card to drain; a judge who does nothing still sees the round end. */
 export const CARD_MS = 12_000;
 

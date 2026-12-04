@@ -5,6 +5,9 @@
 
 	const TRAILER_KEY = 'bande-annonce';
 	let showTrailer = $state(false);
+	// The trailer is filmed in the real hall as soon as its 3D is drawn: which line is on screen, and whether the set is ready.
+	let beat = $state(0);
+	let live = $state(false);
 
 	function endTrailer() {
 		sessionStorage.setItem(TRAILER_KEY, '1');
@@ -22,5 +25,5 @@
 	onMount(() => (showTrailer = sessionStorage.getItem(TRAILER_KEY) !== '1'));
 </script>
 
-{#if showTrailer}<Trailer onend={endTrailer} />{/if}
-<World behind={showTrailer} onreplay={() => (showTrailer = true)} />
+{#if showTrailer}<Trailer onend={endTrailer} onbeat={(b) => (beat = b)} {live} />{/if}
+<World behind={showTrailer} {beat} onready={() => (live = true)} onreplay={() => (showTrailer = true)} />

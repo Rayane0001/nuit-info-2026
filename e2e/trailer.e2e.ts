@@ -7,6 +7,9 @@ test('first visit shows the trailer, « Passer » closes it onto the museum, rel
 
 	const dialog = page.getByRole('dialog', { name: 'Bande-annonce' });
 	await expect(dialog).toBeVisible();
+	// Once the 3D hall is drawn the trailer is filmed in it: the paper and its drawn corridor step aside.
+	await expect(dialog).toHaveClass(/live/);
+	await expect(dialog.locator('.stage')).toBeHidden();
 	const skip = dialog.getByRole('button', { name: 'Passer' });
 	await expect(skip).toBeFocused();
 

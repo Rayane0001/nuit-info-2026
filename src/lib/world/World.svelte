@@ -15,7 +15,7 @@
 	import type { World } from './world3d.ts';
 	import Souvenirs from './Souvenirs.svelte';
 
-	let { behind, onreplay }: { behind: boolean; onreplay: () => void } = $props();
+	let { behind, beat, onready, onreplay }: { behind: boolean; beat: number; onready: () => void; onreplay: () => void } = $props();
 
 	const visit = new Visit();
 	const VISIT_KEY = 'visite';
@@ -31,6 +31,7 @@
 	let coached = $state(false);
 	let showEnding = $state(false);
 	let zone = $state<Zone>('hall');
+	let eye = $state(false);
 	let lucarne = $state<{ x: number; y: number; w: number; h: number } | null>(null);
 	/** The frame on the wall whose cartel is being read. */
 	let reading = $state<number | null>(null);
@@ -80,7 +81,9 @@
 		});
 	});
 	$effect(() => {
-		world?.setPaused(behind || showEnding);
+		// Behind the trailer the hall is its film set: the camera plays the shot of the line on screen.
+		world?.film(behind && !reduced ? beat : null);
+		world?.setPaused((behind && reduced) || showEnding);
 	});
 
 	function use(r: NonNullable<Reach>) {
@@ -134,10 +137,12 @@
 					on: {
 						reach: (r) => (here = r),
 						glance: (b) => (lucarne = b),
+						view: () => world?.eye((eye = !eye)),
 						use,
 						zone: (z) => ((zone = z), z === 'couloir' && visit.inventoryDone && (jump(), visit.crossLine()))
 					}
 				});
+				onready();
 			});
 		} else ((webgl = 'absent'), (registre = true));
 
@@ -211,7 +216,7 @@
 			id="commencer"
 			bind:this={canvas}
 			tabindex="0"
-			aria-label="Le musée en 3D. Z, Q, S, D pour marcher, flèches gauche et droite ou glisser pour tourner la vue, E pour agir, ou touchez un endroit pour y aller. Tout se joue aussi au clavier avec le bouton « Version texte »."
+			aria-label="Le musée en 3D. Z, Q, S, D pour marcher, flèches gauche et droite ou glisser pour tourner la vue, E pour agir, V pour voir par les yeux du visiteur, ou touchez un endroit pour y aller. Tout se joue aussi au clavier avec le bouton « Version texte »."
 		></canvas>
 	{:else}
 		<p class="veille">Votre appareil n'affiche pas le musée en 3D : tout se joue ici, en version texte.</p>
@@ -228,6 +233,7 @@
 			<button class="label-btn" aria-pressed={visit.frozen} onclick={() => (visit.frozen = !visit.frozen)}>Figer <span class="long">le temps</span></button>
 		{/if}
 		{#if visit.phase === 'fin' && !showEnding}<button class="label-btn accent" onclick={() => (showEnding = true)}>Billet</button>{/if}
+		{#if world}<button class="label-btn" aria-pressed={eye} title="Voir par les yeux du visiteur (V)" onclick={() => world?.eye((eye = !eye))}>Vue</button>{/if}
 		<button class="label-btn" aria-pressed={sound.on} onclick={() => sound.toggle()}>Son</button>
 		<button class="label-btn" aria-expanded={registre} aria-controls="tiroir" onclick={() => (registre = !registre)}>Version texte</button>
 	</div>
@@ -283,7 +289,7 @@
 				{#if world}
 					<p class="mono touches">
 						{#if tactile}Joystick pour marcher · glissez pour tourner la vue
-						{:else}<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> marcher · <kbd>←</kbd><kbd>→</kbd> ou glisser : tourner la vue · <kbd>E</kbd> poser{/if}
+						{:else}<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> marcher · <kbd>←</kbd><kbd>→</kbd> ou glisser : tourner la vue · <kbd>E</kbd> poser · <kbd>V</kbd> voir par ses yeux{/if}
 					</p>
 				{/if}
 				<button class="label-btn accent" onclick={() => (briefed = true)}>Compris, lancer le chrono{#if !tactile} <kbd>Entrée</kbd>{/if}</button>
@@ -366,6 +372,8 @@
 	.outils .label-btn:not(.accent, :hover, [aria-pressed='true']) { background: var(--paper); }
 	.marks { background: var(--paper); border: 2px solid var(--ink); padding: 0 0.6rem; }
 	.objet {
+		/* A gilt fillet inside the ink edge: the panel is a cartel of this gallery. */
+		box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 6px #c9a24b;
 		position: absolute; z-index: 2; top: 0.7rem; left: clamp(0.6rem, 2.5vw, 1.25rem);
 		width: min(23rem, calc(100% - 1.2rem));
 		background: var(--paper); border: 2px solid var(--ink); padding: 0.7rem 0.9rem;
