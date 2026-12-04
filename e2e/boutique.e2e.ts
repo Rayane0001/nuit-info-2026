@@ -17,7 +17,7 @@ for (const slug of slugs) {
 		await page.getByText('Pourquoi cette mise en page ?').click();
 		await expect(page.getByText(/→ fiche (d’atelier|de vestiaire)/)).toBeVisible();
 		await page.getByLabel('Je débute').check();
-		await expect(page.getByText(/^(Reformulé par une IA|Extrait de la fiche)/)).toBeVisible();
+		await expect(page.getByText(/^(Reformulé par une IA|Texte repris tel quel de la fiche)/)).toBeVisible();
 		await page.getByRole('button', { name: 'Lecture simple' }).click();
 		await expect(page.getByRole('button', { name: 'Lecture simple' })).toHaveAttribute('aria-pressed', 'true');
 		noErrors();

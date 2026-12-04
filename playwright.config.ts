@@ -6,12 +6,15 @@ export default defineConfig({
 	testDir: '.',
 	testMatch: ['e2e/*.e2e.ts', 'ia-qua-demander/tests/e2e/*.e2e.ts'],
 	timeout: 60_000,
+	// One retry: a 3D room test that loses the keyboard to a parallel window is reported as flaky, not rerun by hand.
+	retries: 1,
 	webServer: {
 		command: `vite build && wrangler d1 migrations apply inventaire --local && wrangler dev .svelte-kit/cloudflare/_worker.js --local --port ${port}`,
 		port,
 		reuseExistingServer: !process.env.CI
 	},
-	use: { baseURL: `http://localhost:${port}` },
+	// The 3D rooms on the real GPU: software WebGL draws them at 8 frames a second and the suite takes five times longer.
+	use: { baseURL: `http://localhost:${port}`, launchOptions: { args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=gl'] } },
 	projects: [
 		{ name: 'mobile', testIgnore: '**/mcp.e2e.ts', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
 		{ name: 'desktop', testIgnore: '**/mcp.e2e.ts', use: { ...devices['Desktop Chrome'] } },

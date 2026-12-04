@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api } from '#lib/api.ts';
 	import { bluff } from '#lib/collection.ts';
+	import { passport } from '#lib/passport.svelte.ts';
 	import { PASTILLE_KEY, bluffRate, deal, wins, type Call, type Round } from '#lib/bluff.ts';
 
 	const ROUNDS = 3;
@@ -30,6 +31,7 @@
 
 	$effect(() => {
 		if (won) localStorage.setItem(PASTILLE_KEY, '1');
+		if (over) passport.stamp('hasards');
 	});
 
 	function play(call: Call) {
@@ -60,6 +62,7 @@
 	<p class="mono kicker"><a href="/">← Retour au couloir</a> · Collection insolite · Salle des hasards heureux</p>
 	<h1>Hasard ou bluff ?</h1>
 	<p class="intro">L'IA obscure qui vous a projeté en 2046 tient la table. Elle tire une découverte réelle, 2006 — 2026, et jure qu'elle est née d'un accident. Parfois, elle dit vrai.</p>
+	<p><a href="/casino">Entrer dans la salle en 3D →</a> · <a href="/hasards/dates">Seconde table : « Faites vos dates », la roulette du musée →</a></p>
 
 	<p class="mono status" aria-live="polite">
 		Main {Math.min(rounds.length + (last ? 0 : 1), ROUNDS)} / {ROUNDS} · Vos jetons

@@ -18,17 +18,33 @@ test('Récolement: result, rule, replay on a copy, decision written to an intact
 
 	await page.goto('/recolement', { waitUntil: 'networkidle' });
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText("D'où vient ce chiffre ?");
-	await expect(page.getByText(/à vérifier$/).first()).toBeVisible();
-	await expect(page.getByText(/^part = mises sur ce souvenir ÷ total des mises = \d+ ÷ \d+ =/)).toBeVisible();
+	await expect(page.getByText(/^jetons posés sur ce souvenir ÷ jetons posés en tout = \d+ ÷ \d+ =/)).toBeVisible();
 
-	await page.getByRole('button', { name: 'Rejouer un double comptage' }).click();
+	await expect(page.getByRole('link', { name: '← Retour au musée' }).first()).toBeInViewport();
+	await page.getByRole('button', { name: "Lancer l'enquête" }).click();
+	await expect(page.getByText('Un jeton a été compté deux fois. Lequel ?')).toBeVisible();
+
+	const suspectButtons = page.getByRole('button', { name: /^Ligne \d+ :/ });
+	await expect(suspectButtons.first()).toBeVisible();
+	const count = await suspectButtons.count();
+	const bySignature = new Map<string, number[]>();
+	for (let i = 0; i < count; i++) {
+		const name = (await suspectButtons.nth(i).getAttribute('aria-label')) ?? '';
+		const afterColon = name.slice(name.indexOf(':') + 1).trim();
+		bySignature.set(afterColon, [...(bySignature.get(afterColon) ?? []), i]);
+	}
+	const copies = [...bySignature.values()].find((indices) => indices.length === 2);
+	expect(copies).toBeDefined();
+	await suspectButtons.nth(copies![0]).click();
+	await expect(page.getByText(/^Doublon trouvé en \d+ s, 0 fausse piste\.$/)).toBeVisible();
+
 	const compare = page.getByRole('region', { name: /Comparaison avant et après/ });
 	await expect(compare.getByRole('columnheader', { name: 'Après correction' })).toBeVisible();
 
-	await page.getByLabel('Motif constaté').selectOption('double-clic');
-	await page.getByRole('button', { name: 'Laisser à vérifier' }).click();
-	await expect(page.getByRole('status')).toContainText('Laissée à vérifier');
-	await expect(page.getByText(/^Journal intègre : \d+ écritures? chaînées?/)).toBeVisible();
+	await page.getByLabel("D'où vient-il, selon vous ?").selectOption('double-clic');
+	await page.getByRole('button', { name: 'Je ne suis pas sûr : à revérifier' }).click();
+	await expect(page.getByRole('main').getByRole('status')).toContainText('À revérifier');
+	await expect(page.getByText(/^Journal intact : \d+ décisions?, aucune modifiée après coup/)).toBeVisible();
 	noErrors();
 });
 

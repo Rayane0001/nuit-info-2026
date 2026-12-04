@@ -31,3 +31,6 @@ docs/*.pdf
 test-results
 playwright-report
 vite.config.ts.timestamp-*
+
+# Throwaway local scripts (screenshots, debugging)
+*.tmp.mjs

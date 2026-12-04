@@ -4,15 +4,15 @@ export const MOTIFS = ['doublon-reseau', 'double-clic', 'test-equipe', 'autre-a-
 export type Motif = (typeof MOTIFS)[number];
 
 export const MOTIF_LABELS: Record<Motif, string> = {
-	'doublon-reseau': 'Doublon réseau (renvoi automatique)',
-	'double-clic': 'Double clic du visiteur',
-	'test-equipe': 'Mise de test de l’équipe',
-	'autre-a-instruire': 'Autre anomalie à instruire'
+	'doublon-reseau': 'Le réseau a envoyé le jeton deux fois',
+	'double-clic': 'Le visiteur a cliqué deux fois',
+	'test-equipe': 'Un essai de l’équipe du musée',
+	'autre-a-instruire': 'Autre cause, à chercher'
 };
 
 export const DECISION_LABELS: Record<JournalEntry['decision'], string> = {
-	acceptee: 'Correction acceptée',
-	a_verifier: 'Laissée à vérifier'
+	acceptee: 'Doublon retiré',
+	a_verifier: 'À revérifier'
 };
 
 export type StoredJournalEntry = JournalEntry & { id: number; created_at: number };
@@ -65,4 +65,28 @@ export function replayDoubleCount(mises: Mise[], memoryIds: string[]): ReplayRes
 			corrige: corrige.lines[memory]
 		}));
 	return { mise, miseRef: `${mise.ticket}:${mise.jeton}`, avant, double, corrige, moved };
+}
+
+function shuffle<T>(items: T[], random: () => number): T[] {
+	const out = [...items];
+	for (let i = out.length - 1; i > 0; i--) {
+		const j = Math.floor(random() * (i + 1));
+		[out[i], out[j]] = [out[j], out[i]];
+	}
+	return out;
+}
+
+/** n ledger rows containing the target mise twice at random positions, never duplicating any other row. */
+export function suspects(mises: Mise[], miseRef: string, n = 8, random = Math.random): Mise[] {
+	if (n < 2) throw new Error(`suspects requires n >= 2, got ${n}`);
+	const unique = dedupe(mises);
+	const target = unique.find((m) => `${m.ticket}:${m.jeton}` === miseRef);
+	if (!target) throw new Error(`Unknown mise_ref: ${miseRef}`);
+	const others = shuffle(
+		unique.filter((m) => `${m.ticket}:${m.jeton}` !== miseRef),
+		random
+	)
+		.slice(0, n - 2)
+		.map((m) => ({ ...m }));
+	return shuffle([{ ...target }, { ...target }, ...others], random);
 }

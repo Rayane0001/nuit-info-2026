@@ -3,6 +3,7 @@
 	"compilerOptions": {
 		"strict": true,
 		"paths": { "#lib/*": ["./src/lib/*"], "#mcp/*": ["./ia-qua-demander/src/*"] },
+		"checkJs": false,
 		"types": [
 			"$app/types",
 			"./worker-configuration.d.ts"
