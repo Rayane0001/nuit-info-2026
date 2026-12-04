@@ -31,7 +31,7 @@ describe('the museum floor plan', () => {
 		const l = layout({ lineOpen: true });
 		expect(reach(gapX(3, 4), GAP_Z + 0.3, l)).toEqual({ kind: 'gap', gap: 3 });
 		expect(reach(gapX(2, 4), GAP_Z + 0.3, l)).toBeNull();
-		expect(reach(-HALL_X + 0.6, 0, l)).toEqual({ kind: 'door', id: 'recolement' });
+		for (const d of DOORS) expect(reach(-HALL_X + 0.6, d.z, l)).toEqual({ kind: 'door', id: d.id });
 		expect(reach(memoryX(0), -1.2, l)).toEqual({ kind: 'memory', id: 'a' });
 		expect(reach(memoryX(1), 1.2, l)).toBeNull();
 	});

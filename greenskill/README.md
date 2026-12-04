@@ -9,7 +9,7 @@ of the repository.
 
 ## National result first (measured)
 
-On the national app, `gs scan src` flags `src/lib/server/db.ts:55`
+Historical analysis of commit `e5e31e3` (3 Dec 2026): on the national app, `gs scan src` flags `src/lib/server/db.ts:55`
 (`sql.unbounded-select`: `GET /api/registre` reads every *mise* to show 10) → Claude triages it
 *real* → fix proposed as a patch → at 10 000 visits the response drops from **2 951 132 to 7 577
 bytes** (server 41.5 → 0.37 ms), app tests **36/36**. The patch
@@ -18,9 +18,23 @@ in isolation** (a `git archive` copy under `/tmp`); applying it to `src/` is a d
 team that owns the museum code, **deliberately not taken in this branch**. Evidence:
 [`docs/evidence/national/README.md`](docs/evidence/national/README.md).
 
-One live command, from the repository root, no LLM, < 0.1 s:
-`node greenskill/skill/scripts/gs.mjs scan src` → 7 findings on baseline commit `e5e31e3` (including `db.ts:55`; on final `main`, with the 3D museum & casino added, `db.ts` is line 68 alongside Three.js scene checks). Then the
-controlled demos (C# string concat `improved`, Python `trade-off`, C `-O2` `no-gain`):
+Reproduce it, from the repository root, no LLM, < 0.2 s per scan (the scanner was added after
+`e5e31e3`, so the repository's current scanner is run inside an export of that commit):
+
+```sh
+R=$PWD; rm -rf /tmp/gs-e5e31e3; mkdir -p /tmp/gs-e5e31e3
+git archive e5e31e3 | tar -x -C /tmp/gs-e5e31e3
+(cd /tmp/gs-e5e31e3 && node "$R/greenskill/skill/scripts/gs.mjs" scan src)   # historical: 7 findings, incl. db.ts:55
+(cd /tmp/gs-e5e31e3 && git apply --check "$R/greenskill/docs/evidence/national/01-registre-lectures-bornees.patch")   # patch applies
+node greenskill/skill/scripts/gs.mjs scan src   # current main: 43 findings at a61b66d (4 Dec 2026)
+```
+
+The current count changes as the museum evolves: at `a61b66d` the 43 are untriaged static
+candidates (27 `js.gpu-in-render-loop` from the new 3D code, rated high severity but medium
+confidence), the patch no longer applies there, and the targeted unbounded read is still present
+at `db.ts:68`. Details: [reproducibility](docs/evidence/national/README.md#reproductibilité-4-déc-2026).
+The `[rule/xxx]` suffix of the text output is the *confidence*, not the severity (`--json` gives both).
+Then the controlled demos (C# string concat `improved`, Python `trade-off`, C `-O2` `no-gain`):
 [`docs/README.md`](docs/README.md#scénario-de-démo--2-min).
 
 French jury documents: [`docs/README.md`](docs/README.md) (usage guide),

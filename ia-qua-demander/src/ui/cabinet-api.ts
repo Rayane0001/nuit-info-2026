@@ -19,7 +19,10 @@ export type Proposition = {
 
 export type EtatCabinet = {
 	billet: string;
-	startedAt: Instant;
+	/** null until the AI's first MCP call starts the memory clock. */
+	startedAt: Instant | null;
+	/** Visit expiry (2 h after creation). */
+	expiresAt: Instant;
 	now: Instant;
 	souvenirs: { id: string; inv: string; title: string; year: number; statut: StatutSouvenir }[];
 	jetons: { places: { jeton: number; souvenir: string }[]; libres: number[] };
@@ -40,6 +43,8 @@ const STATUS_FR: Record<number, string> = {
 	429: 'Trop de demandes : patientez une minute.'
 };
 
+const TIMEOUT_MS = 10_000;
+
 export class CabinetError extends Error {
 	constructor(
 		readonly status: number,
@@ -50,7 +55,10 @@ export class CabinetError extends Error {
 }
 
 async function call<T>(url: string, init?: RequestInit): Promise<T | null> {
-	const res = await fetch(url, { cache: 'no-store', ...init });
+	// A request that never settles would freeze polling; time out loudly and let the next poll retry.
+	const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS), ...init }).catch((e: Error) => {
+		throw new CabinetError(0, e.name === 'TimeoutError' ? 'Le musée ne répond pas (délai dépassé).' : `Musée injoignable : ${e.message}`);
+	});
 	if (res.status === 204) return null;
 	const data = (await res.json().catch(() => null)) as { message?: string } | null;
 	if (!res.ok) throw new CabinetError(res.status, data?.message ?? STATUS_FR[res.status] ?? `Erreur ${res.status}.`);

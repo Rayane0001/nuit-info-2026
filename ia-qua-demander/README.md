@@ -24,8 +24,8 @@ ia-qua-demander/
 ├── src/server/    museum.ts (outils, ressource, prompt) · collection.ts (schémas, cartel non fiable) · transport.ts (/mcp)
 ├── src/security/  cabinet.ts (visite, cookie propriétaire) · proposals.ts (propositions, approbation atomique) · http.ts (Origin, taille, comparaison à temps constant)
 ├── src/ui/        Cabinet, Billet, Visite, Propositions, Registre, Pourquoi (.svelte) · cabinet-api.ts
-├── tests/unit/    cabinet.test.ts (19 tests) · http.test.ts (2, liste blanche d'hôtes) · d1.ts (D1 sur node:sqlite avec les vraies migrations)
-├── tests/e2e/     mcp.e2e.ts (6) · cabinet.e2e.ts (mobile + bureau)
+├── tests/unit/    cabinet.test.ts (21 tests) · http.test.ts (2, liste blanche d'hôtes) · d1.ts (D1 sur node:sqlite avec les vraies migrations)
+├── tests/e2e/     mcp.e2e.ts (8) · cabinet.e2e.ts et porte.e2e.ts (mobile + bureau)
 ├── demos/         client-scripte.mjs (client scripté, pas une IA)
 └── docs/          ARCHITECTURE · SECURITY · RAPPORT · DEMO · evidence/
 ```
@@ -45,7 +45,7 @@ Adaptateurs minces hors du dossier, chacun nécessaire :
 
 ## Prérequis
 
-Node 22 ou plus récent (vérifié avec Node 26). Installez les dépendances à la racine du dépôt. Ce dossier n'a aucune dépendance propre : son `package.json` ne contient que des scripts qui délèguent à la racine.
+Node **22.17 ou plus récent, en version paire** (22, 24, 26) : `@sveltejs/kit` 3.4.1 exige `>=22.17` et `vitest` 5.1.2 `^22.12.0 || ^24.0.0 || >=26.0.0` (champs `engines` des dépendances installées). Vérifié : Node 26.13 (poste) et Node 22.23.5 (conteneur `node:22.23.5`, voir Tests). Installez les dépendances à la racine du dépôt. Ce dossier n'a aucune dépendance propre : son `package.json` ne contient que des scripts qui délèguent à la racine.
 
 ## Installer et lancer en local
 
@@ -101,14 +101,20 @@ Aucun outil MCP n'approuve, et `/api/mises` refuse les billets IA. Le modèle de
 
 ## Tests
 
-Tests exécutés le 4 décembre 2026 vers 03:22, après la dernière fusion, tous hors ligne :
+Tests exécutés le 4 décembre 2026 vers 05:55 sur le commit `522bb34`, l'un après l'autre et hors ligne. Playwright a tourné avec `--workers=1 --retries=0`.
 
 | Commande | Résultat |
 |---|---|
-| `npx vitest --run` | 55/55 tests (9 fichiers), dont 19 dans `tests/unit/cabinet.test.ts` et 2 dans `tests/unit/http.test.ts` |
-| `npx svelte-check --tsconfig ./tsconfig.json` | 0 erreur, 0 avertissement (à lancer avant le build : sinon il analyse aussi la sortie générée dans `.svelte-kit/output`) |
-| `PLAYWRIGHT_PORT=4231 npx playwright test` | 28/28 : parcours mobile et bureau, Cabinet, 6 tests MCP. Le test d'inondation passe en dernier. |
+| `npx svelte-kit sync && npx svelte-check --tsconfig ./tsconfig.json` | 0 erreur, 0 avertissement. Lancez-le avant le build, sinon il analyse aussi la sortie générée dans `.svelte-kit/output`. |
+| `npx vitest --run` | 139/139 tests (22 fichiers, tout le dépôt), dont 21 dans `tests/unit/cabinet.test.ts` et 2 dans `tests/unit/http.test.ts`. |
+| `npx vite build` | OK |
+| `PLAYWRIGHT_PORT=4231 npx playwright test ia-qua-demander/tests/e2e/cabinet.e2e.ts --project=desktop --project=mobile` | 2/2 |
+| `… ia-qua-demander/tests/e2e/mcp.e2e.ts --project=mcp-attacks --no-deps` | 8/8 |
+| `… ia-qua-demander/tests/e2e/porte.e2e.ts` (bureau et mobile) | 2/2 |
+| `PLAYWRIGHT_PORT=4231 npx playwright test` (suite complète) | Voir ci-dessous. |
 | `cd greenskill && npm test` | 118 + 9 |
+
+Résultat de la suite complète : 53 réussis et 1 échec intermittent. L'échec est la roulette mobile de `e2e/casino.e2e.ts`, une salle 3D du musée. Relancé seul avec la même commande, ce test réussit sur ce commit comme sur `main` (a61b66d). Les 8 tests MCP n'ont pas tourné dans cette exécution, car ils attendent que les projets mobile et bureau réussissent ; ils réussissent seuls (8/8, ci-dessus).
 
 Deux contraintes pour les relances :
 
@@ -124,14 +130,27 @@ Le déploiement se fait uniquement depuis `main`, en quatre étapes :
 1. Lancez `wrangler d1 create inventaire` et reportez le `database_id` dans `wrangler.jsonc`.
 2. Appliquez les migrations distantes : `npx wrangler d1 migrations apply inventaire --remote`. La migration `0002_cabinet.sql` en fait partie.
 3. Vérifiez les liaisons de limites de débit `RL_BILLETS` (30/60 s) et `RL_MISES` (90/60 s), déjà déclarées.
-4. **Obligatoire** : mettez le nom d'hôte public exact dans `vars.ALLOWED_HOSTS` (plusieurs noms séparés par des virgules ; c'est la protection contre le DNS rebinding). Vérifiez ensuite qu'un `POST /mcp` en ligne ne répond pas 403.
+4. **Obligatoire** : mettez le nom d'hôte public exact dans `vars.ALLOWED_HOSTS`. C'est la protection contre le DNS rebinding.
+   - Mettez le nom d'hôte seul, sans `https://`, sans port et sans chemin. Séparez plusieurs noms par des virgules.
+   - Avec `workers_dev: true`, l'hôte est `inventaire-avant-oubli.<sous-domaine de votre compte>.workers.dev` : recopiez exactement l'URL affichée par `npx wrangler deploy`.
+   - Pour un domaine personnalisé, ajoutez aussi son nom.
+   - Pour une fois, sans modifier le fichier : `npx wrangler deploy --var ALLOWED_HOSTS:<nom-d-hote>`.
+   - Vérifiez ensuite qu'un `POST /mcp` en ligne ne répond pas 403 « Hôte refusé ».
 
 Le cookie propriétaire est `Secure` par défaut en HTTPS.
+
+## Dépendances
+
+`npm audit` signale 5 alertes hautes, toutes dues à `ws` (GHSA-37g9-w4hg-h9qr) dans les outils de développement `wrangler` et `miniflare`. `npm audit --omit=dev` n'en signale aucune. Le détail est dans `docs/SECURITY.md`.
 
 ## Limites
 
 - **Pas d'OAuth** : l'autorisation est optionnelle dans la spécification MCP. La voie de production, avec `@cloudflare/workers-oauth-provider`, est décrite dans `docs/SECURITY.md`.
 - **Billet au porteur** : valable 2 h, il permet de proposer mais jamais d'approuver.
+- **« Humain » = voie visiteur** : le registre classe les mises par route d'arrivée. La voie visiteur publique est scriptable ; un billet du Cabinet ne peut pas l'emprunter.
 - **Pas de preuve de présence humaine** : l'approbation prouve la possession du cookie du Cabinet. Un agent qui ouvre lui-même sa propre visite en HTTP peut approuver ses propres propositions (comme n'importe quel visiteur), jamais celles d'une autre visite. Feuille de route : OAuth 2.1 et WebAuthn (`docs/SECURITY.md`).
-- **Limites de débit** : comptées par IP et par emplacement Cloudflare. Un jury qui partage une même IP partage aussi les limites.
+- **Limites de débit** : elles sont comptées par IP et par emplacement Cloudflare, et partagées par toutes les visites de cette IP.
+  - Les limites par minute sont de 90 lectures du Cabinet, 90 appels MCP, 30 propositions, 30 décisions et 30 ouvertures de visite.
+  - Un onglet du Cabinet interroge le serveur toutes les 2 s, soit 30 requêtes par minute. Trois onglets derrière une même IP (NAT d'une salle de jury) atteignent donc la limite et reçoivent des 429.
+  - Évolution prévue : compter par IP et par billet.
 - **Activité visible dans le Cabinet** : seuls les appels qui portent un billet y apparaissent. `lire_cartel` n'en prend pas.

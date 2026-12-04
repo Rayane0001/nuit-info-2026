@@ -5,7 +5,7 @@ Skill Claude Code qui **détecte**, **corrige** et **mesure** le code gaspilleur
 gardé que si un banc avant/après, protégé par une vérification d'équivalence, prouve un gain
 et que les tests restent verts.
 
-> **Sur le projet national, mesuré :** le scan signale `src/lib/server/db.ts:55` (lecture de
+> **Sur le projet national, mesuré (commit `e5e31e3`) :** le scan signale `src/lib/server/db.ts:55` (lecture de
 > toutes les mises pour en afficher 10) → Claude le trie *réel* → correctif proposé en patch →
 > réponse de `GET /api/registre` à 10 000 visites : **2 951 132 → 7 577 octets**, serveur
 > 41,5 → 0,37 ms, tests de l'appli **36/36**. Patch mesuré et testé isolément ; l'appliquer à
@@ -83,9 +83,11 @@ fier au temps mur.
    tableau « Mesure » — 100, 1 000 puis 10 000 visites, octets et lignes lues avant/après,
    équivalence de ce qu'affiche la page vérifiée à chaque essai.
 2. **Une commande en direct (10 s)**, depuis la racine du dépôt :
-   `node greenskill/skill/scripts/gs.mjs scan src` → 7 signalements dont
-   `db.ts:55 [sql.unbounded-select/high]`, en < 0,1 s, sans LLM. Le tri des 7 est au §4 du
-   [rapport](rapport.md).
+   `node greenskill/skill/scripts/gs.mjs scan src`, en < 0,2 s, sans LLM. Sur le commit historique
+   `e5e31e3` → 7 signalements dont `db.ts:55 [sql.unbounded-select/high]` (suffixe = confiance) ;
+   le tri des 7 est au §4 du [rapport](rapport.md). Sur `main` (`a61b66d`, 4 déc.) → 43 candidats
+   non triés ; commandes exactes pour les deux :
+   [Reproductibilité](evidence/national/README.md#reproductibilité-4-déc-2026).
 3. **Les démos (1 min)** :
    - `cs-string-concat` : l'exemple du sujet (concaténation C# en boucle → `StringBuilder`),
      CPU médian 390 → 20 ms, *p* = 6,7·10⁻⁷, verdict `improved` ;

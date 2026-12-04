@@ -11,7 +11,7 @@
 	<h2 id="reg-title">L'effet sur le registre partagé</h2>
 	<p class="lead">Une mise approuvée entre au même registre que celles des visiteurs, marquée « IA ».</p>
 	<p class="mono totals">
-		{registre.total} mise{registre.total > 1 ? 's' : ''} au registre · humains {registre.total - ia} · IA {ia}
+		{registre.total} mise{registre.total > 1 ? 's' : ''} au registre · visiteurs {registre.total - ia} · IA {ia}
 	</p>
 	<ul>
 		{#each memories as m (m.id)}
@@ -20,7 +20,7 @@
 				<li class:mine={mine.includes(m.id)}>
 					<p class="row">
 						<span>{m.title}{#if mine.includes(m.id)}<span class="mono tag"> · misé par votre IA</span>{/if}</span>
-						<span class="mono">{l.count - l.ia} humain{l.count - l.ia > 1 ? 's' : ''} · {l.ia} IA · {formatShare(l.share)}</span>
+						<span class="mono">{l.count - l.ia} visiteur{l.count - l.ia > 1 ? 's' : ''} · {l.ia} IA · {formatShare(l.share)}</span>
 					</p>
 					<span class="bar" aria-hidden="true">
 						<span class="h" style="--w: {registre.total ? ((l.count - l.ia) / registre.total) * 100 : 0}%"></span><span
@@ -32,7 +32,7 @@
 			{/if}
 		{/each}
 	</ul>
-	<p class="mono muted legend"><span class="key h"></span> humains <span class="key i"></span> IA</p>
+	<p class="mono muted legend"><span class="key h"></span> visiteurs (voie publique du musée) <span class="key i"></span> IA (approuvées dans un Cabinet)</p>
 	<a href="/recolement">D'où vient ce chiffre ?</a>
 </section>
 

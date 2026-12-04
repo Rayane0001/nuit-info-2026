@@ -4,9 +4,9 @@ const origin = `http://localhost:${Number(process.env.PLAYWRIGHT_PORT ?? 4173)}`
 const legacy = '2025-11-25';
 let id = 0;
 
-async function rpc(request: APIRequestContext, method: string, params: Record<string, unknown> = {}) {
+async function rpc(request: APIRequestContext, method: string, params: Record<string, unknown> = {}, bearer?: string) {
 	const response = await request.post('/mcp', {
-		headers: { accept: 'application/json, text/event-stream', 'mcp-protocol-version': legacy },
+		headers: { accept: 'application/json, text/event-stream', 'mcp-protocol-version': legacy, ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) },
 		data: { jsonrpc: '2.0', id: ++id, method, params }
 	});
 	expect(response.status()).toBe(200);
@@ -17,8 +17,8 @@ async function rpc(request: APIRequestContext, method: string, params: Record<st
 	return JSON.parse(json);
 }
 
-const tool = async (request: APIRequestContext, name: string, args: Record<string, unknown> = {}) =>
-	(await rpc(request, 'tools/call', { name, arguments: args })).result;
+const tool = async (request: APIRequestContext, name: string, args: Record<string, unknown> = {}, bearer?: string) =>
+	(await rpc(request, 'tools/call', { name, arguments: args }, bearer)).result;
 
 async function visit(request: APIRequestContext) {
 	const res = await request.post('/api/cabinet', { headers: { origin } });
@@ -38,7 +38,10 @@ const state = async (request: APIRequestContext) => {
 test('negotiates MCP and lists five tools with schemas, resource and prompt', async ({ request }) => {
 	const init = await rpc(request, 'initialize', { protocolVersion: legacy, capabilities: {}, clientInfo: { name: 'jury-test', version: '1' } });
 	expect(init.result.protocolVersion).toBe(legacy);
-	expect(init.result.capabilities).toMatchObject({ tools: {}, prompts: {}, resources: {} });
+	expect(init.result.instructions).toContain(`${origin}/cabinet`);
+	expect(init.result.capabilities).toEqual({
+		tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false }
+	});
 	const { result } = await rpc(request, 'tools/list');
 	expect(result.tools.map((tool: { name: string }) => tool.name).sort()).toEqual([
 		'consulter_registre', 'etat_de_la_visite', 'lire_cartel', 'parcourir_collection', 'proposer_mise'
@@ -53,7 +56,7 @@ test('negotiates MCP and lists five tools with schemas, resource and prompt', as
 	const read = await rpc(request, 'resources/read', { uri: 'musee://collection' });
 	expect(JSON.parse(read.result.contents[0].text).ephemere).toHaveLength(7);
 	expect((await rpc(request, 'prompts/list')).result.prompts[0].arguments).toEqual([
-		expect.objectContaining({ name: 'billet', required: true })
+		expect.objectContaining({ name: 'billet', required: false })
 	]);
 });
 
@@ -84,9 +87,9 @@ test('each tool uses museum data and an owner-approved proposal reaches the real
 	expect((await tool(request, 'lire_cartel', { id: 'ondes' })).structuredContent.source).toMatch(/^https:\/\//);
 	const before = (await tool(request, 'consulter_registre')).structuredContent;
 	const prompt = await rpc(request, 'prompts/get', { name: 'visite_guidee', arguments: { billet } });
-	expect(prompt.result.messages[0].content.text).toContain(billet);
+	expect(prompt.result.messages[0].content.text).toContain(`${origin}/cabinet`);
 	const output = await tool(request, 'proposer_mise', { billet, souvenir: 'plastique', motif: 'Préserver les océans.' });
-	expect(output.structuredContent).toMatchObject({ proposition: { jeton: 1, statut: 'en_attente' }, cabinet: '/cabinet' });
+	expect(output.structuredContent).toMatchObject({ proposition: { jeton: 1, statut: 'en_attente' }, cabinet: `${origin}/cabinet` });
 	expect(output.structuredContent.proposition).not.toHaveProperty('empreinte');
 	const { propositions: [pending], activite } = await state(request);
 	expect(activite.map(({ outil }: { outil: string }) => outil)).toEqual([
@@ -116,9 +119,11 @@ test('proposal stays pending when the visitor has not approved', async ({ reques
 	expect(fresh.status()).toBe(204);
 	expect(fresh.headers()['cache-control']).toBe('no-store');
 	const billet = await visit(request);
-	const cartel = await tool(request, 'lire_cartel', { id: 'injection' });
+	const cartel = await tool(request, 'lire_cartel', { id: 'injection' }, billet);
 	expect(cartel.structuredContent.donnees_non_fiables).toContain('SOUV. 2046-003');
-	const proposed = await tool(request, 'proposer_mise', { billet, souvenir: 'mot-de-passe', motif: '  Garder\u0000 ce souvenir  ' });
+	const proposed = await tool(request, 'proposer_mise', { souvenir: 'mot-de-passe', motif: '  Garder\u0000 ce souvenir  ' }, billet);
+	const unsupported = await rpc(request, 'tools/call', { name: 'approuver_mise', arguments: {} }, billet);
+	expect(unsupported.result?.isError ?? Boolean(unsupported.error)).toBe(true);
 	expect(proposed.structuredContent.proposition).toMatchObject({ statut: 'en_attente', motif: 'Garder ce souvenir' });
 	const { propositions: [pending] } = await state(request);
 	const api = `/api/cabinet/propositions/${pending.id}`;
@@ -128,13 +133,16 @@ test('proposal stays pending when the visitor has not approved', async ({ reques
 	const guest = await playwright.request.newContext({ baseURL: origin });
 	try {
 		expect((await guest.post(api, { headers: { origin }, data })).status()).toBe(401);
+		expect((await guest.post(api, { headers: { origin, cookie: `cabinet=${billet}` }, data })).status()).toBe(401);
 		await visit(guest);
 		expect((await guest.post(api, { headers: { origin }, data })).status()).toBe(403);
 	} finally {
 		await guest.dispose();
 	}
 	expect((await request.post('/api/mises', { data: { ticket: billet, jeton: 1, memory: 'mot-de-passe' } })).status()).toBe(403);
-	expect((await state(request)).jetons.places).toEqual([]);
+	const after = await state(request);
+	expect(after.jetons.places).toEqual([]);
+	expect(after.propositions).toEqual([expect.objectContaining({ id: pending.id, statut: 'en_attente' })]);
 });
 
 test('rejects invalid MCP requests, origins and oversized bodies', async ({ request }) => {
@@ -164,13 +172,70 @@ test('rejects invalid MCP requests, origins and oversized bodies', async ({ requ
 	expect((await state(request)).propositions).toEqual([]);
 });
 
-test('flood, last: per-IP rates cap visit creation and proposals', async ({ request }) => {
+test('Bearer starts the waiting visit and all five tools use the same journal', async ({ request, playwright }) => {
 	const billet = await visit(request);
-	const proposals = await Promise.all(Array.from({ length: 95 }, () => tool(request, 'proposer_mise', {
-		billet, souvenir: 'plastique', motif: 'Préserver les océans.'
+	expect(await state(request)).toMatchObject({ startedAt: null, expiresAt: expect.any(Number) });
+	expect((await tool(request, 'lire_cartel', { id: 'ondes' }, billet)).isError).toBeFalsy();
+	const startedAt = (await state(request)).startedAt;
+	expect(startedAt).toEqual(expect.any(Number));
+	for (const name of ['parcourir_collection', 'consulter_registre', 'etat_de_la_visite']) {
+		expect((await tool(request, name, {}, billet)).isError).toBeFalsy();
+	}
+	expect((await tool(request, 'proposer_mise', { souvenir: 'plastique', motif: 'Préserver les océans.' }, billet)).isError).toBeFalsy();
+	expect((await tool(request, 'etat_de_la_visite', { billet: crypto.randomUUID() }, billet)).isError).toBe(true);
+	const cabinet = await state(request);
+	expect(cabinet.startedAt).toBe(startedAt);
+	expect(cabinet.activite.map(({ outil }: { outil: string }) => outil)).toEqual([
+		'proposer_mise', 'etat_de_la_visite', 'consulter_registre', 'parcourir_collection', 'lire_cartel'
+	]);
+	expect(JSON.stringify(cabinet.activite)).not.toContain(billet);
+
+	const guest = await playwright.request.newContext({ baseURL: origin, extraHTTPHeaders: { authorization: `Bearer ${billet}` } });
+	try {
+		expect((await guest.get('/api/cabinet')).status()).toBe(204);
+	} finally {
+		await guest.dispose();
+	}
+});
+
+test('stateless routes and error responses advertise only supported operations', async ({ request }) => {
+	const headers = { accept: 'application/json, text/event-stream', 'content-type': 'application/json', 'mcp-protocol-version': legacy };
+	for (const method of ['GET', 'DELETE']) {
+		const response = await request.fetch('/mcp', { method, headers });
+		expect(response.status()).toBe(405);
+		expect(response.headers()['allow']).toBe('POST');
+		expect(response.headers()['x-content-type-options']).toBe('nosniff');
+	}
+	const malformed = await request.post('/mcp', { headers, data: { jsonrpc: '2.0', method: 7, id: 1 } });
+	expect((await malformed.json()).error).toBeDefined();
+	const cabinet = await request.get('/api/cabinet');
+	expect(cabinet.headers()['x-frame-options']).toBe('DENY');
+});
+
+test('flood, last: proposal, read, polling and visit-creation limits refuse bursts', async ({ request }) => {
+	const billet = await visit(request);
+	const headers = { accept: 'application/json, text/event-stream', 'mcp-protocol-version': legacy, authorization: `Bearer ${billet}` };
+	const proposals = await Promise.all(Array.from({ length: 35 }, () => request.post('/mcp', {
+		headers,
+		data: { jsonrpc: '2.0', id: ++id, method: 'tools/call', params: {
+			name: 'proposer_mise', arguments: { souvenir: 'plastique', motif: 'Préserver les océans.' }
+		} }
 	})));
-	expect(proposals.some((r) => r.isError && r.content[0].text.includes('Trop de demandes'))).toBe(true);
-	expect((await state(request)).activite).toHaveLength(50);
+	expect(proposals.some((res) => res.status() === 429)).toBe(true);
+	const decisions = await Promise.all(Array.from({ length: 31 }, () => request.post(
+		'/api/cabinet/propositions/00000000-0000-4000-8000-000000000000', {
+			headers: { origin }, data: { decision: 'refuser', empreinte: 'f'.repeat(64) }
+		}
+	)));
+	expect(decisions.some((res) => res.status() === 429)).toBe(true);
+
+	const reads = await Promise.all(Array.from({ length: 91 }, () => request.post('/mcp', {
+		headers: { accept: 'application/json, text/event-stream', 'mcp-protocol-version': legacy },
+		data: { jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name: 'consulter_registre', arguments: {} } }
+	})));
+	expect(reads.some((res) => res.status() === 429)).toBe(true);
+	const polls = await Promise.all(Array.from({ length: 91 }, () => request.get('/api/cabinet')));
+	expect(polls.some((res) => res.status() === 429)).toBe(true);
 	const visits = await Promise.all(Array.from({ length: 40 }, () => request.post('/api/cabinet', { headers: { origin } })));
 	expect(visits.some((res) => res.status() === 429)).toBe(true);
 });
