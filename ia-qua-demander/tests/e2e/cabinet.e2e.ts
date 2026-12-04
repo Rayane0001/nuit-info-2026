@@ -53,22 +53,27 @@ test('Cabinet: the AI proposes over MCP; the human approves from the keyboard, r
 
 	await expect(page.getByText(/^Votre IA est arrivée à/)).toBeVisible();
 
-	// F4: pending decisions are visible without scrolling, in the tab title and in a sticky banner.
-	await expect(page).toHaveTitle(/^\(2\) propositions en attente — /);
-	const bar = page.getByRole('link', { name: /2 propositions en attente/ });
-	await expect(bar).toBeInViewport();
-	const firstApprove = page.getByRole('button', { name: /^Approuver/ }).first();
-	await expect(firstApprove).toBeInViewport();
-	// F10: approving is not visually favoured over refusing.
-	const [ab, rb] = [await firstApprove.boundingBox(), await page.getByRole('button', { name: /^Refuser/ }).first().boundingBox()];
-	expect([ab!.width, ab!.height]).toEqual([rb!.width, rb!.height]);
-
 	// Polled every 2 s; the motif is shown as text, labelled unverified, never as markup.
 	await expect(page.getByRole('status').filter({ hasText: 'Nouvelle proposition' })).toContainText(a.title);
 	await expect(page.getByText('<img src=x onerror=alert(1)>', { exact: false })).toBeVisible();
 	await expect(page.getByText("Message de l'IA, non vérifié").first()).toBeVisible();
 	await expect(page.locator('.motif img')).toHaveCount(0);
 	await expect(page.getByText('proposer_mise', { exact: true }).first()).toBeVisible();
+
+	// F4: pending decisions are visible without scrolling, in the tab title and in a sticky banner.
+	await expect(page).toHaveTitle(/^\(2\) propositions en attente — /);
+	const bar = page.getByRole('link', { name: /2 propositions en attente/ });
+	await expect(bar).toBeInViewport();
+	const firstApprove = page.getByRole('button', { name: /^Approuver/ }).first();
+	// Wherever the visitor scrolled (here: to the billet), the banner brings the decision on screen.
+	await bar.click();
+	await expect(firstApprove).toBeInViewport();
+	// A fresh arrival on the page (new navigation, no restored scroll) sees the pending decision without scrolling.
+	await page.goto('/cabinet', { waitUntil: 'networkidle' });
+	await expect(firstApprove).toBeInViewport();
+	// F10: approving is not visually favoured over refusing.
+	const [ab, rb] = [await firstApprove.boundingBox(), await page.getByRole('button', { name: /^Refuser/ }).first().boundingBox()];
+	expect([ab!.width, ab!.height]).toEqual([rb!.width, rb!.height]);
 
 	const approve = page.getByRole('button', { name: `Approuver la mise sur ${a.title}` });
 	await tabTo(page, approve);

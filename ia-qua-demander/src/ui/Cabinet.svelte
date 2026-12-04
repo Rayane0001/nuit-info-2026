@@ -118,7 +118,7 @@
 	<title>{pendingCount ? `(${pendingCount}) proposition${pendingCount > 1 ? 's' : ''} en attente — ` : ''}Cabinet du Conservateur — Inventaire avant oubli</title>
 </svelte:head>
 
-<main class="cabinet">
+<main class="cabinet" class:open={phase === 'visite'}>
 	{#if pendingCount}
 		<a class="pending-bar mono" href="#props-title"><span class="dot" aria-hidden="true"></span> {pendingLabel} · décider</a>
 	{/if}
@@ -184,14 +184,17 @@
 		gap: 2.5rem;
 	}
 	.hero { border-bottom: 3px solid var(--ink); padding-bottom: 1.4rem; }
-	.hero.compact h1 { font-size: clamp(1.6rem, 4.5vw, 2.6rem); }
+	/* Once a visit is open the decisions matter most: a tighter rhythm keeps them in the first screen. */
+	.cabinet.open { gap: 1.25rem; padding-top: 1.5rem; }
+	.hero.compact { padding-bottom: 0.8rem; }
+	.hero.compact h1 { font-size: clamp(1.6rem, 4vw, 2.3rem); margin: 0.25rem 0 0; }
 	.hero.compact .lead { display: none; }
 	/* Pending decisions stay on screen wherever the visitor has scrolled. */
 	.pending-bar {
 		position: sticky;
 		top: 0;
 		z-index: 2;
-		margin: -3rem calc(-1 * clamp(1rem, 4vw, 3rem)) -1.5rem;
+		margin: -1.5rem calc(-1 * clamp(1rem, 4vw, 3rem)) 0;
 		padding: 0.8rem clamp(1rem, 4vw, 3rem);
 		background: var(--ink);
 		color: var(--paper);
