@@ -300,6 +300,24 @@ Décision du 3 déc., 21 h 25 (Mirac) : on construit la version 6 entière, sans
 
 Coupes, dans l'ordre : les objets à acheter, les actions sur les objets (on garde le bandeau), la première personne (on garde la troisième).
 
+## 15. Liaison avec le musée, couleurs et simplification (3 déc., 23 h 50)
+
+- **Liaison.** La porte « Salle des hasards heureux » de la fin de visite mène à `/casino`. Chaque donne joue pour un souvenir de 2046 nommé (`rachat.ts`) : il est sur la carte d'accueil, dans un cadre au mur de la salle, et, dette réglée, sur le billet du couloir. Un coup joué tamponne le passeport. Une visite terminée est gardée le temps de l'onglet : la porte ramène au billet.
+- **Couleurs.** Toujours les quatre teintes du musée. La salle est éclairée par une lumière de lampe (papier tiré vers le laiton) au lieu d'un bain rouge ; le vermillon redevient l'unique accent (enseignes, ce qui se joue) et se décline en feutre bordeaux sur la piste, le tour de la roue et le tapis d'entrée.
+- **Simplification.** Carte d'accueil : le souvenir en jeu, une phrase, trois touches, un bouton. Une jauge sous la pile. Une seule consigne à la fois, qui disparaît dès la première table trouvée. Un losange de laiton tourne au-dessus de chaque table.
+- **Technique.** Threlte retiré (un pont three.js de 140 lignes, comme la rotonde) ; un matériau par couleur ; miroir du sol à 512 px (384 sur téléphone) ; lissage dans la cible de rendu ; repli par paliers sous 42 images par seconde.
+
+## 16. Version 7 : de vrais jeux, joués sans interface (4 déc., 0 h 30)
+
+Retour de Mirac après essai : les tables détournées étaient trop expliquées et pas comprises (la roulette des dates surtout). Demande : des jeux comme dans la réalité, plus dynamiques, jouables directement, une règle courte avec un exemple, un blackjack contre une IA, un boss final, l'argent qu'on voit monter.
+
+- **Jeux.** Roulette européenne 0 à 36 ; machine à sous trois rouleaux (7, BAR, cloche, citron, cerise) ; course de quatre animaux à leur vraie robe et à cotes ; blackjack (banque qui tire sur 17 souple, blackjack ×2,5, doubler). Tous les tirages viennent de la donne numérotée : `?donne=3` rejoue à la carte près.
+- **But.** 100 jetons au départ, 500 ouvrent le guichet du Gardien ; duel de blackjack en deux manches gagnantes ; gagné, le souvenir du musée est racheté ; perdu, 200 jetons.
+- **Jeu direct.** Plus de panneau : une ligne d'état, une barre de boutons avec leur touche, `Espace` rejoue. Règles en fenêtre : une phrase, trois lignes, un exemple ; ouvertes seules la première fois, puis `R`.
+- **Ce qui rend le gain fort, sans tricher.** Attente (bille qui ralentit, troisième rouleau retenu quand deux symboles sont identiques), compteur qui grimpe en cliquetant, trois paliers (gagné, gros gain ×5, jackpot ×20), série, pile de jetons sur la table, confettis. Écarté volontairement : la perte déguisée en gain (fêter un retour inférieur à la mise), que la recherche sur les machines à sous décrit comme trompeuse ; le quasi-gain n'est jamais plus fréquent que le hasard et s'écrit « Perdu ».
+- **Détournement gardé.** L'enjeu est un souvenir du musée et non de l'argent ; le casino affiche ce que la maison garde (roulette 2,7 %, machine 4 %, course 4 à 12 %, blackjack conseillé environ 1,2 % mesuré sur 400 000 mains simulées avec le moteur du jeu) ; les tables détournées `/hasards/dates` et `/hasards` restent liées depuis la carte d'accueil.
+- **Limites connues.** Le conseil du blackjack est une table de décision (stratégie de base, sans partage ni abandon), pas un modèle de langage. Le modèle en direct ne joue plus dans la salle 3D, seulement à `/hasards/dates`.
+
 ## Sources consultées (3 déc. 2026)
 
 - [Timeline, présentation du jeu (Université de Tulsa)](https://utulsa.edu/news/timeline-board-game/) et [mécanique de Timeline (Programming Historian)](https://programminghistorian.org/en/lessons/designing-a-timeline-tabletop-simulator)
@@ -308,3 +326,4 @@ Coupes, dans l'ordre : les objets à acheter, les actions sur les objets (on gar
 - [Roulette (Britannica)](https://www.britannica.com/topic/roulette-gambling-game)
 - [Tarifs Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/), [Svelte : éléments web](https://svelte.dev/docs/custom-elements-api), [Playwright : tests d'accessibilité](https://playwright.dev/docs/accessibility-testing)
 - Version 6 : [jeux de Gamble With Your Friends (Destructoid)](https://www.destructoid.com/all-casino-games-in-gamble-with-your-friends-and-how-to-win/), [objets (Destructoid)](https://www.destructoid.com/all-items-in-gamble-with-your-friends-and-what-they-do/), [guide du débutant (games.gg)](https://games.gg/gamble-with-your-friends/guides/gamble-with-your-friends-beginners-guide/), [PointerLockControls (three.js)](https://threejs.org/docs/pages/PointerLockControls.html), [robot CC0 des exemples three.js](https://threejs.org/examples/models/gltf/RobotExpressive/), [contrôleur de personnage Rapier](https://rapier.rs/docs/user_guides/templates/character_controller/), [touches physiques `event.code` (MDN)](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code), [WASD sur le web (Bramus)](https://bram.us/2022/03/31/wasd-controls-on-the-web)
+- Version 7 : [pertes déguisées en gains et quasi-gains, étude (Journal of Gambling Studies)](https://link.springer.com/article/10.1007/s10899-017-9688-0), [la mise en scène de la récompense, des arcades à Balatro (PSU)](https://www.psu.com/news/why-winning-feels-so-good-reward-design-from-arcades-to-balatro/), [Gamble With Your Friends, guide du débutant (games.gg)](https://games.gg/gamble-with-your-friends/guides/gamble-with-your-friends-beginners-guide/), [stratégie de base du blackjack (Wikipédia)](https://en.wikipedia.org/wiki/Blackjack#Basic_strategy)

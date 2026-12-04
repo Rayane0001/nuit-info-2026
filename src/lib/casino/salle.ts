@@ -1,29 +1,40 @@
 import * as THREE from 'three';
-import { POCKETS } from '#lib/roulette.ts';
+import type { Carte } from './blackjack.ts';
+import { createCartes } from './cartes.ts';
 import type { Ordre } from './commande.ts';
 import { BRASS, NEON, PAPER, decor, glow, inked, matte } from './decor.ts';
-import { SPOTS, collide, near, route, step, type Hit, type Lieu, type Part, type Spot, type Vue } from './plan.ts';
-import { createAmbiance } from './ambiance.ts';
+import { HALF, SPOTS, collide, near, route, step, type Hit, type Lieu, type Part, type Spot, type Vue } from './plan.ts';
+import { ORDER } from './roue.ts';
+import { createAmbiance, type Cartel } from './ambiance.ts';
 import { createTables } from './tables.ts';
 import { createVues } from './vues.ts';
 
 export type { Spot } from './plan.ts';
 
 const CHIPS = 120;
+/** Jetons one chip of the pile stands for. */
+const UNIT = 5;
 const FLYING = 24;
 const CONFETTI = 70;
 const WALK = 4.4;
 const { clamp } = THREE.MathUtils;
 const turnTo = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
 
-export type SalleOptions = { reduced: boolean; onchip: (value: number) => void; onnear: (lieu: Lieu | null) => void };
+export type SalleOptions = {
+	reduced: boolean;
+	/** A phone or a tablet: smaller textures, the same room. */
+	light: boolean;
+	/** Something in the room makes a noise: a jeton lands, a reel locks. */
+	onson: (kind: 'jeton' | 'arret') => void; onnear: (lieu: Lieu | null) => void;
+};
 
 /** The room and everyone in it: the visitor's pawn, the AI and its tray of jetons, the three tables, the cameras. */
-export function createSalle({ reduced, onchip, onnear }: SalleOptions) {
+export function createSalle({ reduced, light, onson, onnear }: SalleOptions) {
 	const set = decor();
 	const root = set.root;
-	const tables = createTables(set, reduced);
-	const ambiance = createAmbiance(set, reduced);
+	const tables = createTables(set, reduced, () => onson('arret'));
+	const cartes = createCartes(reduced);
+	const ambiance = createAmbiance(set, reduced, light);
 	const vues = createVues(reduced);
 	let time = 0;
 
@@ -86,7 +97,10 @@ export function createSalle({ reduced, onchip, onnear }: SalleOptions) {
 	bank.position.set(-4.2, 0, 4.2);
 	let held = 0;
 	let pop = 0;
-	const showBank = () => (chips.count = Math.max(0, Math.min(CHIPS, Math.round(held))));
+	/** The pile shrinks to stand on a table. */
+	let small = 1;
+	const spotOfPile = new THREE.Vector3();
+	const showBank = () => (chips.count = Math.max(0, Math.min(CHIPS, Math.round(held / UNIT))));
 
 	const flying = Array.from({ length: FLYING }, () => {
 		const mesh = new THREE.Mesh(chipGeometry, glow(BRASS, 1.25));
@@ -171,24 +185,24 @@ export function createSalle({ reduced, onchip, onnear }: SalleOptions) {
 	}
 
 	const tableTop = () => new THREE.Vector3(...SPOTS[spot].top);
-	const bankTop = () => bank.position.clone().setY(0.2 + Math.min(10, held / 12) * 0.056);
+	const bankTop = () => bank.position.clone().setY(0.2 + Math.min(10, held / UNIT / 12) * 0.056);
 
-	/** Jetons fly from the table to the pile; the pile and the counter grow as each one lands. */
+	/** Jetons fly from the table to the pile, which grows as each one lands. */
 	function pay(amount: number): Promise<void> {
-		const count = Math.min(FLYING, amount);
+		const count = Math.min(FLYING, Math.ceil(amount / UNIT));
 		const value = amount / Math.max(1, count);
 		return fly(count, tableTop, bankTop, () => {
 			held += value;
 			pop = 1;
 			showBank();
-			onchip(value);
+			onson('jeton');
 		});
 	}
 
 	function stake(amount: number): Promise<void> {
 		held -= amount;
 		showBank();
-		return fly(Math.min(6, amount), bankTop, tableTop, () => {});
+		return fly(Math.min(6, Math.ceil(amount / UNIT)), bankTop, tableTop, () => {});
 	}
 
 	function setBank(amount: number) {
@@ -217,13 +231,13 @@ export function createSalle({ reduced, onchip, onnear }: SalleOptions) {
 	/** What is under the pointer: which table, and which of its parts (a pocket, the lever, a reel, a runner). */
 	function pick(x: number, y: number): Hit | null {
 		ray.setFromCamera(new THREE.Vector2(x, y), vues.camera);
-		const zones: [Lieu, THREE.Object3D][] = [['roulette', set.roulette.g], ['machine', set.machine.g], ['course', set.course.g], ['porte', set.door]];
+		const zones: [Lieu, THREE.Object3D][] = [['roulette', set.roulette.g], ['machine', set.machine.g], ['course', set.course.g], ['blackjack', set.blackjack.g], ['coffre', ambiance.desk], ['porte', set.door]];
 		const first = zones.map(([lieu, g]) => ({ lieu, hit: ray.intersectObject(g, true)[0] })).filter((zone) => zone.hit).sort((a, b) => a.hit.distance - b.hit.distance)[0];
 		if (!first) return null;
 		let o: THREE.Object3D | null = first.hit.object;
 		while (o && !o.userData.part) o = o.parent;
 		const data = o?.userData as { part: Part['kind']; n?: number } | undefined;
-		const part = !data ? null : data.part === 'case' ? { kind: data.part, year: POCKETS[first.hit.instanceId!] } : ({ kind: data.part, n: data.n } as Part);
+		const part = !data ? null : data.part === 'case' ? { kind: data.part, n: ORDER[first.hit.instanceId!] } : ({ kind: data.part, n: data.n } as Part);
 		return { lieu: first.lieu, part };
 	}
 
@@ -293,24 +307,30 @@ export function createSalle({ reduced, onchip, onnear }: SalleOptions) {
 		// The orb trails the visitor and looks at the table; the pile slides along under it.
 		const follow = 1 - Math.exp(-dt * 3.5);
 		const [fx, fz] = [Math.sin(who.yaw), Math.cos(who.yaw)];
-		const side = spot === 'course' ? 0.85 : -0.85;
+		const side = spot === 'course' || spot === 'blackjack' ? 0.85 : -0.85;
 		// Seen from above it stays beside the pawn. In first or third person it floats ahead on the right while walking, and waits beside the table once there.
 		const seat = vue !== 'ensemble' && SPOTS[spot].seat;
-		const [ax, az] = collide(who.x + fx * 2.7 - fz * 1.4, who.z + fz * 2.7 + fx * 1.4);
+		// On an upright phone the field of view is narrow: the orb keeps closer to the middle, and further off.
+		const [ahead, right] = (vues.camera as THREE.PerspectiveCamera).aspect < 1 ? [3.6, 0.8] : [2.7, 1.4];
+		const [ax, az] = collide(who.x + fx * ahead - fz * right, who.z + fz * ahead + fx * right);
 		const [ox, oy, oz] = seat ? seat.orb : vue === 'ensemble' ? [who.x + side, 1.7, who.z - side] : [ax, 1.45, az];
-		orb.position.x += (clamp(ox, -5, 5) - orb.position.x) * follow;
-		orb.position.z += (clamp(oz, -5, 5) - orb.position.z) * follow;
+		// Walking, the orb keeps off the walls; at a table its place was chosen by hand.
+		const wall = seat ? HALF : 5;
+		orb.position.x += (clamp(ox, -wall, wall) - orb.position.x) * follow;
+		orb.position.z += (clamp(oz, -wall, wall) - orb.position.z) * follow;
 		orb.position.y = oy + Math.sin(time * 1.8) * 0.08 * calm;
 		gaze.lerp(atTable ? new THREE.Vector3(...SPOTS[spot].top) : new THREE.Vector3(who.x, 1, who.z), follow);
 		orb.lookAt(gaze);
 		orb.scale.setScalar(1 + (talking ? Math.sin(time * 9) * 0.05 * calm : 0));
-		bank.position.x = orb.position.x;
-		bank.position.z = orb.position.z;
+		const pile = seat ? seat.pile : undefined;
+		small += ((pile && pile[1] > 0.5 ? 0.4 : 1) - small) * follow;
+		bank.position.lerp(spotOfPile.set(...(pile ?? [orb.position.x, 0, orb.position.z])), pile || small < 0.98 ? follow : 1);
 		pop = Math.max(0, pop - dt * 5);
-		bank.scale.setScalar(1 + pop * 0.08);
+		bank.scale.setScalar(small * (1 + pop * 0.08));
 
 		tables.update(dt, spot, shake);
-		ambiance.update(dt);
+		ambiance.update(dt, atTable);
+		cartes.update(dt);
 
 		// Jetons in flight.
 		for (const f of flying) {
@@ -371,6 +391,8 @@ export function createSalle({ reduced, onchip, onnear }: SalleOptions) {
 		update,
 		setVue,
 		economy: ambiance.economy,
+		/** The memory this deal plays for, in its frame on the wall. */
+		souvenir: (cartel: Cartel, paid: boolean) => ambiance.frame(cartel, paid),
 		goTo,
 		leave,
 		/** The touch stick: right and forward, each from −1 to 1. */
@@ -379,6 +401,14 @@ export function createSalle({ reduced, onchip, onnear }: SalleOptions) {
 		pull: tables.pull,
 		race: tables.race,
 		lineUp: tables.lineUp,
+		/** The hands on the table the visitor sits at: the blackjack table, or the Gardien's desk. */
+		cards(joueur: Carte[], banque: Carte[], cachee: boolean) {
+			if (spot === 'coffre') cartes.place(ambiance.counter, 0.85);
+			else cartes.place(set.blackjack.mat, 1.25);
+			cartes.show(joueur, banque, cachee);
+		},
+		/** The desk opens once the visitor can pay: the grille lifts and the Gardien shows itself. */
+		guichet: ambiance.guichet,
 		pay,
 		stake,
 		setBank,
