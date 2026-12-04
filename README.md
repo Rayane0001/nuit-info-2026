@@ -2,7 +2,7 @@
 
 > Le musée des réussites de l'Humanité, 2006 → 2046. Vos souvenirs du futur s'effacent : vous avez trois jetons pour en sauver.
 
-**▶ Site en ligne : https://inventaire-avant-oubli.rousseau-rayane.workers.dev** (production, déployée depuis `main` uniquement)
+**▶ Site en ligne : https://inventaire-avant-oubli.nuit-info-2026.workers.dev** (production, déployée depuis `main` uniquement)
 
 - **Dépôt :** https://github.com/Rayane0001/nuit-info-2026
 - **Licence :** GNU GPL-3.0 — voir [LICENSE](./LICENSE)
@@ -14,11 +14,11 @@ Un seul site, un seul musée, six entrées pour le jury. Chaque défi partenaire
 
 | Vous jugez | Ouvrez | Ce que vous y voyez |
 |---|---|---|
-| Sujet national | [`/`](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/) | La bande-annonce, puis le musée en 3D où l'on marche : six objets à poser à leur date, la ligne du 3 décembre 2026, le couloir de 2046 qui s'efface |
-| CGI · All in sur l'expérience utilisateur | [`/casino?donne=3`](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/casino?donne=3) | La Salle des hasards heureux : quatre jeux de casino en 3D, une IA de table, le Gardien du musée à battre |
-| Cyberg · IA qu'à demander | [`/cabinet`](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/cabinet) et l'endpoint `/mcp` | Votre IA visite le musée par MCP et propose des mises, vous approuvez |
-| BGH · Data Detective | [`/recolement`](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/recolement) | Une enquête en trois étapes sur un chiffre du registre |
-| Decathlon Digital · Description Produit Caméléon | [`/boutique`](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/boutique) | Deux fiches produits qui se métamorphosent depuis leur JSON, et l'import de n'importe quel JSON Decathlon |
+| Sujet national | [`/`](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/) | La bande-annonce, puis le musée en 3D où l'on marche : six objets à poser à leur date, la ligne du 3 décembre 2026, le couloir de 2046 qui s'efface |
+| CGI · All in sur l'expérience utilisateur | [`/casino?donne=3`](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/casino?donne=3) | La Salle des hasards heureux : quatre jeux de casino en 3D, une IA de table, le Gardien du musée à battre |
+| Cyberg · IA qu'à demander | [`/cabinet`](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/cabinet) et l'endpoint `/mcp` | Votre IA visite le musée par MCP et propose des mises, vous approuvez |
+| BGH · Data Detective | [`/recolement`](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/recolement) | Une enquête en trois étapes sur un chiffre du registre |
+| Decathlon Digital · Description Produit Caméléon | [`/boutique`](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/boutique) | Deux fiches produits qui se métamorphosent depuis leur JSON, et l'import de n'importe quel JSON Decathlon |
 | Salvia · GreenSkill | [`greenskill/`](greenskill/README.md) (dans ce dépôt) | Le skill Claude `/greenskill-analyser`, son mode d'emploi et son rapport de mesures |
 
 Dans le musée, ces salles sont les quatre portes du mur ouest du hall (Casino, Enquête, Boutique, Cabinet) ; on les retrouve en fin de visite et dans la « Version texte ».
@@ -76,16 +76,16 @@ Le skill Claude Code `/greenskill-analyser` détecte, corrige et **mesure** le c
 
 Le serveur MCP du musée est le site lui-même : même Worker, même collection, même registre. Une IA visite, lit les cartels et **propose** des mises ; elle ne peut pas les valider.
 
-1. Dans le hall 3D, poussez la porte « Cabinet du Conservateur » (ou ouvrez [`/cabinet`](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/cabinet)), puis « Ouvrir une visite pour mon IA ».
+1. Dans le hall 3D, poussez la porte « Cabinet du Conservateur » (ou ouvrez [`/cabinet`](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/cabinet)), puis « Ouvrir une visite pour mon IA ».
 2. Collez dans un terminal la commande que le Cabinet affiche, avec votre billet :
 
 ```bash
-claude mcp add --transport http musee https://inventaire-avant-oubli.rousseau-rayane.workers.dev/mcp --header "Authorization: Bearer <billet>"
+claude mcp add --transport http musee https://inventaire-avant-oubli.nuit-info-2026.workers.dev/mcp --header "Authorization: Bearer <billet>"
 ```
 
 3. Demandez à l'assistant : « Fais-moi visiter le musée et propose-moi un souvenir à sauver. » Le journal du Cabinet se remplit en direct, puis une proposition arrive : « Approuver » ou « Refuser ». Une mise approuvée apparaît « par une IA » dans le registre public.
 
-Sans accès à une IA, un client scripté joue le même scénario : `node ia-qua-demander/demos/client-scripte.mjs --url https://inventaire-avant-oubli.rousseau-rayane.workers.dev --billet <billet>`.
+Sans accès à une IA, un client scripté joue le même scénario : `node ia-qua-demander/demos/client-scripte.mjs --url https://inventaire-avant-oubli.nuit-info-2026.workers.dev --billet <billet>`.
 
 - **Surface MCP :** HTTP streamable sans état sur `/mcp` ; cinq outils (`parcourir_collection`, `lire_cartel`, `etat_de_la_visite`, `consulter_registre`, `proposer_mise`), la ressource `musee://collection`, le prompt `visite_guidee`.
 - **Sécurité :** le billet permet de lire et de proposer ; seule la possession du cookie du Cabinet permet d'approuver (possession, pas preuve de présence humaine). Empreinte de l'action, usage unique, expiration, liste blanche d'hôtes, contrôle d'Origin, limites de débit, entrées strictes. Un cartel piégé (« Injection de prompt ») est servi à l'IA comme une donnée : même si elle obéit, elle n'obtient qu'une proposition en attente.
@@ -94,7 +94,7 @@ Sans accès à une IA, un client scripté joue le même scénario : `node ia-qua
 
 ### BGH · Data Detective
 
-[`/recolement`](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/recolement), « D'où vient ce chiffre ? » : le visiteur audite un résultat du musée, la part du souvenir en tête du registre.
+[`/recolement`](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/recolement), « D'où vient ce chiffre ? » : le visiteur audite un résultat du musée, la part du souvenir en tête du registre.
 
 1. **Le chiffre.** « Le résultat audité » et « Comment il est calculé » : les données sources et la règle, avec « Voir les jetons, un par un ».
 2. **L'enquête.** « Trouvez la mise comptée deux fois » : un double comptage est rejoué sur une copie, avec l'avant et l'après.
@@ -104,7 +104,7 @@ Les règles sont dans `src/lib/recolement.ts` et `src/lib/ledger.ts`, testées.
 
 ### Decathlon Digital · Description Produit Caméléon
 
-[`/boutique`](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/boutique), « S'équiper pour 2046 » : la même page devient une fiche d'atelier sombre pour le [vélo gravel](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/boutique/velo-gravel) et une fiche de vestiaire claire pour les [chaussettes](https://inventaire-avant-oubli.rousseau-rayane.workers.dev/boutique/chaussettes), calculée depuis le seul JSON du produit.
+[`/boutique`](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/boutique), « S'équiper pour 2046 » : la même page devient une fiche d'atelier sombre pour le [vélo gravel](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/boutique/velo-gravel) et une fiche de vestiaire claire pour les [chaussettes](https://inventaire-avant-oubli.nuit-info-2026.workers.dev/boutique/chaussettes), calculée depuis le seul JSON du produit.
 
 - « Pourquoi cette mise en page ? » liste les modules affichés, ceux écartés, et le champ du JSON qui a décidé.
 - Trois niveaux de pratique (« Je débute », « Je pratique », « Je maîtrise ») changent la densité technique et le résumé « En bref, pour vous » (Workers AI, refusé s'il contient un chiffre absent du JSON, repli étiqueté).
@@ -193,7 +193,7 @@ La carte détaillée du code est dans [HANDOFF.md](HANDOFF.md), le concept verro
 
 ## Endpoints publics
 
-Tous sous https://inventaire-avant-oubli.rousseau-rayane.workers.dev.
+Tous sous https://inventaire-avant-oubli.nuit-info-2026.workers.dev.
 
 | Chemin | Usage |
 |---|---|
