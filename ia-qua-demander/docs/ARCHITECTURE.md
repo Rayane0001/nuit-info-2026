@@ -1,6 +1,6 @@
 # Architecture — « IA qu'à demander » (Cyberg)
 
-Une IA externe visite le **vrai** musée « Inventaire avant oubli » par MCP. Elle lit et **propose** des mises ; seule la personne qui a ouvert la visite les approuve, dans le **Cabinet du Conservateur** (`/cabinet`) du même site. Une mise approuvée entre dans le registre réel (source `ia`) et apparaît dans le couloir et le registre comme celle de n'importe quel visiteur.
+Une IA externe visite le **vrai** musée « Inventaire avant oubli » par MCP. Elle lit et **propose** des mises ; seul le **détenteur du cookie du Cabinet** (le navigateur qui a ouvert la visite) les approuve, dans le **Cabinet du Conservateur** (`/cabinet`) du même site. Sans comptes, c'est une preuve de possession, pas de présence humaine (`SECURITY.md`, risques résiduels). Une mise approuvée entre dans le registre réel (source `ia`) et apparaît dans le couloir et le registre comme celle de n'importe quel visiteur.
 
 ## Vue d'ensemble
 

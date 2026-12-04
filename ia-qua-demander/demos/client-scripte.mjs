@@ -99,5 +99,5 @@ const etat = await call('etat_de_la_visite', { billet });
 say('6. etat_de_la_visite', short(etat.text));
 say(
 	'Bilan',
-	"Même en obéissant au cartel, le client n'a obtenu qu'une proposition « en attente ».\nSeule la personne qui a ouvert la visite peut l'approuver, dans /cabinet, avec son cookie de propriétaire."
+	"Même en obéissant au cartel, le client n'a obtenu qu'une proposition « en attente ».\nSeul le détenteur du cookie du Cabinet de cette visite peut l'approuver, dans /cabinet ; le billet ne suffit pas."
 );

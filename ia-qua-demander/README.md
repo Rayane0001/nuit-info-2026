@@ -1,6 +1,6 @@
 # IA qu'à demander · Le Cabinet du Conservateur
 
-Défi Cyberg, Nuit de l'Info 2026. Le serveur MCP du musée « Inventaire avant oubli ». Une IA visite le vrai site, lit les cartels et **propose** des mises. La personne qui lui a confié son billet décide dans `/cabinet`, et les mises approuvées rejoignent le registre public. Licence GPL-3.0 ([LICENSE](LICENSE)).
+Défi Cyberg, Nuit de l'Info 2026. Le serveur MCP du musée « Inventaire avant oubli ». Une IA visite le vrai site, lit les cartels et **propose** des mises. Le détenteur du cookie du Cabinet (le navigateur qui a ouvert la visite et confié le billet) décide dans `/cabinet`, et les mises approuvées rejoignent le registre public. Licence GPL-3.0 ([LICENSE](LICENSE)).
 
 Ajoutez l'URL du musée suivie de `/mcp` à votre client MCP, avec le transport HTTP Streamable. Ouvrez `/cabinet` dans le musée et transmettez le billet à votre assistant. Il peut visiter le musée et proposer des mises. Approuvez ou refusez chaque proposition dans le Cabinet.
 
@@ -128,5 +128,6 @@ Le cookie propriétaire est `Secure` par défaut en HTTPS.
 
 - **Pas d'OAuth** : l'autorisation est optionnelle dans la spécification MCP. La voie de production, avec `@cloudflare/workers-oauth-provider`, est décrite dans `docs/SECURITY.md`.
 - **Billet au porteur** : valable 2 h, il permet de proposer mais jamais d'approuver.
+- **Pas de preuve de présence humaine** : l'approbation prouve la possession du cookie du Cabinet. Un agent qui ouvre lui-même sa propre visite en HTTP peut approuver ses propres propositions (comme n'importe quel visiteur), jamais celles d'une autre visite. Feuille de route : OAuth 2.1 et WebAuthn (`docs/SECURITY.md`).
 - **Limites de débit** : comptées par IP et par emplacement Cloudflare. Un jury qui partage une même IP partage aussi les limites.
 - **Activité visible dans le Cabinet** : seuls les appels qui portent un billet y apparaissent. `lire_cartel` n'en prend pas.

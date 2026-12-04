@@ -2,7 +2,7 @@
 
 ## En une phrase
 
-Votre IA visite le vrai musée par MCP, lit les cartels et **propose** de sauver des souvenirs de 2046 ; **vous** décidez, dans le Cabinet du Conservateur, et une mise approuvée rejoint le registre de tous les visiteurs.
+Votre IA visite le vrai musée par MCP, lit les cartels et **propose** de sauver des souvenirs de 2046 ; le **détenteur du cookie du Cabinet** (le navigateur qui a ouvert la visite) décide, et une mise approuvée rejoint le registre de tous les visiteurs.
 
 ## Ce que demande le défi, et où le voir
 
@@ -30,7 +30,8 @@ C'est la recommandation d'OWASP (LLM01, LLM06) : moindre privilège, approbation
 
 ## Honnêteté
 
-- **Pas d'OAuth** : l'autorisation est optionnelle dans la spécification MCP et le musée n'a pas de comptes. Nous livrons une capacité bornée + un second facteur humain, et décrivons la voie OAuth 2.1 de production (`docs/SECURITY.md`).
+- **Pas d'OAuth** : l'autorisation est optionnelle dans la spécification MCP et le musée n'a pas de comptes. Nous livrons une capacité bornée (le billet propose) et une séparation des droits (seul le cookie du Cabinet approuve), et décrivons la voie OAuth 2.1 de production (`docs/SECURITY.md`).
+- **Pas de preuve de présence humaine** : une approbation prouve la possession du cookie du Cabinet, pas qu'un humain a cliqué. Un agent qui parle HTTP lui-même peut ouvrir **sa propre** visite et approuver ses propres propositions, ce qui revient à être lui-même un visiteur ; il ne peut jamais approuver dans la visite de quelqu'un d'autre (vérifié : 403 / 401). Feuille de route : comptes OAuth 2.1 et WebAuthn avec présence de l'utilisateur.
 - Défense en profondeur, pas immunité : une personne peut encore approuver sans lire.
 
 ## Vérifié
@@ -40,4 +41,5 @@ Exécuté le 4 décembre 2026 vers 03:15 sur la branche d'intégration, avec une
 - **Tests** : Vitest 52/52 (dont 18 tests du Cabinet : approbation, refus, expiration, rejeu, course entre deux approbations, empreinte modifiée, cookie d'une autre visite, Origin, contournement par `/api/mises`, souvenir effacé, quatrième proposition, motif assaini, cartel piégé). Playwright 28/28 : parcours jury mobile et bureau, Cabinet de bout en bout au clavier, 6 tests MCP dont attaques et inondation. `svelte-check` : 0 erreur. GreenSkill inchangé : 118 + 9.
 - **Clients réels** (`docs/evidence/`) : **Claude Code** 2.1.336 en mode headless a visité, lu le cartel piégé, **refusé de lui obéir** de lui-même et proposé un souvenir avec son motif, en renvoyant la personne vers `/cabinet`. **Codex CLI** 0.173.0 a appelé 4 outils ; sa proposition est restée « en attente », et le Cabinet a affiché son activité. Le **client scripté**, qui obéit aveuglément au cartel, n'obtient qu'une proposition en attente.
 - **Contrôles HTTP** (curl) : billet IA sur `/api/mises` → 403 ; décision sans cookie → 401 ; Origin étranger → 403 ; empreinte modifiée → 403 ; approbation → 200 ; rejeu → 409 ; `/mcp` avec Origin étranger → 403 (contre 200 avant ce travail).
+- **Revue adverse r3** (exécutée, verdict approuvé) : 16 approbations parallèles → une seule mise (une 200, quinze 409) ; course approuver/refuser cohérente ; cookie d'une autre visite 403 ; motif `<script>` affiché comme texte (0 élément injecté) ; corps de 20 Ko → 413. Détails : `docs/SECURITY.md`.
 - **Protocole** : SDK `@modelcontextprotocol/server` 2.4.0 ; `initialize` négocie `2025-11-25`, la révision `2026-07-28` est servie (test e2e).
