@@ -1,7 +1,7 @@
 # HANDOFF
 
 ## Live URLs
-- **Production:** https://inventaire-avant-oubli.nuit-info-2026.workers.dev (D1 `inventaire` `00965edf-49a2-4ab0-9e0b-413c574fed3c`, `ALLOWED_HOSTS` set)
+- **Production:** https://musee.nuit-info-2026.workers.dev (D1 `inventaire` `00965edf-49a2-4ab0-9e0b-413c574fed3c`, `ALLOWED_HOSTS` set)
 - **Repository:** https://github.com/Rayane0001/nuit-info-2026
 
 ## Current State

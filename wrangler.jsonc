@@ -1,6 +1,6 @@
 {
 	"$schema": "./node_modules/wrangler/config-schema.json",
-	"name": "inventaire-avant-oubli",
+	"name": "musee",
 	"compatibility_date": "2026-12-03",
 	"compatibility_flags": ["nodejs_als"],
 	"main": ".svelte-kit/cloudflare/_worker.js",
@@ -9,7 +9,7 @@
 	"preview_urls": true,
 	// Ajouter les noms d’hôtes publics exacts, séparés par des virgules, avant le déploiement.
 	// Sans configuration, le Cabinet et MCP acceptent localhost et 127.0.0.1.
-	"vars": { "ALLOWED_HOSTS": "inventaire-avant-oubli.nuit-info-2026.workers.dev" },
+	"vars": { "ALLOWED_HOSTS": "musee.nuit-info-2026.workers.dev,inventaire-avant-oubli.nuit-info-2026.workers.dev" },
 	// database_id is replaced by `wrangler d1 create inventaire` output before the first deploy
 	"d1_databases": [
 		{ "binding": "DB", "database_name": "inventaire", "database_id": "00965edf-49a2-4ab0-9e0b-413c574fed3c", "migrations_dir": "migrations" }
