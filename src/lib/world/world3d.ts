@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createCommande } from '#lib/casino/commande.ts';
 import { FRAME_UNITS, GHOST_UNITS, HAND_UNITS, drawFrame, drawGhost, drawHand } from '#lib/gallery-textures.ts';
 import { BRASS, INK, PAPER, VERMILION, block, createDecor, inked, matte } from './decor.ts';
+import { SHOTS } from './film.ts';
 import { beacon, createBurst, createGuide } from './guide.ts';
 import { CORRIDOR_END, DOORS, GAP_Z, HALL_X, HALL_Z, SPAWN, frameX, gapX, inCorridorZone, memoryX, memoryZ, move, reach, route, standFor, zoneOf, type Layout, type Reach, type Zone } from './plan.ts';
 import { pool } from './ornements.ts';
@@ -287,6 +288,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 
 	// The opening shot: the whole hall from high above the entrance, then down behind the visitor.
 	let intro = opts.reduced ? 0 : 1;
+	// The trailer's shot being filmed, and how many seconds into it.
+	let shot: { i: number; t: number } | null = null;
 	let heading = 0, facing = 0, offer: number | null = null, deep = 0, raf = 0, paused = false, warm = false, last = performance.now();
 	const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
 	function frame(now: number) {
@@ -300,10 +303,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		if (slow > 40 && ratio > 0.75) (renderer.setPixelRatio((ratio -= 0.25)), resize(), (slow = 0));
 		warm = true;
 		const o = commande.read();
-		const up = o.forward + stick.y, side = o.strafe + stick.x;
+		// While the trailer is being filmed nobody walks or turns the view.
+		const up = shot ? 0 : o.forward + stick.y, side = shot ? 0 : o.strafe + stick.x;
 		const push = Math.hypot(up, side);
 		// The visitor turns the view: a dragged mouse or finger (the shared commande only reports drags), or ← →. « Forward » is always up the screen.
-		const turn = o.lookX + o.turn * 1.9 * dt;
+		const turn = shot ? 0 : o.lookX + o.turn * 1.9 * dt;
 		heading -= turn;
 		// Entering the doors' side or the corridor offers its natural view, but only while no key is held: the ground never turns under a stride. Turning the view by hand declines the offer.
 		const nowFacing = inCorridorZone(who.x) ? -1 : who.x < -HALL_X + (facing === 1 ? 6.5 : 4.5) ? 1 : 0;
@@ -355,10 +359,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		// …and in the corridor it keeps near the axis, so no easel stands between it and the visitor.
 		const inCorridor = inCorridorZone(who.x), wide = 0.9;
 		// 2046 fades to blank paper: the fewer memories are left, the nearer the white comes down the corridor.
-		const haze = opts.reduced ? 1 : Math.min(1, dt * 2), alive = layout.memories.filter((m) => m.alive).length;
-		fog.far = lerp(fog.far, inCorridor ? 10 + alive * 4 : 34, haze);
-		fog.near = fog.far * (inCorridor ? 0.4 : 0.65);
-		fog.color.lerp(inCorridor ? paperTint : inkTint, haze);
+		const film = shot && SHOTS[shot.i], white = film ? Boolean(film.white) : inCorridor;
+		const haze = opts.reduced || film ? 1 : Math.min(1, dt * 2), alive = layout.memories.filter((m) => m.alive).length;
+		fog.far = lerp(fog.far, film ? (film.white ?? 34) : inCorridor ? 10 + alive * 4 : 34, haze);
+		fog.near = fog.far * (white ? 0.4 : 0.65);
+		fog.color.lerp(white ? paperTint : inkTint, haze);
 		tmp.set(
 			clamp(who.x - cx * back, -HALL_X + 0.35, inCorridor ? CORRIDOR_END - 0.35 : HALL_X - 0.35),
 			high,
@@ -366,8 +371,22 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		);
 		const ease = opts.reduced ? 1 : Math.min(1, dt * (intro > 0 ? 1.4 : 4));
 		intro = Math.max(0, intro - dt / 2.5);
-		camPos.lerp(tmp, ease);
-		camLook.lerp(tmp.set(who.x + cx * 2.2, 1.3, who.z + cz * 2.2), ease);
+		if (film) {
+			const k = Math.min(1, (shot!.t += dt) / film.s), lost = state?.memories[3];
+			camPos.set(...film.from[0]).lerp(tmp.set(...film.to[0]), k);
+			camLook.set(...film.from[1]).lerp(tmp.set(...film.to[1]), k);
+			// One memory is un-drawn for the camera; its ink comes back when the film ends (the empty key has it drawn again).
+			if (lost && film.erase && shot!.t >= film.erase && shot!.t - dt < film.erase) {
+				const e = memories.get(lost.id)!;
+				fade.fire(e.g.position.x, 1.8, e.g.position.z, false);
+				drawMemory(e.tex.image as HTMLCanvasElement, { ...lost, alive: false });
+				e.tex.needsUpdate = true;
+				e.key = '';
+			}
+		} else {
+			camPos.lerp(tmp, ease);
+			camLook.lerp(tmp.set(who.x + cx * 2.2, 1.3, who.z + cz * 2.2), ease);
+		}
 		camera.position.copy(camPos);
 		// A wrong frame jolts the picture as it hits the wall.
 		if ((shake = Math.max(0, shake - dt * 3)) > 0) camera.position.y += Math.sin(now / 18) * 0.09 * shake;
@@ -435,6 +454,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { reduced: boolean;
 		walkToPoint: (x: number, z: number) => walkTo(x, z),
 		respawn: () => (([who.x, who.z] = SPAWN), (legs = []), (useOnArrival = null)),
 		setPaused: (p: boolean) => ((paused = p), (last = performance.now())),
+		/** Films shot `i` of the trailer; `null` hands the camera back, which then comes down behind the visitor. */
+		film(i: number | null) {
+			if (i === (shot?.i ?? null)) return;
+			if (i === null) intro = opts.reduced ? 0 : 1;
+			shot = i === null ? null : { i, t: 0 };
+			if (i === null && state) update(state);
+		},
 		dispose() {
 			cancelAnimationFrame(raf);
 			ro.disconnect();

@@ -16,7 +16,7 @@
 	import type { World } from './world3d.ts';
 	import Souvenirs from './Souvenirs.svelte';
 
-	let { behind, onreplay }: { behind: boolean; onreplay: () => void } = $props();
+	let { behind, beat, onready, onreplay }: { behind: boolean; beat: number; onready: () => void; onreplay: () => void } = $props();
 
 	const visit = new Visit();
 	const VISIT_KEY = 'visite';
@@ -80,7 +80,9 @@
 		});
 	});
 	$effect(() => {
-		world?.setPaused(behind || showEnding);
+		// Behind the trailer the hall is its film set: the camera plays the shot of the line on screen.
+		world?.film(behind && !reduced ? beat : null);
+		world?.setPaused((behind && reduced) || showEnding);
 	});
 
 	function use(r: NonNullable<Reach>) {
@@ -138,6 +140,7 @@
 						zone: (z) => ((zone = z), z === 'couloir' && visit.inventoryDone && (jump(), visit.crossLine()))
 					}
 				});
+				onready();
 			});
 		} else ((webgl = 'absent'), (registre = true));
 
