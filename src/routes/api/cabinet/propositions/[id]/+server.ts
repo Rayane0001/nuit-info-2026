@@ -1,0 +1,20 @@
+import { error, json } from '@sveltejs/kit';
+import { limit, platformEnv } from '#lib/server/db.ts';
+import { COOKIE, ownerVisit } from '#mcp/security/cabinet.ts';
+import { billetSchema, boundedRequest, checkOrigin } from '#mcp/security/http.ts';
+import { decide, decisionSchema } from '#mcp/security/proposals.ts';
+
+export async function POST(event) {
+	checkOrigin(event.request, event.url, true);
+	if (event.request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+		error(403, 'Une décision doit être envoyée en JSON.');
+	}
+	const env = platformEnv();
+	await limit(env.RL_MISES, event);
+	const visit = await ownerVisit(env.DB, event.cookies.get(COOKIE));
+	if (!billetSchema.safeParse(event.params.id).success) error(404, 'Proposition inconnue.');
+	const request = await boundedRequest(event.request, 1024);
+	const body = decisionSchema.safeParse(await request.json().catch(() => undefined));
+	if (!body.success) error(403, 'Décision non autorisée.');
+	return json(await decide(env.DB, visit, event.params.id, body.data), { headers: { 'cache-control': 'no-store' } });
+}

@@ -88,6 +88,7 @@
 		<a href="/hasards">Salle des hasards heureux</a>
 		<a href="/recolement">Récolement</a>
 		<a href="/boutique">Boutique du musée</a>
+		<a href="/cabinet">Cabinet du Conservateur</a>
 	</nav>
 
 	<button class="label-btn again" onclick={onrestart}>Revenir au 3 décembre 2026</button>
